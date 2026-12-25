@@ -1,2 +1,2 @@
 import fs from 'node:fs'; const pic = n => 'data:image/jpeg;base64,' + fs.readFileSync('src/home/' + n + '.jpg').toString('base64');
-fs.writeFileSync('index.html', fs.readFileSync('src/home/page.html', 'utf8').replace('/*PUNCH*/', () => pic('punch')).replace('/*DIG*/', () => pic('dig')).replace('/*KITE*/', () => pic('kite'))); console.log('index.html', (fs.statSync('index.html').size / 1024 | 0) + ' KB');
+fs.writeFileSync('index.html', fs.readFileSync('src/home/page.html', 'utf8').replace('/*PUNCH*/', () => pic('punch')).replace('/*DIG*/', () => pic('dig')).replace('/*KITE*/', () => pic('kite')).replace('/*VIRUS*/', () => pic('virus'))); console.log('index.html', (fs.statSync('index.html').size / 1024 | 0) + ' KB');

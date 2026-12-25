@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>[OnTT] VIRUS WARS</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦠</text></svg>">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --cell: 58px;
+            --border: 4px;
+            --gap: 6px;
+            --arrow: 22px;
+        }
+
+        body {
+            background: #0d1117;
+            color: #ccc;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(ellipse at 50% 40%, rgba(0,60,0,0.25), transparent 60%),
+                repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(0,255,0,0.015) 39px, rgba(0,255,0,0.015) 40px),
+                repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(0,255,0,0.015) 39px, rgba(0,255,0,0.015) 40px);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        #app {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 15px;
+            width: 100%;
+        }
+
+        h1 {
+            font-size: 2.4rem;
+            letter-spacing: 6px;
+            margin-top: 10px;
+            background: linear-gradient(90deg, #22c55e, #ef4444);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-transform: uppercase;
+            font-weight: 900;
+        }
+
+        .tagline {
+            font-size: 0.8rem;
+            color: #555;
+            letter-spacing: 4px;
+            margin-bottom: 20px;
+        }
+
+        /* ---- SHARED SCREEN STYLES ---- */
+        .screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+            max-width: 420px;
+        }
+
+        .screen.active { display: flex; }
+
+        .screen h2 {
+            color: #666;
+            font-size: 0.85rem;
+            letter-spacing: 3px;
+            font-weight: 400;
+            margin-bottom: 4px;
+        }
+
+        /* ---- MODE SELECT ---- */
+        .mode-card {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-left: 4px solid;
+            border-radius: 14px;
+            padding: 18px 22px;
+            cursor: pointer;
+            transition: all 0.25s;
+            width: 100%;
+        }
+
+        .mode-card:hover {
+            background: rgba(255,255,255,0.08);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+
+        .mode-card h3 { font-size: 1.1rem; color: #eee; margin-bottom: 3px; }
+        .mode-card p { font-size: 0.8rem; color: #777; }
+
+        .mode-card.mc-local { border-left-color: #3b82f6; }
+        .mode-card.mc-local:hover { border-color: rgba(59,130,246,0.4); border-left-color: #3b82f6; }
+        .mode-card.mc-ai { border-left-color: #f59e0b; }
+        .mode-card.mc-ai:hover { border-color: rgba(245,158,11,0.4); border-left-color: #f59e0b; }
+        .mode-card.mc-online { border-left-color: #555; }
+        .mode-card.mc-online:hover { border-color: rgba(255,255,255,0.08); border-left-color: #555; }
+        .mode-card.disabled {
+            opacity: 0.4;
+            cursor: default;
+            pointer-events: none;
+        }
+        .mode-card.disabled h3 { color: #666; }
+        .mode-card.disabled p { color: #444; }
+
+        /* ---- DIFFICULTY SELECT ---- */
+        .diff-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            width: 100%;
+        }
+
+        .diff-btn {
+            padding: 16px 24px;
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.25s;
+            text-align: left;
+        }
+
+        .diff-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+
+        .diff-btn h3 { font-size: 1rem; margin-bottom: 2px; }
+        .diff-btn p { font-size: 0.75rem; color: #888; }
+
+        .diff-btn.easy {
+            background: rgba(34,197,94,0.1);
+            border-color: rgba(34,197,94,0.25);
+        }
+        .diff-btn.easy h3 { color: #22c55e; }
+        .diff-btn.easy:hover { background: rgba(34,197,94,0.18); }
+
+        .diff-btn.medium {
+            background: rgba(245,158,11,0.1);
+            border-color: rgba(245,158,11,0.25);
+        }
+        .diff-btn.medium h3 { color: #f59e0b; }
+        .diff-btn.medium:hover { background: rgba(245,158,11,0.18); }
+
+        .diff-btn.hard {
+            background: rgba(239,68,68,0.1);
+            border-color: rgba(239,68,68,0.25);
+        }
+        .diff-btn.hard h3 { color: #ef4444; }
+        .diff-btn.hard:hover { background: rgba(239,68,68,0.18); }
+
+        /* ---- MAP SELECT ---- */
+        .map-card {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 14px;
+            padding: 16px 20px;
+            cursor: pointer;
+            transition: all 0.25s;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 18px;
+        }
+
+        .map-card:hover {
+            background: rgba(255,255,255,0.08);
+            border-color: rgba(255,255,255,0.2);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+
+        .map-preview {
+            display: inline-grid;
+            gap: 2px;
+            flex-shrink: 0;
+        }
+
+        .mini { width: 7px; height: 7px; border-radius: 50%; }
+        .mini.mg { background: #22c55e; }
+        .mini.mr { background: #ef4444; }
+        .mini.mn { background: #555; }
+        .mini.me { background: transparent; }
+
+        .map-info h3 { font-size: 1.05rem; color: #ddd; margin-bottom: 2px; }
+        .map-info p { font-size: 0.78rem; color: #666; }
+
+        /* ---- LOBBY ---- */
+        #lobby-main, #lobby-waiting, #lobby-joining {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            width: 100%;
+        }
+
+        .btn-big {
+            padding: 16px 36px;
+            border: 1px solid rgba(168,85,247,0.3);
+            background: rgba(168,85,247,0.12);
+            color: #c084fc;
+            border-radius: 14px;
+            cursor: pointer;
+            font-size: 1.1rem;
+            font-weight: 600;
+            font-family: inherit;
+            transition: all 0.2s;
+            width: 100%;
+        }
+
+        .btn-big:hover {
+            background: rgba(168,85,247,0.22);
+            border-color: rgba(168,85,247,0.5);
+            transform: translateY(-1px);
+        }
+
+        .or-divider {
+            color: #444;
+            font-size: 0.8rem;
+            letter-spacing: 3px;
+            position: relative;
+            width: 100%;
+            text-align: center;
+        }
+
+        .or-divider::before, .or-divider::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            width: 40%;
+            height: 1px;
+            background: rgba(255,255,255,0.08);
+        }
+        .or-divider::before { left: 0; }
+        .or-divider::after { right: 0; }
+
+        .join-row {
+            display: flex;
+            gap: 10px;
+            width: 100%;
+        }
+
+        #room-input {
+            flex: 1;
+            padding: 12px 16px;
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 10px;
+            color: #fff;
+            font-size: 1.2rem;
+            font-family: 'Courier New', monospace;
+            letter-spacing: 6px;
+            text-align: center;
+            text-transform: uppercase;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        #room-input::placeholder {
+            color: #444;
+            letter-spacing: 3px;
+            font-size: 0.9rem;
+        }
+
+        #room-input:focus {
+            border-color: rgba(168,85,247,0.5);
+        }
+
+        .room-code-display {
+            font-size: 2.8rem;
+            font-family: 'Courier New', monospace;
+            font-weight: 900;
+            letter-spacing: 12px;
+            color: #c084fc;
+            text-shadow: 0 0 30px rgba(168,85,247,0.3);
+            padding: 10px 0;
+        }
+
+        .waiting-text {
+            color: #888;
+            font-size: 0.9rem;
+        }
+
+        @keyframes dot-pulse {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+
+        .waiting-text::after {
+            content: '';
+            animation: dot-pulse 1.5s infinite;
+        }
+
+        .lobby-error {
+            color: #ef4444;
+            font-size: 0.85rem;
+            min-height: 1.2em;
+        }
+
+        /* ---- GAME ---- */
+        #game {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+        }
+
+        #turn {
+            font-size: 1.15rem;
+            font-weight: 700;
+            padding: 8px 28px;
+            border-radius: 30px;
+            letter-spacing: 1px;
+            transition: all 0.4s;
+        }
+
+        #turn.green {
+            color: #22c55e;
+            background: rgba(34,197,94,0.1);
+            box-shadow: 0 0 20px rgba(34,197,94,0.15);
+        }
+
+        #turn.red {
+            color: #ef4444;
+            background: rgba(239,68,68,0.1);
+            box-shadow: 0 0 20px rgba(239,68,68,0.15);
+        }
+
+        #board-wrap {
+            background: rgba(255,255,255,0.03);
+            border-radius: 22px;
+            padding: 18px;
+            border: 1px solid rgba(255,255,255,0.06);
+        }
+
+        #board {
+            display: inline-grid;
+            gap: var(--gap);
+        }
+
+        .slot { width: var(--cell); height: var(--cell); }
+
+        .cell {
+            width: var(--cell);
+            height: var(--cell);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            transition: transform 0.15s, box-shadow 0.3s;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        #board { touch-action: manipulation; }
+
+        .cell.cg {
+            background: radial-gradient(circle at 38% 35%, #4ade80, #16a34a);
+            border: var(--border) solid #15803d;
+            box-shadow: 0 0 12px rgba(34,197,94,0.3), inset 0 2px 4px rgba(255,255,255,0.2);
+        }
+
+        .cell.cr {
+            background: radial-gradient(circle at 38% 35%, #f87171, #dc2626);
+            border: var(--border) solid #b91c1c;
+            box-shadow: 0 0 12px rgba(239,68,68,0.3), inset 0 2px 4px rgba(255,255,255,0.2);
+        }
+
+        .cell.cn {
+            background: radial-gradient(circle at 38% 35%, #9ca3af, #6b7280);
+            border: var(--border) solid #4b5563;
+            box-shadow: 0 0 6px rgba(100,100,100,0.2), inset 0 2px 4px rgba(255,255,255,0.1);
+        }
+
+        .cell.clickable { cursor: pointer; }
+        .cell.clickable:hover { transform: scale(1.1); filter: brightness(1.15); }
+        .cell:not(.clickable) { cursor: default; }
+
+        .cell.cg.clickable { animation: glow-g 1.8s ease-in-out infinite; }
+        .cell.cr.clickable { animation: glow-r 1.8s ease-in-out infinite; }
+
+        @keyframes glow-g {
+            0%, 100% { box-shadow: 0 0 12px rgba(34,197,94,0.3); }
+            50% { box-shadow: 0 0 24px rgba(34,197,94,0.6), 0 0 8px rgba(34,197,94,0.3); }
+        }
+
+        @keyframes glow-r {
+            0%, 100% { box-shadow: 0 0 12px rgba(239,68,68,0.3); }
+            50% { box-shadow: 0 0 24px rgba(239,68,68,0.6), 0 0 8px rgba(239,68,68,0.3); }
+        }
+
+        .arrow {
+            font-size: var(--arrow);
+            line-height: 1;
+            color: rgba(0,0,0,0.65);
+            text-shadow: 0 1px 0 rgba(255,255,255,0.3);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            pointer-events: none;
+        }
+
+        @keyframes infect {
+            0% { transform: scale(1); }
+            35% { transform: scale(1.3); filter: brightness(1.5); }
+            100% { transform: scale(1); filter: brightness(1); }
+        }
+        .cell.infected { animation: infect 0.35s ease-out; }
+
+        @keyframes rotate-pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(0.92); }
+            100% { transform: scale(1); }
+        }
+        .cell.rotated { animation: rotate-pop 0.25s ease; }
+
+        /* ---- SCORES ---- */
+        #score-area {
+            width: 100%;
+            max-width: 320px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        #score-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.82rem;
+            font-weight: 600;
+        }
+
+        .sg { color: #22c55e; }
+        .sn { color: #777; }
+        .sr { color: #ef4444; }
+
+        #score-bar {
+            height: 10px;
+            border-radius: 5px;
+            overflow: hidden;
+            display: flex;
+            background: #1e1e1e;
+        }
+
+        #score-bar > div { transition: width 0.5s ease; }
+        .bar-g { background: linear-gradient(90deg, #16a34a, #22c55e); }
+        .bar-n { background: #4b5563; }
+        .bar-r { background: linear-gradient(90deg, #ef4444, #dc2626); }
+
+        /* ---- BUTTONS ---- */
+        .btns { display: flex; gap: 10px; margin-top: 4px; }
+
+        .btn {
+            padding: 9px 22px;
+            border: 1px solid rgba(255,255,255,0.15);
+            background: rgba(255,255,255,0.05);
+            color: #aaa;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        .btn:hover {
+            background: rgba(255,255,255,0.12);
+            border-color: rgba(255,255,255,0.3);
+            color: #ddd;
+        }
+
+        /* ---- OVERLAYS ---- */
+        .overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.85);
+            z-index: 100;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 24px;
+            backdrop-filter: blur(4px);
+        }
+
+        .overlay.show { display: flex; }
+
+        #win-text {
+            font-size: 2.8rem;
+            font-weight: 900;
+            letter-spacing: 4px;
+        }
+
+        #win-text.green {
+            color: #22c55e;
+            text-shadow: 0 0 40px rgba(34,197,94,0.5), 0 0 80px rgba(34,197,94,0.2);
+        }
+
+        #win-text.red {
+            color: #ef4444;
+            text-shadow: 0 0 40px rgba(239,68,68,0.5), 0 0 80px rgba(239,68,68,0.2);
+        }
+
+        #win-sub { color: #888; font-size: 1rem; letter-spacing: 2px; }
+
+        #dc-text {
+            color: #f59e0b;
+            font-size: 1.4rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+        }
+
+        /* ---- RESPONSIVE ---- */
+        @media (max-width: 600px) {
+            h1 { font-size: 1.7rem; letter-spacing: 4px; }
+            #board-wrap { padding: 12px; border-radius: 16px; }
+            #win-text { font-size: 2rem; }
+            .room-code-display { font-size: 2rem; letter-spacing: 8px; }
+            .screen { max-width: 95vw; }
+            .mode-card { padding: 14px 16px; }
+        }
+
+        @media (max-width: 400px) {
+            h1 { font-size: 1.4rem; letter-spacing: 3px; }
+            .tagline { font-size: 0.7rem; letter-spacing: 2px; }
+            #turn { font-size: 1rem; padding: 6px 18px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <h1>[OnTT] Virus Wars</h1>
+        <p class="tagline">ON T&Auml;M&Auml; TOUHUA</p>
+
+        <!-- MODE SELECT -->
+        <div id="menu" class="screen active">
+            <h2>SELECT MODE</h2>
+            <div class="mode-card mc-local" onclick="selectMode('local')">
+                <h3>VS Player</h3>
+                <p>Take turns on the same device</p>
+            </div>
+            <div class="mode-card mc-ai" onclick="showDifficultyScreen()">
+                <h3>VS AI</h3>
+                <p>Battle against the computer</p>
+            </div>
+            <div class="mode-card mc-online disabled">
+                <h3>Online</h3>
+                <p>Coming soon...</p>
+            </div>
+            <button class="btn" onclick="location.href='../index.html'">All games</button>
+        </div>
+
+        <!-- DIFFICULTY SELECT -->
+        <div id="difficulty" class="screen">
+            <h2>SELECT DIFFICULTY</h2>
+            <div class="diff-grid">
+                <div class="diff-btn easy" onclick="selectMode('ai-easy')">
+                    <h3>Easy</h3>
+                    <p>Random moves, good for learning</p>
+                </div>
+                <div class="diff-btn medium" onclick="selectMode('ai-medium')">
+                    <h3>Medium</h3>
+                    <p>Picks the best immediate move</p>
+                </div>
+                <div class="diff-btn hard" onclick="selectMode('ai-hard')">
+                    <h3>Hard</h3>
+                    <p>Plans ahead and counters your strategy</p>
+                </div>
+            </div>
+            <button class="btn" onclick="showMenuScreen()">Back</button>
+        </div>
+
+        <!-- MAP SELECT -->
+        <div id="map-select" class="screen">
+            <h2>SELECT BATTLEFIELD</h2>
+            <div id="map-list"></div>
+            <button class="btn" onclick="showMenuScreen()">Back</button>
+        </div>
+
+        <!-- ONLINE LOBBY -->
+        <div id="lobby" class="screen">
+            <h2>ONLINE PLAY</h2>
+            <div id="lobby-main">
+                <button class="btn-big" onclick="onCreateRoom()">Create Room</button>
+                <div class="or-divider">OR</div>
+                <div class="join-row">
+                    <input id="room-input" maxlength="4" placeholder="CODE" spellcheck="false" autocomplete="off" autocapitalize="characters" inputmode="text">
+                    <button class="btn" onclick="onJoinRoom()">Join</button>
+                </div>
+                <div class="lobby-error" id="lobby-error"></div>
+            </div>
+            <div id="lobby-waiting" style="display:none">
+                <p style="color:#888;font-size:0.85rem">Room Code</p>
+                <div class="room-code-display" id="room-code-text"></div>
+                <p style="color:#666;font-size:0.82rem">Share this code with your friend</p>
+                <p class="waiting-text">Waiting for opponent</p>
+                <button class="btn" onclick="cancelOnline()">Cancel</button>
+            </div>
+            <div id="lobby-joining" style="display:none">
+                <p class="waiting-text">Connecting</p>
+                <button class="btn" onclick="cancelOnline()">Cancel</button>
+            </div>
+            <button class="btn" id="lobby-back-btn" onclick="showMenuScreen()">Back</button>
+        </div>
+
+        <!-- GAME -->
+        <div id="game">
+            <div id="turn" class="green">Green's Turn</div>
+            <div id="board-wrap">
+                <div id="board"></div>
+            </div>
+            <div id="score-area">
+                <div id="score-labels">
+                    <span class="sg">Green: 0</span>
+                    <span class="sn">Neutral: 0</span>
+                    <span class="sr">Red: 0</span>
+                </div>
+                <div id="score-bar">
+                    <div class="bar-g"></div>
+                    <div class="bar-n"></div>
+                    <div class="bar-r"></div>
+                </div>
+            </div>
+            <div class="btns">
+                <button class="btn" onclick="backToMenu()">Menu</button>
+                <button class="btn" onclick="restart()">Restart</button>
+            </div>
+        </div>
+
+        <!-- WIN OVERLAY -->
+        <div id="win-overlay" class="overlay">
+            <div id="win-text"></div>
+            <div id="win-sub"></div>
+            <div class="btns">
+                <button class="btn" onclick="backToMenu()">Menu</button>
+                <button class="btn" onclick="restart()">Play Again</button>
+            </div>
+        </div>
+
+        <!-- DISCONNECT OVERLAY -->
+        <div id="dc-overlay" class="overlay">
+            <div id="dc-text">Opponent Disconnected</div>
+            <button class="btn" onclick="backToMenu()">Back to Menu</button>
+        </div>
+    </div>
+
+    <script>
+    /* ========================================================
+       CONSTANTS
+       ======================================================== */
+    const DIR = [[-1,0],[0,1],[1,0],[0,-1]]; // UP RIGHT DOWN LEFT
+
+    const MAPS = [
+        {
+            name: "Petri Dish", desc: "Classic circular arena",
+            grid: [
+                "..ooooo..",
+                ".ooooooo.",
+                "ooGoooooo",
+                "ooooooooo",
+                "ooooooooo",
+                "ooooooooo",
+                "ooooooRoo",
+                ".ooooooo.",
+                "..ooooo.."
+            ]
+        },
+        {
+            name: "Lab Slide", desc: "Standard rectangular battlefield",
+            grid: [
+                "GGooooooo",
+                "ooooooooo",
+                "ooooooooo",
+                "ooooooooo",
+                "ooooooooo",
+                "oooooooRR"
+            ]
+        },
+        {
+            name: "Outbreak", desc: "Cross-shaped corridors",
+            grid: [
+                "...ooo...",
+                "...oGo...",
+                "...ooo...",
+                "ooooooooo",
+                "ooooooooo",
+                "ooooooooo",
+                "...ooo...",
+                "...oRo...",
+                "...ooo..."
+            ]
+        },
+        {
+            name: "Pandemic", desc: "Open diamond warzone",
+            grid: [
+                "....o....",
+                "...ooo...",
+                "..ooooo..",
+                ".ooGoooo.",
+                "ooooooooo",
+                ".ooooRoo.",
+                "..ooooo..",
+                "...ooo...",
+                "....o...."
+            ]
+        },
+        {
+            name: "Quarantine", desc: "Walls split the battlefield",
+            grid: [
+                "GGo..oooo",
+                "ooo..oooo",
+                "ooooooooo",
+                "ooo...ooo",
+                "ooo...ooo",
+                "ooooooooo",
+                "oooo..ooo",
+                "oooo..oRR"
+            ]
+        },
+        {
+            name: "Spores", desc: "Scattered starting positions",
+            grid: [
+                "Go.o.o.oR",
+                "ooooooooo",
+                ".oooooooo",
+                "oooo.oooo",
+                "oooo.oooo",
+                "ooooooo.",
+                "ooooooooo",
+                "Ro.o.o.oG"
+            ]
+        }
+    ];
+
+    /* ========================================================
+       STATE
+       ======================================================== */
+    let grid = [], rows = 0, cols = 0;
+    let player = 'green';
+    let mapIdx = 0;
+    let busy = false;
+    let over = false;
+    let gameMode = 'local'; // 'local','ai-easy','ai-medium','ai-hard','online'
+
+    // Online state
+    let ws = null;
+    let myColor = null;
+    let roomCode = null;
+    let pendingMapIdx = null;
+
+    /* ========================================================
+       NAVIGATION
+       ======================================================== */
+    function hideAllScreens() {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById('game').style.display = 'none';
+        document.getElementById('win-overlay').classList.remove('show');
+        document.getElementById('dc-overlay').classList.remove('show');
+    }
+
+    function showMenuScreen() {
+        disconnectWS();
+        hideAllScreens();
+        document.getElementById('menu').classList.add('active');
+    }
+
+    function showDifficultyScreen() {
+        hideAllScreens();
+        document.getElementById('difficulty').classList.add('active');
+    }
+
+    function showMapSelect() {
+        hideAllScreens();
+        document.getElementById('map-select').classList.add('active');
+        renderMapCards();
+    }
+
+    function showLobbyScreen() {
+        hideAllScreens();
+        const lobby = document.getElementById('lobby');
+        lobby.classList.add('active');
+        document.getElementById('lobby-main').style.display = 'flex';
+        document.getElementById('lobby-waiting').style.display = 'none';
+        document.getElementById('lobby-joining').style.display = 'none';
+        document.getElementById('lobby-back-btn').style.display = '';
+        document.getElementById('lobby-error').textContent = '';
+        document.getElementById('room-input').value = '';
+    }
+
+    function selectMode(mode) {
+        gameMode = mode;
+        showMapSelect();
+    }
+
+    function backToMenu() {
+        disconnectWS();
+        showMenuScreen();
+    }
+
+    /* ========================================================
+       MAP CARDS
+       ======================================================== */
+    function renderMapCards() {
+        const list = document.getElementById('map-list');
+        list.innerHTML = '';
+
+        MAPS.forEach((m, i) => {
+            const card = document.createElement('div');
+            card.className = 'map-card';
+            card.onclick = () => onMapSelected(i);
+
+            const prev = document.createElement('div');
+            prev.className = 'map-preview';
+            const w = m.grid[0].length;
+            prev.style.gridTemplateColumns = `repeat(${w}, 7px)`;
+            for (const row of m.grid) {
+                for (const ch of row) {
+                    const d = document.createElement('div');
+                    d.className = 'mini ' + (ch === '.' ? 'me' : ch === 'G' ? 'mg' : ch === 'R' ? 'mr' : 'mn');
+                    prev.appendChild(d);
+                }
+            }
+
+            const info = document.createElement('div');
+            info.className = 'map-info';
+            info.innerHTML = `<h3>${m.name}</h3><p>${m.desc}</p><p style="color:#444;margin-top:2px">${m.grid.length} &times; ${w}</p>`;
+
+            card.appendChild(prev);
+            card.appendChild(info);
+            list.appendChild(card);
+        });
+    }
+
+    function onMapSelected(idx) {
+        if (gameMode === 'online') {
+            // Host selected map — create room on server
+            pendingMapIdx = idx;
+            createOnlineRoom(idx);
+        } else {
+            startGame(idx);
+        }
+    }
+
+    /* ========================================================
+       GAME INIT
+       ======================================================== */
+    function buildGrid(idx) {
+        const m = MAPS[idx];
+        rows = m.grid.length;
+        cols = m.grid[0].length;
+        grid = [];
+        for (let r = 0; r < rows; r++) {
+            grid[r] = [];
+            for (let c = 0; c < cols; c++) {
+                const ch = m.grid[r][c];
+                if (ch === '.') {
+                    grid[r][c] = null;
+                } else {
+                    grid[r][c] = {
+                        color: ch === 'G' ? 'green' : ch === 'R' ? 'red' : 'neutral',
+                        dir: Math.floor(Math.random() * 4)
+                    };
+                }
+            }
+        }
+    }
+
+    function startGame(idx) {
+        mapIdx = idx;
+        buildGrid(idx);
+        player = 'green';
+        over = false;
+        busy = false;
+
+        hideAllScreens();
+        document.getElementById('game').style.display = 'flex';
+        renderBoard();
+        updateUI();
+    }
+
+    function startOnlineGame(idx, serverGrid, color) {
+        mapIdx = idx;
+        const m = MAPS[idx];
+        rows = m.grid.length;
+        cols = m.grid[0].length;
+        grid = serverGrid;
+        myColor = color;
+        player = 'green';
+        over = false;
+        busy = (myColor !== 'green'); // If I'm red, wait for green to move
+
+        hideAllScreens();
+        document.getElementById('game').style.display = 'flex';
+        renderBoard();
+        updateUI();
+    }
+
+    function restart() {
+        if (gameMode === 'online') return; // No restart in online mode
+        startGame(mapIdx);
+    }
+
+    /* ========================================================
+       RENDERING
+       ======================================================== */
+    function fitBoard() {
+        if (!cols) return;
+        const vw = window.innerWidth;
+        const wrapPad = vw < 600 ? 12 : 18;
+        const appPad = 15;
+        const available = vw - appPad * 2 - wrapPad * 2;
+        // Solve: cols * cell + (cols-1) * gap <= available, gap ≈ cell * 0.11
+        const cell = Math.floor(available / (cols + (cols - 1) * 0.11));
+        const clamped = Math.min(58, Math.max(28, cell));
+        const gap = Math.max(2, Math.round(clamped * 0.1));
+        const border = Math.max(2, Math.round(clamped * 0.07));
+        const arrow = Math.max(12, Math.round(clamped * 0.38));
+        const s = document.documentElement.style;
+        s.setProperty('--cell', clamped + 'px');
+        s.setProperty('--gap', gap + 'px');
+        s.setProperty('--border', border + 'px');
+        s.setProperty('--arrow', arrow + 'px');
+    }
+
+    window.addEventListener('resize', () => { if (cols) fitBoard(); });
+
+    function renderBoard() {
+        fitBoard();
+        const board = document.getElementById('board');
+        board.innerHTML = '';
+        board.style.gridTemplateColumns = `repeat(${cols}, var(--cell))`;
+
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                const slot = document.createElement('div');
+                slot.className = 'slot';
+                if (grid[r][c]) slot.appendChild(createCellEl(r, c));
+                board.appendChild(slot);
+            }
+        }
+        refreshClickable();
+    }
+
+    function createCellEl(r, c) {
+        const data = grid[r][c];
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.dataset.r = r;
+        cell.dataset.c = c;
+
+        const arrow = document.createElement('div');
+        arrow.className = 'arrow';
+        arrow.textContent = '\u25B2';
+        const angle = data.dir * 90;
+        arrow.style.transform = `rotate(${angle}deg)`;
+        arrow.dataset.angle = angle;
+
+        cell.appendChild(arrow);
+        cell.addEventListener('click', () => handleClick(r, c));
+        applyCellColor(cell, data.color);
+        return cell;
+    }
+
+    function applyCellColor(el, color) {
+        el.classList.remove('cg', 'cr', 'cn');
+        el.classList.add(color === 'green' ? 'cg' : color === 'red' ? 'cr' : 'cn');
+    }
+
+    function getCell(r, c) {
+        return document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
+    }
+
+    function refreshClickable() {
+        document.querySelectorAll('.cell').forEach(el => {
+            el.classList.remove('clickable');
+            const r = +el.dataset.r, c = +el.dataset.c;
+            if (!over && !busy && grid[r][c] && grid[r][c].color === player) {
+                // In online mode, only clickable if it's my turn
+                if (gameMode === 'online' && player !== myColor) return;
+                el.classList.add('clickable');
+            }
+        });
+    }
+
+    /* ========================================================
+       GAME LOGIC
+       ======================================================== */
+    async function handleClick(r, c) {
+        if (busy || over) return;
+        const data = grid[r][c];
+        if (!data || data.color !== player) return;
+        if (gameMode === 'online' && player !== myColor) return;
+
+        busy = true;
+        refreshClickable();
+
+        // Send move to server in online mode
+        if (gameMode === 'online') {
+            wsSend({ type: 'move', r, c });
+        }
+
+        await doMove(r, c);
+    }
+
+    async function doMove(r, c) {
+        await executeMoveAt(r, c);
+        await endTurn();
+    }
+
+    async function executeMoveAt(r, c) {
+        const data = grid[r][c];
+        data.dir = (data.dir + 1) % 4;
+
+        const el = getCell(r, c);
+        if (el) {
+            const arrow = el.querySelector('.arrow');
+            let angle = parseInt(arrow.dataset.angle) + 90;
+            arrow.dataset.angle = angle;
+            arrow.style.transform = `rotate(${angle}deg)`;
+            el.classList.add('rotated');
+            el.addEventListener('animationend', () => el.classList.remove('rotated'), { once: true });
+        }
+
+        await sleep(300);
+        await processChain(r, c);
+    }
+
+    async function processChain(r, c) {
+        const visited = new Set();
+        let cr = r, cc = c;
+
+        while (true) {
+            const key = cr + ',' + cc;
+            if (visited.has(key)) break;
+            visited.add(key);
+
+            const data = grid[cr][cc];
+            if (!data) break;
+
+            const [dr, dc] = DIR[data.dir];
+            const nr = cr + dr, nc = cc + dc;
+
+            if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) break;
+            if (!grid[nr][nc]) break;
+            if (grid[nr][nc].color === data.color) break;
+
+            grid[nr][nc].color = data.color;
+
+            const targetEl = getCell(nr, nc);
+            if (targetEl) {
+                applyCellColor(targetEl, data.color);
+                targetEl.classList.add('infected');
+                targetEl.addEventListener('animationend', () => targetEl.classList.remove('infected'), { once: true });
+            }
+
+            updateScoreBar();
+            await sleep(280);
+
+            cr = nr;
+            cc = nc;
+        }
+    }
+
+    async function endTurn() {
+        const sc = getScores();
+        if (sc.green === 0 || sc.red === 0) {
+            over = true;
+            busy = false;
+            showWin(sc.green === 0 ? 'red' : 'green', sc);
+            refreshClickable();
+            updateUI();
+            return;
+        }
+
+        player = player === 'green' ? 'red' : 'green';
+
+        if (player === 'red' && gameMode.startsWith('ai-')) {
+            // AI turn
+            updateUI();
+            refreshClickable();
+            await sleep(400 + Math.random() * 500);
+            if (!over) await aiTurn();
+        } else if (gameMode === 'online' && player !== myColor) {
+            // Waiting for opponent
+            updateUI();
+            refreshClickable();
+            // busy stays true — unlocked when opponent move arrives
+        } else {
+            busy = false;
+            updateUI();
+            refreshClickable();
+        }
+    }
+
+    /* ========================================================
+       AI LOGIC
+       ======================================================== */
+    function cloneGrid() {
+        return grid.map(row => row.map(cell => cell ? { color: cell.color, dir: cell.dir } : null));
+    }
+
+    function simChain(r, c, g) {
+        // Simulate chain on grid copy, return stats
+        const visited = new Set();
+        let cr = r, cc = c;
+        let infections = 0, greenFlipped = 0, redFlipped = 0;
+
+        while (true) {
+            const key = cr + ',' + cc;
+            if (visited.has(key)) break;
+            visited.add(key);
+            const data = g[cr][cc];
+            if (!data) break;
+            const [dr, dc] = DIR[data.dir];
+            const nr = cr + dr, nc = cc + dc;
+            if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) break;
+            if (!g[nr][nc]) break;
+            if (g[nr][nc].color === data.color) break;
+            if (g[nr][nc].color === 'green') greenFlipped++;
+            if (g[nr][nc].color === 'red') redFlipped++;
+            g[nr][nc].color = data.color;
+            infections++;
+            cr = nr;
+            cc = nc;
+        }
+        return { infections, greenFlipped, redFlipped };
+    }
+
+    function getRedCells() {
+        const cells = [];
+        for (let r = 0; r < rows; r++)
+            for (let c = 0; c < cols; c++)
+                if (grid[r][c] && grid[r][c].color === 'red')
+                    cells.push({ r, c });
+        return cells;
+    }
+
+    function aiPickMove() {
+        const redCells = getRedCells();
+        if (redCells.length === 0) return null;
+
+        if (gameMode === 'ai-easy') {
+            // Random move
+            return redCells[Math.floor(Math.random() * redCells.length)];
+        }
+
+        if (gameMode === 'ai-medium') {
+            // Greedy: pick move with most infections
+            let bestScore = -1;
+            let best = [];
+            for (const { r, c } of redCells) {
+                const g = cloneGrid();
+                g[r][c].dir = (g[r][c].dir + 1) % 4;
+                const { infections, greenFlipped } = simChain(r, c, g);
+                const score = infections + greenFlipped * 0.5;
+                if (score > bestScore) { bestScore = score; best = [{ r, c }]; }
+                else if (score === bestScore) best.push({ r, c });
+            }
+            return best[Math.floor(Math.random() * best.length)];
+        }
+
+        // Hard: greedy + lookahead + strategic weighting
+        let bestScore = -Infinity;
+        let best = [];
+
+        for (const { r, c } of redCells) {
+            const g = cloneGrid();
+            g[r][c].dir = (g[r][c].dir + 1) % 4;
+            const result = simChain(r, c, g);
+
+            // Simulate green's best response on resulting board
+            let greenBestInf = 0;
+            for (let gr = 0; gr < rows; gr++) {
+                for (let gc = 0; gc < cols; gc++) {
+                    if (g[gr][gc] && g[gr][gc].color === 'green') {
+                        const g2 = g.map(row => row.map(cell => cell ? { color: cell.color, dir: cell.dir } : null));
+                        g2[gr][gc].dir = (g2[gr][gc].dir + 1) % 4;
+                        const resp = simChain(gr, gc, g2);
+                        const respScore = resp.infections + resp.redFlipped;
+                        if (respScore > greenBestInf) greenBestInf = respScore;
+                    }
+                }
+            }
+
+            // Combined score
+            let score = result.infections * 1.5
+                      + result.greenFlipped * 2.5
+                      - greenBestInf * 1.2;
+
+            // Proximity bonus: prefer cells near green territory
+            for (let dr = -2; dr <= 2; dr++) {
+                for (let dc = -2; dc <= 2; dc++) {
+                    const nr = r + dr, nc = c + dc;
+                    if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && grid[nr][nc]) {
+                        if (grid[nr][nc].color === 'green') score += 0.3;
+                    }
+                }
+            }
+
+            if (score > bestScore) { bestScore = score; best = [{ r, c }]; }
+            else if (Math.abs(score - bestScore) < 0.01) best.push({ r, c });
+        }
+
+        return best[Math.floor(Math.random() * best.length)];
+    }
+
+    async function aiTurn() {
+        if (over || player !== 'red') return;
+        const move = aiPickMove();
+        if (!move) return;
+        await executeMoveAt(move.r, move.c);
+        await endTurn();
+    }
+
+    /* ========================================================
+       MULTIPLAYER - WEBSOCKET CLIENT
+       ======================================================== */
+    function connectWS(onOpen) {
+        disconnectWS();
+        const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        ws = new WebSocket(`${protocol}//${location.host}`);
+
+        ws.onopen = () => {
+            if (onOpen) onOpen();
+        };
+
+        ws.onmessage = (e) => {
+            try {
+                handleServerMsg(JSON.parse(e.data));
+            } catch (err) {
+                console.error('WS message error:', err);
+            }
+        };
+
+        ws.onclose = () => {
+            if (gameMode === 'online' && !over) {
+                // If we were in a game, show disconnect
+                if (document.getElementById('game').style.display === 'flex') {
+                    document.getElementById('dc-overlay').classList.add('show');
+                }
+            }
+            ws = null;
+        };
+
+        ws.onerror = () => {
+            const errEl = document.getElementById('lobby-error');
+            if (errEl) errEl.textContent = 'Cannot connect to server. Is it running?';
+            // Reset lobby UI
+            document.getElementById('lobby-main').style.display = 'flex';
+            document.getElementById('lobby-waiting').style.display = 'none';
+            document.getElementById('lobby-joining').style.display = 'none';
+            document.getElementById('lobby-back-btn').style.display = '';
+        };
+    }
+
+    function disconnectWS() {
+        if (ws) {
+            ws.onclose = null;
+            ws.onerror = null;
+            ws.close();
+            ws = null;
+        }
+        myColor = null;
+        roomCode = null;
+    }
+
+    function wsSend(data) {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify(data));
+        }
+    }
+
+    function handleServerMsg(msg) {
+        switch (msg.type) {
+            case 'created':
+                roomCode = msg.code;
+                document.getElementById('lobby-main').style.display = 'none';
+                document.getElementById('lobby-joining').style.display = 'none';
+                document.getElementById('lobby-waiting').style.display = 'flex';
+                document.getElementById('lobby-back-btn').style.display = 'none';
+                document.getElementById('room-code-text').textContent = msg.code;
+                break;
+
+            case 'start':
+                gameMode = 'online';
+                startOnlineGame(msg.map, msg.grid, msg.color);
+                break;
+
+            case 'moved':
+                // Opponent made a move
+                receiveOpponentMove(msg.r, msg.c);
+                break;
+
+            case 'opponent_left':
+                if (!over) {
+                    document.getElementById('dc-overlay').classList.add('show');
+                }
+                break;
+
+            case 'error':
+                const errEl = document.getElementById('lobby-error');
+                if (errEl) errEl.textContent = msg.msg;
+                document.getElementById('lobby-main').style.display = 'flex';
+                document.getElementById('lobby-waiting').style.display = 'none';
+                document.getElementById('lobby-joining').style.display = 'none';
+                document.getElementById('lobby-back-btn').style.display = '';
+                break;
+        }
+    }
+
+    function onCreateRoom() {
+        gameMode = 'online';
+        showMapSelect();
+    }
+
+    function createOnlineRoom(idx) {
+        // Build grid locally and send to server
+        mapIdx = idx;
+        buildGrid(idx);
+        const gridData = grid.map(row => row.map(cell => cell ? { color: cell.color, dir: cell.dir } : null));
+
+        hideAllScreens();
+        document.getElementById('lobby').classList.add('active');
+        document.getElementById('lobby-main').style.display = 'none';
+        document.getElementById('lobby-joining').style.display = 'flex';
+        document.getElementById('lobby-back-btn').style.display = 'none';
+        document.getElementById('lobby-error').textContent = '';
+
+        connectWS(() => {
+            wsSend({ type: 'create', map: idx, grid: gridData });
+        });
+    }
+
+    function onJoinRoom() {
+        const code = document.getElementById('room-input').value.trim().toUpperCase();
+        if (code.length !== 4) {
+            document.getElementById('lobby-error').textContent = 'Enter a 4-letter room code';
+            return;
+        }
+
+        document.getElementById('lobby-error').textContent = '';
+        document.getElementById('lobby-main').style.display = 'none';
+        document.getElementById('lobby-joining').style.display = 'flex';
+        document.getElementById('lobby-back-btn').style.display = 'none';
+
+        connectWS(() => {
+            wsSend({ type: 'join', code: code });
+        });
+    }
+
+    function cancelOnline() {
+        disconnectWS();
+        showLobbyScreen();
+    }
+
+    async function receiveOpponentMove(r, c) {
+        busy = true;
+        refreshClickable();
+        await doMove(r, c);
+    }
+
+    /* ========================================================
+       SCORING & UI
+       ======================================================== */
+    function getScores() {
+        let green = 0, red = 0, neutral = 0;
+        for (let r = 0; r < rows; r++)
+            for (let c = 0; c < cols; c++) {
+                if (!grid[r][c]) continue;
+                if (grid[r][c].color === 'green') green++;
+                else if (grid[r][c].color === 'red') red++;
+                else neutral++;
+            }
+        return { green, red, neutral, total: green + red + neutral };
+    }
+
+    function updateScoreBar() {
+        const sc = getScores();
+        const gp = sc.total ? (sc.green / sc.total * 100) : 0;
+        const np = sc.total ? (sc.neutral / sc.total * 100) : 0;
+        const rp = sc.total ? (sc.red / sc.total * 100) : 0;
+        document.querySelector('.sg').textContent = `Green: ${sc.green}`;
+        document.querySelector('.sn').textContent = `Neutral: ${sc.neutral}`;
+        document.querySelector('.sr').textContent = `Red: ${sc.red}`;
+        document.querySelector('.bar-g').style.width = gp + '%';
+        document.querySelector('.bar-n').style.width = np + '%';
+        document.querySelector('.bar-r').style.width = rp + '%';
+    }
+
+    function updateUI() {
+        const turn = document.getElementById('turn');
+
+        if (over) {
+            turn.className = '';
+            turn.textContent = 'Game Over';
+        } else if (gameMode === 'local') {
+            turn.className = player;
+            turn.textContent = player === 'green' ? "Green's Turn" : "Red's Turn";
+        } else if (gameMode.startsWith('ai-')) {
+            turn.className = player;
+            turn.textContent = player === 'green' ? "Your Turn" : "AI Thinking...";
+        } else if (gameMode === 'online') {
+            turn.className = player;
+            turn.textContent = player === myColor ? "Your Turn" : "Opponent's Turn";
+        }
+
+        updateScoreBar();
+    }
+
+    function showWin(winner, sc) {
+        const text = document.getElementById('win-text');
+        const sub = document.getElementById('win-sub');
+
+        if (gameMode === 'local') {
+            text.textContent = winner.toUpperCase() + ' WINS!';
+        } else if (gameMode.startsWith('ai-')) {
+            text.textContent = winner === 'green' ? 'YOU WIN!' : 'AI WINS!';
+        } else if (gameMode === 'online') {
+            text.textContent = winner === myColor ? 'YOU WIN!' : 'YOU LOSE!';
+        }
+
+        text.className = winner;
+        sub.textContent = `${sc.green} green \u2014 ${sc.red} red`;
+        document.getElementById('win-overlay').classList.add('show');
+    }
+
+    /* ========================================================
+       UTIL
+       ======================================================== */
+    function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    // Handle Enter key in room code input
+    document.getElementById('room-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') onJoinRoom();
+    });
+
+    /* ========================================================
+       START
+       ======================================================== */
+    showMenuScreen();
+    </script>
+</body>
+</html>
