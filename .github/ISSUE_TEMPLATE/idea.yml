@@ -1,0 +1,28 @@
+name: Suggest an idea
+description: A new skill, map, enemy, building or anything fun.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Tickets are public. Please do not write anything private here.
+  - type: dropdown
+    id: game
+    attributes:
+      label: Game
+      options:
+        - Nyrkki Incremental
+        - Lapio Incremental
+        - Kite-kuningas Incremental
+        - Kirves Incremental
+        - The Caves
+        - Virus Wars
+        - Start page or all games
+        - A new game
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What is your idea?
+    validations:
+      required: true

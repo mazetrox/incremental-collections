@@ -1,0 +1,38 @@
+name: Report a bug
+description: Something is broken, slow or looks wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Tickets are public. Please do not write anything private here.
+  - type: dropdown
+    id: game
+    attributes:
+      label: Game
+      options:
+        - Nyrkki Incremental
+        - Lapio Incremental
+        - Kite-kuningas Incremental
+        - Kirves Incremental
+        - The Caves
+        - Virus Wars
+        - Start page or all games
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      placeholder: What did you do, and what went wrong? You can paste a picture here.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Game version
+      placeholder: It is in the corner of the menu, for example 0.06
+  - type: input
+    id: computer
+    attributes:
+      label: Computer and browser
+      placeholder: For example Windows 11 laptop, Chrome

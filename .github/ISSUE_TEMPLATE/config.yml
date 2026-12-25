@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: See all tickets
+    url: https://mazetrox.github.io/incremental-collections/tickets.html
+    about: Check first if someone has already reported it.

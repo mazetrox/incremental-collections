@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tickets, Incremental Collections By MaZe</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#1a2226;color:#f3f1ea;font:18px/1.35 Bahnschrift,"DIN Alternate","Roboto Condensed","Segoe UI",sans-serif}[hidden]{display:none!important}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:20px 28px}h1{margin:0;font-size:30px;line-height:1}header nav{display:flex;flex-wrap:wrap;gap:10px;margin-left:auto}a{color:inherit}
+.b{display:inline-block;padding:10px 18px;font:inherit;font-weight:700;color:#f3f1ea;background:#33424a;text-decoration:none;border:0;cursor:pointer}.b:hover{background:#465962}.main{background:#ff8a4d;color:#1a1208}.main:hover{background:#ffa271}:focus-visible{outline:3px solid #fff;outline-offset:2px}
+main{padding:0 28px 40px;max-width:1180px}#bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}#bar .b[aria-pressed=true]{background:#f3f1ea;color:#1a2226}select{font:inherit;color:#f3f1ea;background:#33424a;border:0;padding:11px 14px;margin-left:auto}
+ul{list-style:none;margin:0;padding:0}li a{display:grid;grid-template-columns:64px 1fr 230px 130px;gap:4px 18px;align-items:center;padding:14px 16px;background:#232e33;margin-bottom:4px;text-decoration:none}li a:hover{background:#2d3b41}.n{color:#a9b7bb}.t{font-weight:700;overflow-wrap:anywhere}.t small{display:block;font-weight:400;font-size:15px;color:#a9b7bb}.g{border-left:10px solid var(--c,#7d8c92);padding-left:12px}.s{font-weight:700;color:#ffd24a}.s.done{color:#7fd492}.s.no{color:#a9b7bb}
+#msg{font-size:20px;max-width:56ch;margin:26px 0}@media(max-width:760px){header nav{margin-left:0}select{margin-left:0}li a{grid-template-columns:52px 1fr auto}.t{grid-column:2/4}.g{grid-column:2}.n{grid-row:1}}
+</style></head><body>
+<header><h1>Tickets</h1><nav><a class="b main" id="bug">Report a bug</a><a class="b" id="idea">Suggest an idea</a><a class="b" href="index.html">All games</a></nav></header>
+<main><div id="bar"><button class="b" data-v="open"></button><button class="b" data-v="done"></button><select id="game" aria-label="Game"><option value="">Every game</option></select></div><p id="msg" role="status">Loading tickets</p><ul id="list"></ul></main>
+<script>
+// Reads the public tickets from GitHub. Everything in a ticket was written by strangers, so it is only ever shown as plain text.
+const REPO = 'mazetrox/incremental-collections', WEB = `https://github.com/${REPO}/issues`, $ = id => document.getElementById(id);
+const GAMES = { 'Nyrkki Incremental': '#d8401a', 'Lapio Incremental': '#e3d6b4', 'Kite-kuningas Incremental': '#ffd24a', 'Kirves Incremental': '#a8663a', 'The Caves': '#2f8f88', 'Virus Wars': '#22a950', 'Start page or all games': '#7d8c92', 'A new game': '#b98cff' };
+$('bug').href = WEB + '/new?template=bug.yml'; $('idea').href = WEB + '/new?template=idea.yml'; for (const g in GAMES) $('game').add(new Option(g, g));
+let all = [], view = 'open';
+function clean(q) {
+  const tags = q.labels.map(l => l.name), pick = /^### Game\s+(.+?)\s*$/m.exec(q.body || '')?.[1], game = pick in GAMES ? pick : Object.keys(GAMES).find(g => tags.some(t => t.length > 3 && g.toLowerCase().includes(t.toLowerCase()))) || '';
+  const done = q.state === 'closed'; return { n: q.number, title: q.title, game, kind: tags.includes('bug') ? 'Bug' : tags.includes('enhancement') ? 'Idea' : 'Ticket', done, status: done ? q.state_reason === 'not_planned' || q.state_reason === 'duplicate' ? 'Not planned' : 'Done' : tags.includes('in progress') ? 'Working on it' : 'Open', date: new Date(done ? q.closed_at : q.created_at) };
+}
+function draw() {
+  const game = $('game').value, mine = all.filter(q => !game || q.game === game), row = mine.filter(q => q.done === (view === 'done')).sort((a, b) => (b.status === 'Working on it') - (a.status === 'Working on it') || b.date - a.date);
+  document.querySelectorAll('[data-v]').forEach(b => { const d = b.dataset.v === 'done'; b.textContent = `${d ? 'Closed' : 'Open'} ${mine.filter(q => q.done === d).length}`; b.setAttribute('aria-pressed', b.dataset.v === view); });
+  $('msg').hidden = !!row.length; $('msg').textContent = view === 'done' ? 'Nothing is closed yet.' : 'No open tickets here. Found a bug or have an idea? Write the first one.';
+  $('list').replaceChildren(...row.map(q => { const li = document.createElement('li'), a = document.createElement('a'), add = (c, t, to = a, tag = 'span') => { const e = document.createElement(tag); if (c) e.className = c; e.textContent = t; to.append(e); return e; }; a.href = `${WEB}/${q.n}`; add('n', '#' + q.n); const t = add('t', q.title); add('', `${q.kind}, ${q.done ? 'closed' : 'sent'} ${q.date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`, t, 'small'); add('g', q.game || 'No game picked').style.setProperty('--c', GAMES[q.game] || '#7d8c92'); add('s' + (q.status === 'Done' ? ' done' : q.status === 'Not planned' ? ' no' : ''), q.status); li.append(a); return li; }));
+}
+async function load() {
+  try { const c = JSON.parse(sessionStorage.getItem('maze-tickets')); if (c && Date.now() - c.at < 6e4) { all = c.list.map(clean); return draw(); } } catch { /* ask GitHub instead */ }
+  try {
+    let list = []; for (let p = 1; p <= 5; p++) { const r = await fetch(`https://api.github.com/repos/${REPO}/issues?state=all&per_page=100&page=${p}`); if (!r.ok) throw new Error(r.status); const part = await r.json(); list = list.concat(part); if (part.length < 100) break; }
+    list = list.filter(q => !q.pull_request).map(({ number, title, body, state, state_reason, created_at, closed_at, labels }) => ({ number, title, body, state, state_reason, created_at, closed_at, labels })); all = list.map(clean); draw(); try { sessionStorage.setItem('maze-tickets', JSON.stringify({ at: Date.now(), list })); } catch { /* fine */ }
+  } catch { $('msg').replaceChildren('Could not get the tickets right now. You need to be online. ', Object.assign(document.createElement('a'), { href: WEB, textContent: 'Open them on GitHub' })); $('bar').hidden = true; }
+}
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { view = b.dataset.v; draw(); }); $('game').onchange = draw; load();
+</script></body></html>
