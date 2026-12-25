@@ -1,0 +1,5 @@
+node_modules/
+dist/
+caves/
+virus/
+package-lock.json
