@@ -7,7 +7,7 @@ import { Binds, same } from './binds.js';
 import { music, muteMusic, musicState } from './music.js';
 import { graphics } from './graphics.js';
 
-const KEY = 'move-the-mountain-2', VERSION = '0.06', START = { x: -4, z: 37 }, $ = id => document.getElementById(id), canvas = $('view'), { sfx } = audio;
+const KEY = 'move-the-mountain-2', VERSION = '0.07', START = { x: -4, z: 37 }, $ = id => document.getElementById(id), canvas = $('view'), { sfx } = audio;
 const read = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 let sim, saved = read(), pickT = 0; $('ver').textContent = 'Version ' + VERSION;
 try { sim = saved ? Sim.load(saved) : new Sim(); } catch { saved = null; sim = new Sim(); }

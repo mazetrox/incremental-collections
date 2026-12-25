@@ -70,6 +70,7 @@ vec3 g=vec3(triP(vWP+vec3(e,0.,0.),.31),triP(vWP+vec3(0.,e,0.),.31),triP(vWP+vec
   return m;
 }
 
+const BOLTS = 7; // each has 10 pieces and two branches of 4
 export class World {
   constructor(canvas) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: startLevel('mountain') !== 'low', powerPreference: 'high-performance' });
@@ -107,7 +108,7 @@ export class World {
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.length), 3));
     g.setIndex(ix);
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 70);
-    const m = new THREE.Mesh(g, this.rock); m.castShadow = m.receiveShadow = true; m.userData.grid = N; this.scene.add(m);
+    const m = new THREE.Mesh(g, this.rock); m.castShadow = m.receiveShadow = true; m.userData.grid = N; this.hill = m; this.scene.add(m);
   }
   updateTerrain(sim) {
     if (!sim.anyDirty) return;
@@ -228,17 +229,42 @@ export class World {
     this.fires = Array.from({ length: 40 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: fire, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.visible = false; s.life = 0; s.v = new THREE.Vector3(); S.add(s); return s; }); this.fn = 0;
     this.stars = Array.from({ length: 24 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: star, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false })); s.visible = false; S.add(s); return s; });
     this.flash = new THREE.PointLight(0xffa040, 0, 0, 1.2); S.add(this.flash);
-    const cg = this.cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(7 * 5 * 6 * 3), 3)); this.crackM = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ color: 0x0d0a08, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); this.crackM.frustumCulled = false; this.crackM.visible = false; S.add(this.crackM); this.cs = Array.from({ length: 7 }, (_, i) => Array.from({ length: 6 }, () => i * .9 + (Math.random() - .5) * .9));
+    // the crack: bolts of lightning lying on the rock. side runs -1..1 across a bolt, so the shader can draw a white core and a soft glow
+    const n = BOLTS * 18 * 6, cg = this.cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); cg.setAttribute('side', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+    this.crackM = new THREE.Mesh(cg, new THREE.ShaderMaterial({ uniforms: { tint: { value: new THREE.Color() }, power: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: 'attribute vec2 side; varying vec2 s; void main(){ s=side; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: 'varying vec2 s; uniform vec3 tint; uniform float power; void main(){ float d=abs(s.x), core=smoothstep(.22,.08,d), glow=pow(max(0.,1.-d),1.7)*.95, a=max(core,glow)*s.y*power; gl_FragColor=vec4(mix(tint,vec3(1.),core)*a,a*.65); }' }));
+    this.crackM.frustumCulled = false; this.crackM.visible = false; S.add(this.crackM); this.zapT = 0; this.zapV = 0; this.zap = { t: 0, x: 0, z: 0, R: 1 };
+    this.bolts = Array.from({ length: BOLTS }, (_, i) => ({ a: i * 6.283 / BOLTS + (Math.random() - .5) * .5, l: .7 + Math.random() * .3, p: new Float32Array(10), k: [[2, 1], [5, -1]].map(([at, q]) => ({ at: at + (Math.random() * 2 | 0), a: q * (.6 + Math.random() * .5), p: new Float32Array(4) })) }));
+    this.spark = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex([[0, 'rgba(255,255,255,1)'], [.2, 'rgba(255,255,255,.55)'], [1, 'rgba(255,255,255,0)']]), transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false })); this.spark.visible = false; S.add(this.spark);
     const sg = merged([[cyl(.05, .05, .3), 0xb3261e, 0, 0, 0], [cyl(.05, .05, .3), 0xb3261e, .09, 0, 0], [cyl(.05, .05, .3), 0xb3261e, .045, 0, .08], [box(.2, .05, .2), 0x222222, .045, 0, .03]]); this.sticks = new THREE.InstancedMesh(sg, paint, 60); this.sticks.count = 0; this.sticks.frustumCulled = false; this.sticks.castShadow = true; S.add(this.sticks);
   }
   boom(x, y, z, r, main) {
     for (let i = 0; i < (main ? 7 : 3); i++) { const s = this.fires[this.fn++ % 40], a = Math.random() * 6.283, w = r * (1 + Math.random() * 2); s.life = s.max = .35 + Math.random() * .4; s.position.set(x, y + r * .4, z); s.v.set(Math.cos(a) * w, r * (1 + Math.random() * 3), Math.sin(a) * w); s.size = r * (1.1 + Math.random() * 1.1); s.visible = true; }
     if (main) { this.flash.position.set(x, y + r + 2, z); this.flash.intensity = Math.min(500, 45 * r * r); }
   }
-  drawCrack(sim) {
-    const C = sim.crack, m = this.crackM; m.visible = C.v > .05; if (!m.visible) return; const P = this.cg.attributes.position, R = (.5 + C.v) * (.8 + sim.size(sim.chunkT) * .9), w = .05 + R * .035; let n = 0;
-    for (const ray of this.cs) { let x = C.x, z = C.z; for (let k = 0; k < 5; k++) { const a = ray[k], L = R / 5, X = x + Math.cos(a) * L, Z = z + Math.sin(a) * L, w0 = w * (1 - k / 5), w1 = w * (1 - (k + 1) / 5), px = -Math.sin(a), pz = Math.cos(a), v = (q, r) => P.setXYZ(n++, q, sim.height(q, r) + .05, r); v(x + px * w0, z + pz * w0); v(x - px * w0, z - pz * w0); v(X + px * w1, Z + pz * w1); v(X + px * w1, Z + pz * w1); v(x - px * w0, z - pz * w0); v(X - px * w1, Z - pz * w1); x = X; z = Z; } }
-    P.needsUpdate = true;
+  // height of the hill as it is drawn: on Low only every second point is used, so the real height would be under the ground in places
+  seen(sim, x, z) {
+    if (!this.hill.userData.rough || this.tg.index !== this.hill.userData.rough) return sim.height(x, z);
+    const s = CELL * 2, M = (N - 1) / 2, u = Math.max(0, Math.min(M - 1e-3, (x + HALF) / s)), v = Math.max(0, Math.min(M - 1e-3, (z + HALF) / s)), i = u | 0, j = v | 0, a = u - i, b = v - j, h = (p, q) => sim.h[(j + q) * 2 * N + (i + p) * 2], r = h(1, 0), d = h(0, 1);
+    return a + b < 1 ? h(0, 0) * (1 - a - b) + r * a + d * b : h(1, 1) * (a + b - 1) + r * (1 - b) + d * (1 - a);
+  }
+  drawCrack(sim, dt) {
+    const C = sim.crack, m = this.crackM, Z = this.zap, size = v => (.5 + v) * (.8 + sim.size(sim.chunkT) * .9);
+    if (this.zapV > .4 && C.v === 0) Object.assign(Z, { t: .3, x: C.x, z: C.z, R: size(1.4) }); this.zapV = C.v; Z.t = Math.max(0, Z.t - dt); // the rock broke: one last big flash
+    const last = Z.t > 0, on = last || C.v > .05; m.visible = this.spark.visible = on; if (!on) return;
+    if ((this.zapT -= dt) <= 0) { this.zapT = .08; for (const b of this.bolts) for (const q of [b, ...b.k]) for (let i = 0; i < q.p.length; i++) q.p[i] = (Math.random() - .5) * 2; }
+    const x0 = last ? Z.x : C.x, z0 = last ? Z.z : C.z, R = last ? Z.R : size(C.v), w = (.05 + R * .045) * (last ? 1.5 : 1), P = this.cg.attributes.position, A = this.cg.attributes.side, hot = last ? 1 : Math.max(0, Math.min(1, (C.v - .6) / .3)); let n = 0;
+    m.material.uniforms.tint.value.setRGB(.16 + .84 * hot, .52 + .14 * hot, 1 - .88 * hot, THREE.LinearSRGBColorSpace); m.material.uniforms.power.value = last ? Z.t / .3 : 1;
+    const put = (x, z, s, f) => { P.setXYZ(n, x, this.seen(sim, x, z) + .06, z); A.setXY(n++, s, f); };
+    // a zigzag line of points, then one strip through them that shares its corners, so there are no gaps
+    const line = (x, z, a, L, q, w0, f0) => {
+      const N = q.length, pts = [[x, z]], c = Math.cos(a), s = Math.sin(a); for (let i = 1; i <= N; i++) { const d = L * i / N, o = q[i - 1] * L * .5 / N; pts.push([x + c * d - s * o, z + s * d + c * o]); }
+      const e = pts.map((p, i) => { const u = pts[Math.max(0, i - 1)], v = pts[Math.min(N, i + 1)], dx = v[0] - u[0], dz = v[1] - u[1], l = Math.hypot(dx, dz) || 1, k = w0 * (1 - i / N * .75); return [p[0] - dz / l * k, p[1] + dx / l * k, p[0] + dz / l * k, p[1] - dx / l * k, f0 * Math.min(1, (1 - i / N) * 2.5)]; });
+      for (let i = 0; i < N; i++) { const g = e[i], h = e[i + 1]; put(g[0], g[1], -1, g[4]); put(g[2], g[3], 1, g[4]); put(h[0], h[1], -1, h[4]); put(h[0], h[1], -1, h[4]); put(g[2], g[3], 1, g[4]); put(h[2], h[3], 1, h[4]); } return pts;
+    };
+    for (const b of this.bolts) { const p = line(x0, z0, b.a, R * b.l, b.p, w, 1); for (const k of b.k) line(p[k.at][0], p[k.at][1], b.a + k.a, R * b.l * .4, k.p, w * .6, .8); }
+    P.needsUpdate = A.needsUpdate = true; this.spark.position.set(x0, sim.height(x0, z0) + .1, z0); this.spark.scale.setScalar(R * (last ? 1.6 : .7)); this.spark.material.color.setRGB(.35 + .65 * hot, .65, 1 - .7 * hot); this.spark.material.opacity = last ? Z.t / .3 : .5;
   }
   drawExtras(dt, sim, t) {
     const o = this.o; sim.chunks.slice(0, 48).forEach((c, i) => {
@@ -247,7 +273,7 @@ export class World {
     sim.bombs.slice(0, 60).forEach((b, i) => { o.position.set(b.x, b.y, b.z); o.rotation.set(b.t * 11, b.t * 5, 0); o.scale.setScalar(b.k ? 1.5 : 1.1); o.updateMatrix(); this.sticks.setMatrixAt(i, o.matrix); }); this.sticks.count = Math.min(60, sim.bombs.length); this.sticks.instanceMatrix.needsUpdate = true;
     for (const s of this.fires) if (s.life > 0) { s.life -= dt; s.position.addScaledVector(s.v, dt); s.v.multiplyScalar(Math.max(0, 1 - dt * 3)); const q = Math.max(0, s.life / s.max); s.scale.setScalar(s.size * (1.5 - q * .7)); s.material.opacity = q * .75; if (s.life <= 0) s.visible = false; } this.flash.intensity *= Math.exp(-dt * 9);
     this.stars.forEach((s, i) => { const f = sim.finds[i], h = f && !f.got ? sim.height(f.x, f.z) : 0; s.visible = !!f && !f.got && h - f.y < sim.sense && !sim.s.cleared; if (!s.visible) return; s.position.set(f.x, h + .5, f.z); const d = this.cam.position.distanceTo(s.position), q = .75 + .25 * Math.sin(t * 5 + i * 2); s.scale.setScalar((.5 + d * .035) * q); s.material.rotation = Math.sin(t * 1.3 + i) * .3; s.material.color.set(f.id === 'drive' ? 0xff9a2e : 0xffffff); });
-    this.drawCrack(sim);
+    this.drawCrack(sim, dt);
   }
   burst(x, y, z, mats, n, power = 1) {
     const pool = []; mats?.forEach((v, i) => { if (v > 0) pool.push(i); });
