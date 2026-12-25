@@ -4,8 +4,9 @@ import { Bot } from './bot.js';
 import { sfx, start as soundOn, setVolume } from './sound.js';
 import { Binds, same } from '../binds.js';
 import { music, musicState } from '../music.js';
+import { volume, volumeState } from '../volume.js';
 const KEY = 'kirves-incremental',
-  VERSION = '0.01',
+  VERSION = '0.02',
   $ = (id) => document.getElementById(id),
   { TILE, TW, TH, GX, GY, TRAIL } = art,
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
@@ -20,7 +21,7 @@ const set = (e, t) => {
     return e;
   },
   img = (k) => `<img src="${art.url[k]}" alt="">`;
-let opt = { vol: 70, shake: true },
+let opt = { shake: true },
   saved = null;
 try {
   saved = JSON.parse(localStorage.getItem(KEY));
@@ -28,7 +29,6 @@ try {
 } catch {
   saved = null;
 }
-if (!(opt.vol >= 0 && opt.vol <= 100)) opt.vol = 70;
 let g = new Core(saved || {}),
   demo = new Core({ ups: { axe: 4, crew: 5, bag: 4 }, skills: { domino: 2 }, forest: 1, open: 1 }, 5),
   bot = new Bot(1),
@@ -930,7 +930,6 @@ function list() {
 }
 function begin() {
   soundOn();
-  setVolume(opt.vol / 100);
   $('menu').hidden = $('pause').hidden = true;
   $('hud').hidden = false;
   document.body.dataset.area = area;
@@ -983,21 +982,19 @@ const keyB = new Binds({
 });
 music({ game: 'axe', track: 'lofi', el: $('music'), button: 'g' });
 function showOpt() {
-  $('vol').value = opt.vol;
-  set($('vo'), opt.vol + '%');
   $('shk').checked = opt.shake;
 }
 showOpt();
-$('vol').oninput = () => {
-  opt.vol = +$('vol').value;
-  setVolume(opt.vol / 100);
-  showOpt();
-  store();
-};
-$('vol').onchange = () => {
-  soundOn();
-  sfx.chop();
-};
+volume({
+  game: 'axe',
+  old: opt.vol === 70 ? undefined : opt.vol, // 70 was the old default
+  el: $('volume'),
+  apply: setVolume,
+  test: () => {
+    soundOn();
+    sfx.chop();
+  },
+});
 $('shk').onchange = () => {
   opt.shake = $('shk').checked;
   store();
@@ -1209,6 +1206,7 @@ window.__axe = {
   mouse,
   view,
   musicState,
+  volumeState,
   keyB,
   go,
   get area() {

@@ -18,6 +18,7 @@ import {
 import * as snd from './sound.js';
 import { Binds, same } from '../binds.js';
 import { music, muteMusic, musicState } from '../music.js';
+import { volume, volumeState } from '../volume.js';
 import { graphics, startLevel } from '../graphics.js';
 const { sfx } = snd,
   $ = (id) => document.getElementById(id),
@@ -1132,7 +1133,7 @@ const prog = {
   best: { city: {}, desert: {} },
 }; // top = highest open level, sel = level picked in the menu
 const LV = GOALS.length,
-  VERSION = '0.10';
+  VERSION = '0.11';
 $('ver').textContent = 'Version ' + VERSION; // raise this with every update
 try {
   const d = JSON.parse(localStorage.getItem('giant-progress') || 'null');
@@ -1725,7 +1726,7 @@ function showTree() {
   $('tr').hidden = !got || !$('pick3').hidden;
   if ($('tree').hidden) overlay('tree');
 }
-const opt = { sound: 'rock', volume: 100, mouse: 100 };
+const opt = { sound: 'rock', mouse: 100 };
 try {
   Object.assign(opt, JSON.parse(localStorage.getItem('giant-settings') || '{}'));
 } catch {
@@ -1734,10 +1735,7 @@ try {
 if (!snd.PUNCH[opt.sound]) opt.sound = 'rock';
 function applyOpt() {
   snd.setTheme(opt.sound);
-  snd.setVolume(opt.volume / 100);
-  $('vol').value = opt.volume;
   $('mou').value = opt.mouse;
-  $('vol').nextSibling.textContent = opt.volume + '%';
   $('mou').nextSibling.textContent = opt.mouse + '%';
   document.querySelectorAll('[data-snd]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.snd === opt.sound));
   try {
@@ -1763,11 +1761,13 @@ document.querySelectorAll('[data-snd]').forEach(
       tryPunch();
     }),
 );
-$('vol').oninput = () => {
-  opt.volume = +$('vol').value;
-  applyOpt();
-};
-$('vol').onchange = tryPunch;
+volume({
+  game: 'giant',
+  old: opt.volume === 100 ? undefined : opt.volume, // 100 was the old default
+  el: $('volume'),
+  apply: snd.setVolume,
+  test: tryPunch,
+});
 $('mou').oninput = () => {
   opt.mouse = +$('mou').value;
   applyOpt();
@@ -2098,6 +2098,7 @@ let last = performance.now();
 })();
 window.__giant = {
   musicState,
+  volumeState,
   get core() {
     return core;
   },

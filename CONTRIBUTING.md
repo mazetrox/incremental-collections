@@ -62,7 +62,7 @@ Try to work on different games at the same time.
 
 **Shared files.** Tell the other person before you change these, and test every game that uses them:
 
-- `src/binds.js`, `src/music.js` and `src/graphics.js` are used by several games.
+- `src/binds.js`, `src/music.js`, `src/volume.js` and `src/graphics.js` are used by several games.
 - `src/world.js` and `src/sim.js` belong to Lapio, but Nyrkki uses a few parts of them.
 
 ## So we do not clash
