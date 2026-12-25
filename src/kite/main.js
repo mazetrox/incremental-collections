@@ -5,9 +5,10 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { music, musicState } from '../music.js';
+import { graphics } from '../graphics.js';
 import { Core, NANOS, SKILLS, UPS, TYPES, ROCKS, R, CAP, BOSS_AT, fmt, zero, upCost, xpFor, levelInfo, rng } from './core.js';
 import { Fx, HUE } from './fx.js'; import { sfx, start, setVolume } from './sound.js'; import { Bot } from './bot.js';
-const VERSION = '0.05', KEY = 'kite-the-swarm';
+const VERSION = '0.06', KEY = 'kite-the-swarm';
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), clock = s => (s / 60 | 0) + ':' + String(s % 60 | 0).padStart(2, '0');
 
 // ---- save ----
@@ -51,7 +52,7 @@ const lamp = new THREE.PointLight('#cfe4ff', 60, 24, 1.5); scene.add(lamp);
 const boltM = new THREE.InstancedMesh(new THREE.CapsuleGeometry(.16, 1.5, 3, 6).rotateZ(Math.PI / 2), glow(new THREE.Color(1, 3.2, 6)), 160), orbM = new THREE.InstancedMesh(ico(.5, 1), glow(new THREE.Color(.5, 3.4, 1.1)), 8); for (const m of [boltM, orbM]) { m.frustumCulled = false; m.count = 0; scene.add(m); }
 const fx = new Fx(scene, GEO.slice(0, 3), paint);
 const comp = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })), bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .38, .5, .95); comp.addPass(new RenderPass(scene, cam)); comp.addPass(bloom); comp.addPass(new OutputPass());
-function size() { const w = innerWidth || 1, h = innerHeight || 1, p = Math.min(devicePixelRatio, 1.5); renderer.setPixelRatio(p); renderer.setSize(w, h, false); comp.setPixelRatio(p); comp.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); fx.sparks.m.uniforms.px.value = fx.smoke.m.uniforms.px.value = h * p / (2 * Math.tan(cam.fov * Math.PI / 360)); } addEventListener('resize', size); size();
+let plain = false; function size() { const w = innerWidth || 1, h = innerHeight || 1, p = renderer.getPixelRatio(); renderer.setSize(w, h, false); comp.setPixelRatio(p); comp.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); fx.sparks.m.uniforms.px.value = fx.smoke.m.uniforms.px.value = h * p / (2 * Math.tan(cam.fov * Math.PI / 360)); } addEventListener('resize', size); size();
 
 // ---- run state ----
 let g = { over: 'x' }, mode = 'menu', keys = {}, mouse = { x: innerWidth / 2, y: innerHeight / 2 }, aim = { x: 5, y: 0 }, shake = 0, slow = 0, slowCd = 0, burstN = 0, burstT = 0, bot = null, endT = 0, shown = 0, dryT = 0, from = 'menu', bankT = 0, banked = 0;
@@ -120,7 +121,7 @@ function draw(dt, real) {
   let k = 0; for (const b of g.bolts || []) { if (k >= 160) break; O.position.set(b.x, 1.3, b.y); O.rotation.set(0, -Math.atan2(b.vy, b.vx), 0); O.scale.setScalar(b.big ? 2.3 : 1); O.updateMatrix(); boltM.setMatrixAt(k++, O.matrix); fx.sparks.put(b.x, 1.3, b.y, 0, 0, 0, b.big ? 2.4 : .9, .16, b.big ? HUE.charged : HUE.bolt); } boltM.count = k; boltM.instanceMatrix.needsUpdate = true; k = 0; for (const o of g.orbs) { O.position.set(o.x, 1 + Math.sin(T * 3) * .25, o.y); O.rotation.set(0, T * 2, 0); O.scale.setScalar(Math.min(1, o.t / 3)); O.updateMatrix(); orbM.setMatrixAt(k++, O.matrix); } orbM.count = k; orbM.instanceMatrix.needsUpdate = true;
   if (g.fires.length) for (const f of g.fires) if (Math.random() < .7) { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * f.r; fx.sparks.put(f.x + Math.cos(a) * d, .2, f.y + Math.sin(a) * d, 0, 3 + Math.random() * 4, 0, 1 + Math.random(), .6, HUE.meteor); }
   const e = 1 - Math.exp(-real * 7); if (mode === 'menu') { const w = innerWidth > 900 ? 9 : 0; cc.x += (p.x - w - cc.x) * e; cc.z += (p.y - cc.z) * e; } else { cc.x += (p.x + (aim.x - p.x) * .13 - cc.x) * e; cc.z += (p.y + (aim.y - p.y) * .13 - cc.z) * e; } shake = Math.max(0, shake - real * 1.9); const q = shake * shake * 1.5 * save.shake / 100, t = performance.now() / 1000; cam.position.set(cc.x + Math.sin(t * 61) * q, zoom, cc.z + zoom * .56 + Math.cos(t * 53) * q); cam.lookAt(cc.x + Math.sin(t * 47) * q * .4, 0, cc.z + Math.cos(t * 71) * q * .4); sun.position.set(cc.x - 32, 62, cc.z - 26); sun.target.position.copy(cc); scene.fog.near = zoom * 1.6; scene.fog.far = zoom * 3.3;
-  if (save.glow) comp.render(); else renderer.render(scene, cam);
+  if (save.glow && !plain) comp.render(); else renderer.render(scene, cam);
 }
 function look() { cam.updateMatrixWorld(); V2.set(mouse.x / innerWidth * 2 - 1, 1 - mouse.y / innerHeight * 2); ray.setFromCamera(V2, cam); if (ray.ray.intersectPlane(floor, V)) { aim.x = V.x; aim.y = V.z; } }
 function castNow(n) { if (mode !== 'play' || g.over) return; look(); if (g.cast(n, aim.x, aim.y) === 'nano') { dryT = .8; if (n) sfx.no(); } }
@@ -169,5 +170,6 @@ addEventListener('keydown', e => { if (e.code === 'Escape') { if (mode === 'play
 addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { keys = {}; if (mode === 'play' && !bot) pause(); });
 addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; }); addEventListener('mousedown', e => { mouse.x = e.clientX; mouse.y = e.clientY; if (mode !== 'play') return; if (e.button === 1) e.preventDefault(); const c = 'Mouse' + e.button, n = nanoOf(c); keys[c] = true; if (n >= 0) castNow(n); }); addEventListener('mouseup', e => { keys['Mouse' + e.button] = false; }); addEventListener('contextmenu', e => e.preventDefault()); addEventListener('wheel', e => { if (mode === 'play') zoom = clamp(zoom + Math.sign(e.deltaY) * 2.5, 26, 50); }, { passive: true }); addEventListener('pagehide', () => { if (!$('hud').hidden) bank(); });
 let lastT = performance.now(), hold = false; function loop(t) { requestAnimationFrame(loop); const d = Math.min(.1, (t - lastT) / 1000); lastT = t; if (!hold && d > 0) frame(d); } menu(); requestAnimationFrame(loop);
+graphics({ game: 'kite', el: $('graphics'), button: 'g', renderer, sun, scene, size, apply: l => { plain = l === 'low'; $('glow').disabled = plain; } });
 music({ game: 'kite', track: 'drums', el: $('music'), button: 'g' });
 window.__kite = { musicState, get g() { return g; }, get mode() { return mode; }, save, fx, frame, renderer, bot: n => { bot = n ? new Bot(n) : null; }, hold: v => { hold = v; } };

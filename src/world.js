@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { startLevel } from './graphics.js';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { N, CELL, HALF, MATS, HOPPER, DOCK, noise } from './sim.js';
@@ -61,15 +62,17 @@ float triP(vec3 p,float k){ vec3 w=pow(abs(normalize(vWN+vec3(0.,1e-5,0.))),vec3
 float tri(float k){ vec3 w=pow(abs(normalize(vWN)),vec3(4.)); w/=w.x+w.y+w.z; return texture2D(grain,vWP.zy*k).r*w.x+texture2D(grain,vWP.xz*k).r*w.y+texture2D(grain,vWP.xy*k).r*w.z; }`)
       .replace('#include <color_fragment>', '#include <color_fragment>\nhh=tri(.31)*.65+tri(.06)*.35; diffuseColor.rgb*=mix(.35,1.65,smoothstep(.2,.8,hh));')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+#ifndef PLAIN
 { float fade=1.-smoothstep(20.,70.,length(vViewPosition)); if(fade>0.){ vec3 n0=normalize(vWN+vec3(0.,1e-5,0.)); const float e=.03; float c0=triP(vWP,.31);
-vec3 g=vec3(triP(vWP+vec3(e,0.,0.),.31),triP(vWP+vec3(0.,e,0.),.31),triP(vWP+vec3(0.,0.,e),.31))-c0; g=g/e*.13*fade; g-=n0*dot(g,n0); normal=normalize(normal-mat3(viewMatrix)*g); } }`);
-  };
+vec3 g=vec3(triP(vWP+vec3(e,0.,0.),.31),triP(vWP+vec3(0.,e,0.),.31),triP(vWP+vec3(0.,0.,e),.31))-c0; g=g/e*.13*fade; g-=n0*dot(g,n0); normal=normalize(normal-mat3(viewMatrix)*g); } }
+#endif`);
+  }; m.userData.plain = true;
   return m;
 }
 
 export class World {
   constructor(canvas) {
-    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: startLevel('mountain') !== 'low', powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(devicePixelRatio, 1.5)); r.shadowMap.enabled = true;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = .62;
     const sc = this.scene = new THREE.Scene();
@@ -79,7 +82,7 @@ export class World {
     const sky = new Sky(); sky.scale.setScalar(2500);
     const u = sky.material.uniforms;
     u.turbidity.value = 5; u.rayleigh.value = 1.3; u.mieCoefficient.value = .004; u.mieDirectionalG.value = .8; u.sunPosition.value.copy(sun);
-    sc.add(sky);
+    sc.add(sky); this.sky = sky;
     const l = this.sun = new THREE.DirectionalLight(0xffe6c4, 4.2);
     l.position.copy(sun).multiplyScalar(120); l.castShadow = true; l.shadow.mapSize.set(2048, 2048);
     const c = l.shadow.camera; c.left = c.bottom = -62; c.right = c.top = 62; c.near = 10; c.far = 260;
@@ -104,7 +107,7 @@ export class World {
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.length), 3));
     g.setIndex(ix);
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 70);
-    const m = new THREE.Mesh(g, this.rock); m.castShadow = m.receiveShadow = true; this.scene.add(m);
+    const m = new THREE.Mesh(g, this.rock); m.castShadow = m.receiveShadow = true; m.userData.grid = N; this.scene.add(m);
   }
   updateTerrain(sim) {
     if (!sim.anyDirty) return;
@@ -141,7 +144,7 @@ export class World {
       C.toArray(c, i * 3);
     }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeVertexNormals(); g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, this.rock); m.receiveShadow = true; this.scene.add(m);
+    const m = new THREE.Mesh(g, this.rock); m.receiveShadow = true; m.userData.grid = 201; this.scene.add(m);
     const tree = merged([
       [cyl(.18, .28, 2), 0x4a3728, 0, 1],
       [new THREE.ConeGeometry(2, 4, 7), 0x24401f, 0, 3.4],
@@ -153,7 +156,7 @@ export class World {
       if (noise(x * .03, z * .03) < .38) continue;
       o.position.set(x, this.landH(x, z) - .3, z); o.rotation.y = a * 9; o.scale.setScalar(.7 + Math.random() * .9); o.updateMatrix(); t.setMatrixAt(i++, o.matrix);
     }
-    t.frustumCulled = false; this.scene.add(t);
+    t.frustumCulled = false; t.userData.few = 450; this.scene.add(t);
   }
   yard() {
     const S = this.scene, Y = 0xd9a326, G = 0x3b4247;

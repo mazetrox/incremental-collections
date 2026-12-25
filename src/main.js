@@ -5,8 +5,9 @@ import { UI, fmt } from './ui.js';
 import * as audio from './audio.js';
 import { Binds, same } from './binds.js';
 import { music, muteMusic, musicState } from './music.js';
+import { graphics } from './graphics.js';
 
-const KEY = 'move-the-mountain-2', VERSION = '0.05', START = { x: -4, z: 37 }, $ = id => document.getElementById(id), canvas = $('view'), { sfx } = audio;
+const KEY = 'move-the-mountain-2', VERSION = '0.06', START = { x: -4, z: 37 }, $ = id => document.getElementById(id), canvas = $('view'), { sfx } = audio;
 const read = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 let sim, saved = read(), pickT = 0; $('ver').textContent = 'Version ' + VERSION;
 try { sim = saved ? Sim.load(saved) : new Sim(); } catch { saved = null; sim = new Sim(); }
@@ -139,5 +140,6 @@ function step(dt) {
 function frame(now) { const dt = Math.min(.1, Math.max(.001, (now - last) / 1000)); last = now; step(dt); world.r.render(world.scene, world.cam); requestAnimationFrame(frame); }
 if (sim.s.cleared) { ui.showCleared(); } else ui.showStart();
 requestAnimationFrame(frame);
+graphics({ game: 'mountain', el: $('graphics'), button: 'btn', renderer: world.r, sun: world.sun, scene: world.scene, sky: world.sky, size: () => world.size() });
 music({ game: 'mountain', track: 'lofi', el: $('music'), button: 'btn' });
 window.__mtm = { musicState, get sim() { return sim; }, P, world, step, keys, press: v => v ? keys.add('Digit1') : keys.delete('Digit1'), B, throwStick, ui }; // console access for testing
