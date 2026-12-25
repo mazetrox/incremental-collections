@@ -4,8 +4,9 @@ import { World, Actors, merged, box, cyl, paint, matColor } from './world.js';
 import { UI, fmt } from './ui.js';
 import * as audio from './audio.js';
 import { Binds, same } from './binds.js';
+import { music, muteMusic, musicState } from './music.js';
 
-const KEY = 'move-the-mountain-2', VERSION = '0.04', START = { x: -4, z: 37 }, $ = id => document.getElementById(id), canvas = $('view'), { sfx } = audio;
+const KEY = 'move-the-mountain-2', VERSION = '0.05', START = { x: -4, z: 37 }, $ = id => document.getElementById(id), canvas = $('view'), { sfx } = audio;
 const read = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 let sim, saved = read(), pickT = 0; $('ver').textContent = 'Version ' + VERSION;
 try { sim = saved ? Sim.load(saved) : new Sim(); } catch { saved = null; sim = new Sim(); }
@@ -94,7 +95,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Tab') { e.preventDefault(); if (e.repeat || !playing || sim.s.cleared) return; if (ui.panelOpen) { ui.closePanel(); lock(); } else { keys.clear(); ui.openPanel(); document.exitPointerLock?.(); } return; }
   if (!playing || e.ctrlKey || e.metaKey) return;
   if (e.code === 'Escape') { if (ui.panelOpen) { ui.closePanel(); lock(); } else if (!locked) pause(); return; }
-  if (e.repeat) return; if (e.code === 'KeyM') ui.toast(audio.toggle() ? 'Sound off' : 'Sound on');
+  if (e.repeat) return; if (e.code === 'KeyM') { const off = audio.toggle(); muteMusic(off); ui.toast(off ? 'Sound off' : 'Sound on'); }
   if (ui.panelOpen) return; if (e.code === 'Space') e.preventDefault(); press(same(e.code));
 });
 addEventListener('keyup', e => keys.delete(same(e.code)));
@@ -138,4 +139,5 @@ function step(dt) {
 function frame(now) { const dt = Math.min(.1, Math.max(.001, (now - last) / 1000)); last = now; step(dt); world.r.render(world.scene, world.cam); requestAnimationFrame(frame); }
 if (sim.s.cleared) { ui.showCleared(); } else ui.showStart();
 requestAnimationFrame(frame);
-window.__mtm = { get sim() { return sim; }, P, world, step, keys, press: v => v ? keys.add('Digit1') : keys.delete('Digit1'), B, throwStick, ui }; // console access for testing
+music({ game: 'mountain', track: 'lofi', el: $('music'), button: 'btn' });
+window.__mtm = { musicState, get sim() { return sim; }, P, world, step, keys, press: v => v ? keys.add('Digit1') : keys.delete('Digit1'), B, throwStick, ui }; // console access for testing

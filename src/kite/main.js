@@ -4,9 +4,10 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { music, musicState } from '../music.js';
 import { Core, NANOS, SKILLS, UPS, TYPES, ROCKS, R, CAP, BOSS_AT, fmt, zero, upCost, xpFor, levelInfo, rng } from './core.js';
 import { Fx, HUE } from './fx.js'; import { sfx, start, setVolume } from './sound.js'; import { Bot } from './bot.js';
-const VERSION = '0.04', KEY = 'kite-the-swarm';
+const VERSION = '0.05', KEY = 'kite-the-swarm';
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), clock = s => (s / 60 | 0) + ':' + String(s % 60 | 0).padStart(2, '0');
 
 // ---- save ----
@@ -168,4 +169,5 @@ addEventListener('keydown', e => { if (e.code === 'Escape') { if (mode === 'play
 addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { keys = {}; if (mode === 'play' && !bot) pause(); });
 addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; }); addEventListener('mousedown', e => { mouse.x = e.clientX; mouse.y = e.clientY; if (mode !== 'play') return; if (e.button === 1) e.preventDefault(); const c = 'Mouse' + e.button, n = nanoOf(c); keys[c] = true; if (n >= 0) castNow(n); }); addEventListener('mouseup', e => { keys['Mouse' + e.button] = false; }); addEventListener('contextmenu', e => e.preventDefault()); addEventListener('wheel', e => { if (mode === 'play') zoom = clamp(zoom + Math.sign(e.deltaY) * 2.5, 26, 50); }, { passive: true }); addEventListener('pagehide', () => { if (!$('hud').hidden) bank(); });
 let lastT = performance.now(), hold = false; function loop(t) { requestAnimationFrame(loop); const d = Math.min(.1, (t - lastT) / 1000); lastT = t; if (!hold && d > 0) frame(d); } menu(); requestAnimationFrame(loop);
-window.__kite = { get g() { return g; }, get mode() { return mode; }, save, fx, frame, renderer, bot: n => { bot = n ? new Bot(n) : null; }, hold: v => { hold = v; } };
+music({ game: 'kite', track: 'drums', el: $('music'), button: 'g' });
+window.__kite = { musicState, get g() { return g; }, get mode() { return mode; }, save, fx, frame, renderer, bot: n => { bot = n ? new Bot(n) : null; }, hold: v => { hold = v; } };
