@@ -1,4 +1,4 @@
-# Incremental Collections By MaZe
+# Incremental Collections By MaZe & Jone991
 
 Incremental games for the browser. They work online and offline.
 
