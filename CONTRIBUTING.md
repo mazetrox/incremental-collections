@@ -49,16 +49,17 @@ Nobody can push straight to `main`.
 
 Try to work on different games at the same time.
 
-| Game          | Files                                                                                     |
-| ------------- | ----------------------------------------------------------------------------------------- |
-| Nyrkki        | `src/giant/`                                                                              |
-| Lapio         | `src/main.js`, `src/sim.js`, `src/world.js`, `src/ui.js`, `src/audio.js`, `src/page.html` |
-| Kite-kuningas | `src/kite/`                                                                               |
-| Kirves        | `src/axe/`                                                                                |
-| The Caves     | `caves/`                                                                                  |
-| Virus Wars    | `virus/index.html`                                                                        |
-| Start page    | `src/home/`                                                                               |
-| Ticket list   | `tickets.html`                                                                            |
+| Game             | Files                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------- |
+| Nyrkki           | `src/giant/`                                                                              |
+| Lapio            | `src/main.js`, `src/sim.js`, `src/world.js`, `src/ui.js`, `src/audio.js`, `src/page.html` |
+| Kite-kuningas    | `src/kite/`                                                                               |
+| Kirves           | `src/axe/`                                                                                |
+| Jone's Survivors | `src/survivors/`                                                                          |
+| The Caves        | `caves/`                                                                                  |
+| Virus Wars       | `virus/index.html`                                                                        |
+| Start page       | `src/home/`                                                                               |
+| Ticket list      | `tickets.html`                                                                            |
 
 **Shared files.** Tell the other person before you change these, and test every game that uses them:
 

@@ -1,7 +1,7 @@
 // Runs every check at the same time. Run: npm test
 import { spawn } from 'node:child_process';
 
-const CHECKS = ['mountain-checks', 'giant-powers', 'kite-checks', 'axe-checks'];
+const CHECKS = ['mountain-checks', 'giant-powers', 'kite-checks', 'axe-checks', 'survivors-checks'];
 const results = await Promise.all(
   CHECKS.map(
     (name) =>

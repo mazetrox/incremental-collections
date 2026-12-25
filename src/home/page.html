@@ -92,6 +92,21 @@
         background: #6b3a1c;
         color: #fff;
       }
+      #survivors {
+        grid-column: 1 / -1;
+        flex-direction: row;
+      }
+      #survivors .pic {
+        flex: 2;
+      }
+      #survivors .txt {
+        flex: 1;
+        background: #ffd996;
+        color: #5a2418;
+      }
+      #survivors .pic i {
+        image-rendering: pixelated;
+      }
       #kite .pic i {
         background-position: 62% 50%;
       }
@@ -144,6 +159,13 @@
         }
         main a {
           grid-column: auto;
+        }
+        #survivors {
+          flex-direction: column;
+        }
+        #survivors .pic,
+        #survivors .txt {
+          flex: 1 0 auto;
         }
         .txt {
           min-height: 0;
@@ -244,6 +266,17 @@
           <span class="go">Play</span>
         </div></a
       >
+      <a id="survivors" href="survivors.html"
+        ><div class="pic"><i style="background-image: url(/*SURVIVORS*/)"></i></div>
+        <div class="txt">
+          <h2>Jone's Survivors</h2>
+          <p>
+            Goblins climb out of your farm and want a hug. Keep walking, let the sword swing and survive one minute.
+          </p>
+          <p class="save"></p>
+          <span class="go">Play</span>
+        </div></a
+      >
     </main>
     <script>
       const read = (k) => {
@@ -284,6 +317,8 @@
             ? `${x.order || 0} order${x.order === 1 ? '' : 's'} done, ${(x.builds || []).length} building${x.builds?.length === 1 ? '' : 's'}, chopping level ${x.lv}`
             : '',
         );
+        const j = read('jones-survivors');
+        put('survivors', j?.runs ? `Best ${j.best} goblins, survived ${j.wins} time${j.wins === 1 ? '' : 's'}` : '');
         const c = read('deepMine_v2');
         put(
           'caves',

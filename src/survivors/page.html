@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Jone's Survivors</title>
+    <style>
+      :root {
+        --paper: #ffd996;
+        --paper2: #f4bd6c;
+        --wood: #b0602c;
+        --dark: #5a2418;
+        --red: #c23434;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #3f7a34;
+        color: var(--dark);
+        font:
+          600 17px/1.35 Bahnschrift,
+          'DIN Alternate',
+          'Roboto Condensed',
+          'Segoe UI',
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+        user-select: none;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      canvas,
+      img {
+        image-rendering: pixelated;
+        display: block;
+      }
+      #view {
+        position: fixed;
+        left: 0;
+        top: 0;
+      }
+      #hud {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+      }
+      .sign {
+        background: var(--paper);
+        box-shadow:
+          inset 0 0 0 3px var(--paper2),
+          0 0 0 4px var(--wood),
+          0 0 0 7px var(--dark);
+      }
+      #hud .sign {
+        position: absolute;
+        top: 21px;
+        padding: 8px 14px;
+      }
+      #kills {
+        left: 21px;
+        font-size: 22px;
+      }
+      #time {
+        left: 50%;
+        transform: translateX(-50%);
+        min-width: 104px;
+        text-align: center;
+        font-size: 32px;
+        line-height: 1.1;
+      }
+      #time.late {
+        color: var(--red);
+      }
+      #hearts {
+        right: 21px;
+        display: flex;
+        gap: 2px;
+      }
+      #hearts img {
+        width: 34px;
+      }
+      #hearts img.hit {
+        animation: hit 0.5s steps(5);
+      }
+      @keyframes hit {
+        0% {
+          transform: scale(1.7);
+        }
+        50% {
+          transform: rotate(-14deg);
+        }
+      }
+      #say {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 21%;
+        text-align: center;
+        color: #fff;
+        font-size: 34px;
+        text-shadow:
+          3px 0 var(--dark),
+          -3px 0 var(--dark),
+          0 3px var(--dark),
+          0 -3px var(--dark),
+          3px 3px var(--dark);
+      }
+      #cover {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        overflow: auto;
+        padding: 24px;
+        background: rgba(48, 20, 24, 0.45);
+      }
+      #card {
+        margin: auto;
+        width: min(560px, 100%);
+        padding: 28px 32px 26px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 42px;
+        line-height: 1.05;
+      }
+      p {
+        margin: 0 0 16px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 20px;
+      }
+      button {
+        font: inherit;
+        color: var(--dark);
+        cursor: pointer;
+        border: 0;
+        border-radius: 0;
+        padding: 9px 18px;
+        background: var(--paper2);
+        box-shadow: 0 0 0 3px var(--wood);
+      }
+      button:hover {
+        background: #ffe9ba;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid var(--dark);
+        outline-offset: 4px;
+      }
+      #go {
+        background: #3d8a3c;
+        color: #fff;
+        box-shadow: 0 0 0 3px #1f5030;
+        font-size: 20px;
+      }
+      #go:hover {
+        background: #347834;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 4px 18px;
+        margin: 0 0 16px;
+      }
+      dd {
+        margin: 0;
+        font-weight: 400;
+      }
+      summary {
+        cursor: pointer;
+      }
+      .mus {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin: 14px 3px;
+      }
+      .mus button {
+        padding: 8px 10px;
+        text-align: left;
+        line-height: 1.2;
+      }
+      .mus b,
+      .mus small {
+        display: block;
+      }
+      .mus small {
+        font-weight: 400;
+      }
+      .mus [aria-pressed='true'] {
+        background: var(--dark);
+        color: #fff;
+      }
+      label {
+        display: grid;
+        grid-template-columns: 120px 1fr 48px;
+        gap: 10px;
+        align-items: center;
+        margin-top: 8px;
+      }
+      input {
+        width: 100%;
+        accent-color: var(--red);
+      }
+      .ver {
+        float: right;
+        font-size: 14px;
+        font-weight: 400;
+      }
+      @media (max-width: 720px) {
+        #hud .sign {
+          top: 12px;
+          padding: 5px 8px;
+        }
+        #kills {
+          left: 12px;
+          font-size: 16px;
+        }
+        #time {
+          font-size: 22px;
+          min-width: 70px;
+          top: 62px !important;
+        }
+        #hearts {
+          right: 12px;
+        }
+        #hearts img {
+          width: 26px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="hud">
+      <div id="kills" class="sign"></div>
+      <div id="time" class="sign"></div>
+      <div id="hearts" class="sign" role="img"></div>
+      <div role="status"><div id="say" hidden></div></div>
+    </div>
+    <div id="cover">
+      <div id="card" class="sign">
+        <span class="ver"></span>
+        <h1 id="title"></h1>
+        <p id="text"></p>
+        <div class="row">
+          <button type="button" id="go"></button>
+          <button type="button" id="again">Start again</button>
+          <button type="button" id="home">All games</button>
+        </div>
+        <dl>
+          <dt>W A S D</dt>
+          <dd>Walk. The arrow keys work too.</dd>
+          <dt>Sword</dt>
+          <dd>Swings by itself at the closest goblin.</dd>
+          <dt>Esc</dt>
+          <dd>Pause</dd>
+        </dl>
+        <details>
+          <summary>Music and sound</summary>
+          <div id="music"></div>
+          <label
+            >Sound volume<input id="vol" type="range" min="0" max="100" step="5" /><output id="volout"></output
+          ></label>
+        </details>
+      </div>
+    </div>
+    <script>
+      /*GAME*/
+    </script>
+  </body>
+</html>

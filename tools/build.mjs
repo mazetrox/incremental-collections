@@ -9,6 +9,7 @@ const GAMES = {
   mountain: 'src/',
   kite: 'src/kite/',
   axe: 'src/axe/',
+  survivors: 'src/survivors/',
 };
 const options = { bundle: true, minify: true, format: 'iife', target: 'es2022', legalComments: 'inline' };
 
