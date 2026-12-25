@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Incremental Collections By MaZe</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#1a2226;color:#f3f1ea;font:18px/1.35 Bahnschrift,"DIN Alternate","Roboto Condensed","Segoe UI",sans-serif}
+body{min-height:100vh;display:flex;flex-direction:column}h1{margin:0;padding:22px 28px 18px;font-size:30px;line-height:1}
+h1 span{color:#ff8a4d}main{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+a{position:relative;display:flex;flex-direction:column;min-height:300px;overflow:hidden;color:inherit;text-decoration:none}
+.pic{flex:1;min-height:180px;overflow:hidden;position:relative}.pic i{position:absolute;inset:0;background:center/cover no-repeat;transition:transform .5s cubic-bezier(.2,.7,.2,1)}a:hover .pic i,a:focus-visible .pic i{transform:scale(1.05)}
+.txt{padding:20px 28px 26px;min-height:276px;display:flex;flex-direction:column;align-items:flex-start}#punch .txt{background:#d8401a;color:#fff}#dig .txt{background:#e3d6b4;color:#241d10}#kite .txt{background:#ffd24a;color:#1a1505}#kite .pic i{background-position:62% 50%}
+h2{margin:0 0 6px;font-size:clamp(28px,3vw,46px);line-height:1;text-wrap:balance}p{margin:0 0 6px;max-width:46ch}.save{font-weight:700}
+.go{margin-top:auto;font-weight:700;font-size:20px;padding:10px 20px;background:#1a2226;color:#fff}a:hover .go{background:#000}a:focus-visible{outline:4px solid #fff;outline-offset:-6px}
+@media(max-width:860px){main{grid-template-columns:1fr}.txt{min-height:0;gap:4px}.go{margin-top:10px}}@media(prefers-reduced-motion:reduce){.pic i{transition:none}}
+</style></head><body><h1>Incremental Collections <span>By MaZe</span></h1><main>
+<a id="punch" href="giant.html"><div class="pic"><i style="background-image:url(/*PUNCH*/)"></i></div><div class="txt"><h2>Nyrkki Incremental</h2><p>Smash everything, eat its weight and grow from 10 kg into a giant. Ten levels, two maps, tanks.</p><p class="save"></p><span class="go">Play</span></div></a>
+<a id="dig" href="mountain.html"><div class="pic"><i style="background-image:url(/*DIG*/)"></i></div><div class="txt"><h2>Lapio Incremental</h2><p>Blow a whole hill apart. Dynamite from the start, giant rolling chunks and hidden treasure.</p><p class="save"></p><span class="go">Play</span></div></a>
+<a id="kite" href="kite.html"><div class="pic"><i style="background-image:url(/*KITE*/)"></i></div><div class="txt"><h2>Kite-kuningas Incremental</h2><p>Pull hundreds of enemies into one pack, run for your life, then drop a Meteor on all of them.</p><p class="save"></p><span class="go">Play</span></div></a>
+</main><script>
+const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, put = (id, text) => { const a = document.getElementById(id); a.querySelector('.save').textContent = text; a.querySelector('.go').textContent = text ? 'Continue' : 'Play'; };
+function show() {
+  const g = read('giant-progress'), n = g?.skills ? Object.values(g.skills).reduce((a, b) => a + b, 0) : 0, t = g?.top || {};
+  put('punch', g && (n || Object.keys(g.runs || {}).length || t.city > 1 || t.desert > 1) ? `City level ${t.city || 1}, Desert level ${t.desert || 1}, ${n} skill level${n === 1 ? '' : 's'}` : '');
+  const k = read('kite-the-swarm'); put('kite', k?.runs ? `Level ${k.level}, ${Object.values(k.skills || {}).reduce((a, b) => a + b, 0)} skill levels, best nuke ${k.best} kills` : '');
+  const m = read('move-the-mountain-2'); put('dig', m?.s ? `Hill ${m.hill}, ${Object.values(m.s.skills).reduce((a, b) => a + b, 0)} skill levels` : '');
+}
+addEventListener('pageshow', show);
+</script></body></html>

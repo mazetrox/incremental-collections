@@ -1,0 +1,63 @@
+import { MATS, UPS, SKILLS, FINDS } from './sim.js';
+import { sfx, start as startAudio } from './audio.js';
+const $ = id => document.getElementById(id), set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const short = n => n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : n.toFixed(0);
+export function fmt(n) {
+  if (n < 1000) return '$' + (n < 10 && n % 1 ? n.toFixed(1) : Math.floor(n));
+  const U = ['', 'K', 'M', 'B', 'T', 'Qa']; let i = 0; while (n >= 999.5 && i < 5) { n /= 1000; i++; }
+  return n >= 999.5 ? '$' + (n * 1e15).toExponential(2).replace('+', '') : '$' + short(n) + U[i];
+}
+export const fmtT = t => t < .9995 ? Math.round(t * 1000) + ' kg' : t < 100 ? t.toFixed(1) + ' t' : Math.round(t).toLocaleString('en-US') + ' t';
+export class UI {
+  constructor(h) {
+    this.h = h; this.panelOpen = false; this.acc = 1; this.hud = $('hud');
+    const click = (id, f) => $(id).addEventListener('click', f);
+    click('pclose', () => h.closePanel()); click('onward', () => { startAudio(); h.next(); }); click('resume', () => { startAudio(); h.resume(); });
+    click('cont', () => { startAudio(); h.play(false); });
+    click('fresh', () => { if (h.hasSave && !this.sure) { this.sure = true; set($('fresh'), 'Erase save and start over?'); return; } startAudio(); h.play(true); });
+    this.rows = MATS.map(m => { const tr = el('tr'), c = [0, 1, 2].map(() => el('td')); c[0].textContent = m.name; tr.append(...c); $('market').querySelector('tbody').append(tr); return c; });
+    this.items = []; this.groups = [];
+    for (const g of [...new Set(UPS.map(u => u.g))]) {
+      const head = el('h3', '', g), list = []; $('ups').append(head);
+      for (const u of UPS.filter(u => u.g === g)) {
+        const b = el('button', 'item'), n = el('span', 'n', u.name), lv = el('em'), d = el('span', 'd'), c = el('span', 'c'); n.append(lv); b.append(n, c, d); $('ups').append(b);
+        b.addEventListener('click', () => { h.sim().buy(u.id) ? sfx.buy() : sfx.no(); this.refresh(); }); const it = { u, b, lv, d, c }; this.items.push(it); list.push(it);
+      } this.groups.push({ head, list });
+    }
+  }
+  hideOverlays() { for (const i of ['start', 'pause', 'cleared', 'picker']) $(i).hidden = true; this.hud.hidden = false; }
+  over(id) { this.closePanel(); this.hideOverlays(); this.hud.hidden = true; $(id).hidden = false; $(id).querySelector('button:not([hidden])')?.focus(); }
+  showStart() { this.sure = false; set($('fresh'), 'New game'); $('cont').hidden = !this.h.hasSave; $('fresh').classList.toggle('main', !this.h.hasSave); this.over('start'); }
+  showPause() { this.over('pause'); }
+  showCleared() {
+    const m = this.h.sim(), t = Math.round(m.s.time); set($('ct'), `Hill ${m.hill} is gone`); set($('cstats'), `${fmtT(m.total)} moved in ${Math.floor(t / 60)} min ${t % 60} s. You earned ${fmt(m.s.earned)}.${m.s.drives ? ' Bitcoin hard drives found: ' + m.s.drives + '.' : ''}`);
+    set($('cnext'), `Hill ${m.hill + 1} is heavier and full of new things to find. You keep your money, upgrades and skills.`); set($('onward'), 'Go to hill ' + (m.hill + 1)); this.over('cleared');
+  }
+  showPick() {
+    const m = this.h.sim(), ids = m.deal(); this.over('picker'); this.pickAt = performance.now(); $('cards').replaceChildren(...ids.map((id, i) => { const q = SKILLS.find(q => q.id === id), n = m.K(id), k = SKILLS.filter(k => k.req === id && !n), b = el('button'); b.dataset.pick = id; b.append(el('b', '', q.name), el('i', '', n ? `Level ${n} to ${n + 1}` : 'New'), el('span', '', q.d(n + 1))); if (k.length) b.append(el('span', '', 'Opens ' + k.map(k => k.name).join(' and '))); b.append(el('small', '', 'Press ' + (i + 1))); b.onclick = () => this.pick(id); return b; }));
+  }
+  pick(id) { if (performance.now() - this.pickAt < 350 || !this.h.sim().take(id)) return; sfx.find(); this.h.resume(); }
+  stamp(a, b, gold) { const s = $('stamp'); set(s.children[0], a); set(s.children[1], b || ''); s.className = ''; void s.offsetWidth; s.className = gold ? 'go gold' : 'go'; }
+  openPanel() { this.panelOpen = true; $('panel').hidden = false; this.refresh(); }
+  closePanel() { this.panelOpen = false; $('panel').hidden = true; document.activeElement?.blur?.(); }
+  toast(text) { const d = el('div', '', text), b = $('toasts'); b.append(d); while (b.children.length > 4) b.firstChild.remove(); setTimeout(() => d.remove(), 5000); }
+  float(text, color = '#fff', big) { const s = el('span', big ? 'big' : '', text), b = $('floats'); s.style.color = color; s.style.marginLeft = Math.random() * 40 + 'px'; s.style.marginTop = (this.fl = ((this.fl || 0) + 1) % 4) * 26 - 52 + 'px'; b.append(s); while (b.children.length > 8) b.firstChild.remove(); setTimeout(() => s.remove(), 1100); }
+  setHint(t) { set($('hint'), t || ''); }
+  update(dt) { if ((this.acc += dt) < .12) return; this.acc = 0; this.refresh(); }
+  refresh() {
+    const m = this.h.sim(); if (!m) return; const s = m.s, [mb, ms] = $('money').children, [tb, bar, tp] = $('mount').children, pct = m.left / m.total;
+    set(mb, fmt(s.money)); set(ms, fmt(m.income) + ' per second'); set(tb, `Hill ${m.hill}: ${fmtT(m.left)} left`); bar.firstChild.style.transform = `scaleX(${pct})`; const nx = m.s.picks * 10 + 5; set(tp, (Math.floor((1 - pct) * 1000) / 10).toFixed(1) + '% moved' + (nx <= 95 && SKILLS.some(q => m.open(q)) ? `, next skill at ${nx}%` : ''));
+    $('load').children[1].firstChild.style.width = Math.min(1, m.crack.v) * 100 + '%'; const D = $('dyn'); if (!D.firstChild) D.append(el('b'), el('div')); set(D.children[0], '\u25cf'.repeat(s.sticks) + '\u25cb'.repeat(Math.max(0, m.maxSticks - s.sticks))); set(D.children[1], s.sticks ? this.h.btn(1) + ': dynamite' : `Dynamite in ${Math.ceil((1 - s.charge) * m.stickTime)} s`);
+    if (!this.panelOpen) return;
+    set($('pmoney'), fmt(s.money)); set($('pinc'), fmt(m.income) + ' per second');
+    this.rows.forEach((c, i) => { const p = Math.round(m.mult(i) * 100); set(c[1], fmt(m.price(i))); set(c[2], p + '%'); c[2].className = p > 104 ? 'up' : p < 96 ? 'down' : ''; });
+    const own = SKILLS.filter(q => m.K(q.id)), key = JSON.stringify([s.skills, s.found, s.drives]); if (key !== this.key) { this.key = key; const li = (a, b) => { const e = el('li'); e.append(el('b', '', a), el('span', '', b)); return e; };
+      $('skills').replaceChildren(...own.length ? own.map(q => li(`${q.name}, level ${m.K(q.id)} of ${q.max}`, q.d(m.K(q.id)))) : [li('None yet', 'You get one at 5% of the hill, then at every 10% more')]); const F = Object.keys(FINDS).filter(k => s.found[k]); $('finds').replaceChildren(...F.length ? F.map(k => li(FINDS[k], s.found[k] + ' found')) : [li('Nothing yet', 'Look for sparkles and dig there')]); }
+    for (const it of this.items) {
+      const { u, b } = it, l = m.L(u.id), mx = l >= u.max, c = mx ? 0 : m.cost(u), can = !mx && s.money >= c; b.hidden = !(m.avail(u) && (l > 0 || s.earned + s.money >= .2 * c));
+      b.classList.toggle('can', can); b.setAttribute('aria-disabled', String(!can)); set(it.lv, u.max === 1 ? '' : u.max > 50 ? l ? 'level ' + l : '' : `${l} of ${u.max}`); set(it.d, u.desc(s)); set(it.c, mx ? 'Done' : fmt(c));
+    }
+    for (const g of this.groups) g.head.hidden = g.list.every(i => i.b.hidden);
+  }
+}
