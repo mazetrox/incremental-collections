@@ -94,5 +94,10 @@ for (let hill = 1; hill <= +(process.argv[2] || 5); hill++) {
     console.log('left', m.done);
     break;
   }
-  m = m.next();
+  // with the word prestige: starts again every time it is offered
+  if (process.argv.includes('prestige') && m.canPrestige) {
+    m = m.prestige();
+    console.log('PRESTIGE', m.s.prestige);
+    hill = 0;
+  } else m = m.next();
 }

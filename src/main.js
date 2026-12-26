@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Sim, HOPPER, HALF, FINDS, STRIKES } from './sim.js';
+import { Sim, HOPPER, HALF, FINDS, STRIKES, PRESTIGE } from './sim.js';
 import { World, Actors, merged, box, cyl, paint, matColor } from './world.js';
 import { StrikeShow } from './strikes.js';
 import { Signs } from './signs.js';
@@ -10,10 +10,11 @@ import { music, muteMusic, musicState } from './music.js';
 import { graphics } from './graphics.js';
 import { volume, volumeState } from './volume.js';
 import { touch, touchControls } from './touch.js';
+import { withPrestige } from './shared/ranks.js';
 import { leaderboard } from './shared/leaderboard.js';
 
 const KEY = 'move-the-mountain-2',
-  VERSION = '0.12',
+  VERSION = '0.13',
   START = { x: -4, z: 37 },
   $ = (id) => document.getElementById(id),
   canvas = $('view'),
@@ -343,6 +344,18 @@ const ui = new UI({
     begin();
     news();
   },
+  prestige() {
+    const s = sim.prestige();
+    if (!s) return;
+    swap(s);
+    save();
+    begin();
+    pickT = 4; // first the big moment
+    sfx.rise();
+    ui.flash(calmly.matches ? 0.3 : 0.8);
+    ui.stamp('Prestige ' + sim.s.prestige, `All rock pays ${PRESTIGE.money ** sim.s.prestige}x as much`, true);
+    for (let i = 0; i < 4; i++) world.burst(P.x - 6 + i * 4, 1, P.z - 9, [0, 0, 0, 0, 0, 1], 60, 2.4);
+  },
 });
 document.querySelectorAll('[data-all]').forEach(
   (b) =>
@@ -356,7 +369,7 @@ leaderboard({
   title: 'Lapio Incremental',
   buttons: document.querySelectorAll('[data-scores]'),
   calm: () => ['start', 'pause', 'cleared'].some((id) => !$(id).hidden) && $('set').hidden,
-  best: () => ({ main: sim.hill }),
+  best: () => ({ main: withPrestige(sim.s.prestige, sim.hill) }),
 });
 function pause() {
   if (!playing) return;

@@ -178,6 +178,9 @@ export const BLAST_FROM = 5,
   BLAST_LATE = 2;
 export const blastStep = (hill) => (hill <= BLAST_FROM ? 1 : hill <= BLAST_END ? BLAST_STEP : BLAST_LATE);
 export const DRIVE_ODDS = 0.05;
+// Prestige: after this hill the player may start again from hill 1, stronger for good. Nobody has to.
+// Skills, strikes and records stay. Money and upgrades start over. money and blast: how many times bigger each prestige makes them
+export const PRESTIGE = { hill: 15, money: 2, blast: 1.5 };
 // Help from the sky. It opens on a hill, stays for good, and can be used again when the timer is at 0.
 // share: how much of the whole hill it takes. at: seconds until it lands
 export const STRIKES = {
@@ -249,6 +252,8 @@ export class Sim {
       best: 0,
       wait: { air: 0, nuke: 0, ...keep.wait }, // seconds until each strike is ready
       used: { air: 0, nuke: 0, ...keep.used },
+      prestige: keep.prestige || 0,
+      high: keep.high || 0, // the highest hill before the last prestige
     };
     this.strikes = []; // on their way now
     this.s.sticks = this.maxSticks;
@@ -269,19 +274,31 @@ export class Sim {
     this.left = this.total;
     this.sync();
   }
-  // skills that were not picked yet come along too
-  next() {
+  // what is the player's for good. Skills that were not picked yet come along too
+  get mine() {
     const s = this.s;
-    return new Sim({
-      hill: this.hill + 1,
-      money: s.money,
-      up: s.up,
+    return {
       skills: s.skills,
       drives: s.drives,
       picks: -this.owed,
       wait: this.waits,
       used: s.used,
-    });
+      prestige: s.prestige,
+      high: this.high,
+    };
+  }
+  next() {
+    return new Sim({ ...this.mine, hill: this.hill + 1, money: this.s.money, up: this.s.up });
+  }
+  // the highest hill ever
+  get high() {
+    return Math.max(this.hill, this.s.high);
+  }
+  get canPrestige() {
+    return this.hill > PRESTIGE.hill || (this.hill === PRESTIGE.hill && this.s.cleared);
+  }
+  prestige() {
+    return this.canPrestige ? new Sim({ ...this.mine, prestige: this.s.prestige + 1 }) : null;
   }
   hide() {
     const list = [
@@ -345,7 +362,7 @@ export class Sim {
     return BLAST_STEP ** Math.max(0, this.hill - late - BLAST_FROM) * BLAST_LATE ** late;
   }
   get blast() {
-    return 55 * 1.3 ** this.L('dyn') * this.boost;
+    return 55 * 1.3 ** this.L('dyn') * this.boost * PRESTIGE.blast ** this.s.prestige;
   }
   get maxSticks() {
     return 3 + this.K('stick');
@@ -487,7 +504,7 @@ export class Sim {
     return Math.exp(m.w) * (m.boomT > 0 ? m.boom : 1);
   }
   price(i) {
-    return MATS[i].price * 1.2 ** this.L('crush') * this.mult(i);
+    return MATS[i].price * 1.2 ** this.L('crush') * this.mult(i) * PRESTIGE.money ** this.s.prestige;
   }
   cash(v) {
     this.s.money += v;
@@ -660,7 +677,7 @@ export class Sim {
   }
   // ---------- airstrike and atom bomb ----------
   has(id) {
-    return this.hill >= STRIKES[id].hill;
+    return this.high >= STRIKES[id].hill;
   }
   // The timers to keep. A strike that has not landed yet can be called again
   get waits() {
@@ -801,7 +818,9 @@ export class Sim {
   }
   // ---------- hidden things ----------
   worth(share) {
-    return this.total * share * 45 * 1.2 ** this.L('crush') * (1 + 0.5 * this.K('nose'));
+    return (
+      this.total * share * 45 * 1.2 ** this.L('crush') * (1 + 0.5 * this.K('nose')) * PRESTIGE.money ** this.s.prestige
+    );
   } // a share of what the whole hill is worth
   check() {
     for (const f of this.finds) {

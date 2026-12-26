@@ -1,5 +1,5 @@
 import { touch } from './touch.js';
-import { MATS, UPS, SKILLS, FINDS, ENDLESS, blastStep, STRIKES, nextStrike } from './sim.js';
+import { MATS, UPS, SKILLS, FINDS, ENDLESS, blastStep, STRIKES, PRESTIGE, nextStrike } from './sim.js';
 import { sfx, start as startAudio } from './audio.js';
 const $ = (id) => document.getElementById(id),
   set = (e, t) => {
@@ -57,6 +57,14 @@ export class UI {
       startAudio();
       h.play(true);
     });
+    click('ptop', () => this.showRise(() => this.showPause()));
+    click('ctop', () => this.showRise(() => this.showCleared()));
+    click('rback', () => this.back());
+    click('rgo', () => {
+      if (performance.now() - this.riseAt < 500) return; // a double press must not start it
+      startAudio();
+      h.prestige();
+    });
     this.rows = MATS.map((m) => {
       const tr = el('tr'),
         c = [0, 1, 2].map(() => el('td'));
@@ -92,7 +100,7 @@ export class UI {
     }
   }
   hideOverlays() {
-    for (const i of ['start', 'pause', 'cleared', 'picker']) $(i).hidden = true;
+    for (const i of ['start', 'pause', 'cleared', 'picker', 'rise']) $(i).hidden = true;
     this.hud.hidden = false;
   }
   over(id) {
@@ -111,6 +119,7 @@ export class UI {
   }
   showPause() {
     this.over('pause');
+    $('ptop').hidden = !this.h.sim().canPrestige;
   }
   showCleared() {
     const m = this.h.sim(),
@@ -128,13 +137,36 @@ export class UI {
     this.advert(m);
     set($('onward'), 'Go to hill ' + (m.hill + 1));
     this.over('cleared');
+    $('ctop').hidden = !m.canPrestige;
+  }
+  // Asks first: what starts over, what stays and what you get
+  showRise(back) {
+    const m = this.h.sim(),
+      n = m.s.prestige + 1;
+    set($('rh'), 'Prestige ' + n);
+    set(
+      $('rgain'),
+      `From now on all rock pays ${PRESTIGE.money ** n}x as much, and your dynamite is ${+(PRESTIGE.blast ** n).toFixed(1)}x stronger.`,
+    );
+    set($('rgo'), `Start prestige ${n}`);
+    this.back = back;
+    this.over('rise');
+    this.riseAt = performance.now();
   }
   // the next big thing, so that there is always a reason to dig on
   advert(m) {
-    const id = nextStrike(m.hill),
+    const id = nextStrike(m.high),
       box = $('ad');
-    box.hidden = !id;
-    if (!id) return;
+    box.hidden = !id && m.hill >= PRESTIGE.hill;
+    if (box.hidden) return;
+    if (!id) {
+      const n = PRESTIGE.hill - m.hill;
+      box.className = 'star';
+      set(box.children[1], n === 1 ? 'Next hill: prestige!' : `${n} more hills to prestige`);
+      set(box.children[2], 'Start again with double money and stronger dynamite. Skills stay.');
+      box.firstElementChild.innerHTML = $('rise').querySelector('svg').outerHTML;
+      return;
+    }
     const q = STRIKES[id],
       n = q.hill - m.hill;
     box.className = id;
@@ -240,11 +272,13 @@ export class UI {
     if (!m) return;
     const s = m.s,
       [mb, ms] = $('money').children,
-      [tb, bar, tp] = $('mount').children,
+      [, tb, bar, tp] = $('mount').children,
       pct = m.left / m.total;
     set(mb, fmt(s.money));
     set(ms, fmt(m.income) + ' per second');
     set(tb, `Hill ${m.hill}: ${fmtT(m.left)} left`);
+    $('badge').hidden = !s.prestige;
+    set($('badge').lastElementChild, String(s.prestige));
     bar.firstChild.style.transform = `scaleX(${pct})`;
     const nx = Math.max(5, m.s.picks * 10 + 5);
     set(
@@ -292,7 +326,7 @@ export class UI {
       $('sky').replaceChildren(
         ...Object.values(STRIKES).map((q) =>
           li(
-            m.hill >= q.hill ? q.name : `${q.name}, opens at hill ${q.hill}`,
+            m.high >= q.hill ? q.name : `${q.name}, opens at hill ${q.hill}`,
             `${q.does}. Ready every ${q.wait} seconds`,
           ),
         ),

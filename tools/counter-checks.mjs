@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import worker, { home } from '../counter/worker.js';
 import { clean, rude } from '../src/shared/names.js';
-import { better, possible, RANKS } from '../src/shared/ranks.js';
+import { better, possible, RANKS, withPrestige } from '../src/shared/ranks.js';
 import { memory } from './counter-db.mjs';
 import { newGames } from './games.mjs';
 
@@ -111,7 +111,7 @@ say(
   }),
 );
 for (const [what, bad] of Object.entries({
-  'a level that is not there': ['giant', 21, 5000],
+  'a level that is not there': ['giant', 401, 5000],
   'a time that is too fast': ['giant', 5, 1],
   'half a hill': ['mountain', 3.5],
   'words as a score': ['mountain', '9'],
@@ -177,6 +177,27 @@ say(
     !better('kite', { main: 3, extra: 5 }, { main: 3, extra: 9 }),
 );
 
+{
+  const g = (p, n, extra = 0) => ({ main: withPrestige(p, n), extra });
+  say('prestige ranks before hills', better('mountain', g(1, 1), g(0, 400)) && better('mountain', g(1, 5), g(1, 4)));
+  say(
+    'prestige is shown',
+    RANKS.mountain.show(withPrestige(2, 14)) === 'Prestige 2, hill 14' &&
+      RANKS.mountain.show(14) === 'Hill 14' &&
+      RANKS.axe.show(withPrestige(1, 0)) === 'Prestige 1, just started again' &&
+      RANKS.giant.show(withPrestige(3, 2), 65) === 'Prestige 3, 2 levels in 1:05',
+  );
+  say(
+    'a fresh start after prestige is a score in every game',
+    ['giant', 'mountain', 'kite', 'axe'].every(
+      (q) => possible(q, withPrestige(1, 0)) && possible(q, withPrestige(1, 1)),
+    ),
+  );
+  say(
+    'but not without prestige',
+    !possible('mountain', 1) && !possible('axe', 0) && !possible('kite', withPrestige(1, 200)),
+  );
+}
 // every game on the start page has a leaderboard
 const page = fs.readFileSync('src/home/page.html', 'utf8');
 for (const [, file] of page.matchAll(/<a id="\w+"[^>]*href="([^"]+)"/g)) {

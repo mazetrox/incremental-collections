@@ -1,5 +1,21 @@
 // Checks every nano, skill, upgrade and rule: node tools/kite-checks.mjs
-import { Core, NANOS, SKILLS, UPS, TYPES, multFor, fmt, BOSS_AT, xpFor } from '../src/kite/core.js';
+import {
+  Core,
+  NANOS,
+  SKILLS,
+  UPS,
+  TYPES,
+  multFor,
+  fmt,
+  BOSS_AT,
+  xpFor,
+  bonus,
+  prestigeAt,
+  canPrestige,
+  prestige,
+  openSave,
+} from '../src/kite/core.js';
+import { better, possible, withPrestige } from '../src/shared/ranks.js';
 let bad = 0,
   n = 0;
 const ok = (c, what) => {
@@ -382,5 +398,77 @@ ok(
   `pack bonus 10: x${multFor(10).toFixed(1)}, 100: x${multFor(100).toFixed(1)}, 500: x${multFor(500).toFixed(1)}`,
 );
 ok(fmt(1.5e9) === '1.50 billion' && fmt(25300) === '25.3K', 'numbers');
+// ---- prestige ----
+{
+  // a save from version 0.10, written here by hand. Keep this form as it is.
+  const text =
+    '{"credits":3200000000,"ups":{"dmg":46,"pool":20,"regen":20,"cast":12,"size":12,"hp":30,"boots":8,"pay":27},' +
+    '"skills":{"over":7,"big":4,"corpse":3,"rapid":4},"lv":41,"xp":1234567.5,"picks":2,"level":9,"top":11,"best":795,' +
+    '"runs":22,"tips":6,"shake":40,"glow":false,"binds":["KeyR","Space","Mouse2","KeyQ","KeyE"],"vol":55}';
+  const old = JSON.parse(text),
+    s = openSave(JSON.parse(text));
+  const lost = Object.keys(old).filter((k) =>
+    ['ups', 'skills'].includes(k)
+      ? Object.keys(old[k]).some((q) => s[k][q] !== old[k][q])
+      : JSON.stringify(s[k]) !== JSON.stringify(old[k]),
+  );
+  ok(!lost.length, 'an old save opens and nothing is lost ' + lost);
+  ok(s.prestige === 0 && s.high === 11 && s.skills.boom === 0, 'and gets the new numbers');
+  ok(openSave(null).top === 1 && openSave(null).prestige === 0, 'a new player starts from the beginning');
+  const a = new Core({ seed: 1, ups: s.ups, skills: s.skills });
+  ok(a.dmg === 100 * 1.22 ** 46 * (1 + 0.3 * 7) && a.maxHp === 700, 'and is as strong as before');
+
+  ok(canPrestige(s) && !canPrestige({ ...s, top: 10 }), 'offered after level 10 is cleared, not before');
+  ok([0, 1, 4, 5, 6, 50].map(prestigeAt).join() === '10,11,14,15,15,15', 'then one level later, never past 15');
+  ok(canPrestige({ ...s, top: 40 }), 'and it waits for those who play on');
+  const no = openSave({ ...old, top: 10 });
+  ok(!prestige(no) && no.credits === old.credits && no.ups.dmg === 46, 'too early changes nothing');
+
+  const before = structuredClone(s);
+  ok(prestige(s) && s.prestige === 1, 'prestige 1');
+  ok(!s.credits && s.level === 1 && s.top === 1 && Object.values(s.ups).every((v) => v === 0), 'these start over');
+  const changed = Object.keys(before).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(s[k]));
+  ok(changed.sort().join() === 'credits,level,prestige,top,ups', 'skills, power, picks, records and settings stay');
+  ok(!canPrestige(s) && !prestige(s), 'a double tap does not prestige twice');
+  s.top = 11;
+  ok(!canPrestige(s), 'the second one needs level 11 cleared');
+  s.top = 12;
+  ok(prestige(s) && s.prestige === 2 && s.high === 12, 'prestige 2, and the highest level is remembered');
+  ok(JSON.stringify(openSave(JSON.parse(JSON.stringify(s)))) === JSON.stringify(s), 'the same after a reload');
+}
+{
+  const at = (p) => new Core({ seed: 1, prestige: p, ups: { dmg: 3, hp: 2, pay: 4 }, skills: { over: 2 } }),
+    [a, b, c] = [0, 1, 3].map(at),
+    same = (x, y) => Math.abs(x / y - 1) < 1e-9;
+  ok(same(b.dmg, a.dmg * 2) && same(c.dmg, a.dmg * 8), 'damage x2 each time');
+  ok(b.maxHp === 175 && c.maxHp === Math.round(140 * 1.25 ** 3) && b.p.hp === 175, 'health +25% each time');
+  ok(same(b.payMul, a.payMul * 1.5) && same(c.payMul, a.payMul * 1.5 ** 3), 'credits +50% each time');
+  const gain = (p) => {
+    const g = new Core({ seed: 1, prestige: p, lv: 40 }),
+      q = g.open('x', 0, 0);
+    q.kills = 1;
+    q.xp = 100;
+    g.settle(q);
+    return g.xp;
+  };
+  ok(same(gain(1), gain(0) * bonus(1).xp) && bonus(1).xp === 1.5, 'power from kills +50% each time');
+  b.picks = 1;
+  b.pick('over');
+  ok(same(b.dmg, 200 * 1.22 ** 3 * 1.9), 'and the bonus stays when a skill is picked');
+  const up = (id, p) => UPS.find((u) => u.id === id).text(2, p);
+  ok(up('hp', 1) === '175 health' && up('hp') === '140 health', 'the shop shows the real numbers');
+}
+{
+  const main = (s) => withPrestige(s.prestige, s.top);
+  ok(main({ prestige: 0, top: 11 }) === 11, 'the leaderboard keeps old scores as they are');
+  ok(
+    possible('kite', main({ prestige: 1, top: 1 }), 795) && possible('kite', main({ prestige: 6, top: 16 }), 1200),
+    'and takes scores with prestige, also right after it',
+  );
+  ok(
+    better('kite', { main: main({ prestige: 1, top: 1 }), extra: 795 }, { main: 15, extra: 795 }),
+    'prestige never drops you on the list',
+  );
+}
 console.log(`${n - bad}/${n} ok`);
 process.exit(bad ? 1 : 0);

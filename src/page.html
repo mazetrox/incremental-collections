@@ -252,6 +252,46 @@
       #ad.nuke {
         border-color: #ff7a3c;
       }
+      .btn.gold {
+        background: #ffc93c;
+        border-color: #b98510;
+        color: #2a1c02;
+        font-weight: 700;
+      }
+      .btn.gold:hover:not(:disabled) {
+        background: #ffd970;
+        color: #2a1c02;
+      }
+      #crown svg {
+        width: 72px;
+        fill: #e0a010;
+      }
+      #badge {
+        position: relative;
+        display: inline-grid;
+        place-items: center;
+        vertical-align: -12px;
+        width: 42px;
+        height: 42px;
+        margin-right: 6px;
+        text-shadow: none;
+      }
+      #badge > * {
+        grid-area: 1 / 1;
+      }
+      #badge svg {
+        fill: #ffc93c;
+        stroke: #5b3d00;
+        stroke-width: 2;
+        width: 42px;
+      }
+      #badge i {
+        font-style: normal;
+        font-weight: 700;
+        font-size: 16px;
+        color: #2a1c02;
+        padding-top: 3px;
+      }
       #ad i {
         grid-row: span 2;
         width: 52px;
@@ -829,6 +869,13 @@
     <div id="hud" hidden>
       <div id="money"><b></b><span></span></div>
       <div id="mount">
+        <span id="badge" hidden aria-label="Prestige"
+          ><svg viewBox="0 0 48 48" aria-hidden="true">
+            <path
+              d="M24 2l6.500 14.200 15.500 1.800-11.500 10.600 3.100 15.300L24 36.200 10.400 43.900l3.100-15.300L2 18l15.500-1.800z"
+            /></svg
+          ><i></i
+        ></span>
         <b></b>
         <div class="bar"><i></i></div>
         <span></span>
@@ -939,9 +986,9 @@
         <h1>Paused</h1>
         <p>Your game saves by itself.</p>
         <div class="row">
-          <button class="btn main" id="resume">Back to work</button><button class="btn" data-set>Settings</button
-          ><button class="btn" data-scores>Leaderboard</button><button class="btn" data-all>All games</button
-          ><button class="btn" data-tickets>Tickets</button>
+          <button class="btn main" id="resume">Back to work</button><button class="btn gold" id="ptop">Prestige</button
+          ><button class="btn" data-set>Settings</button><button class="btn" data-scores>Leaderboard</button
+          ><button class="btn" data-all>All games</button><button class="btn" data-tickets>Tickets</button>
         </div>
       </div>
     </div>
@@ -952,8 +999,28 @@
         <p id="cnext"></p>
         <div id="ad" hidden><i></i><b></b><span></span></div>
         <div class="row">
-          <button class="btn main" id="onward"></button><button class="btn" data-scores>Leaderboard</button
-          ><button class="btn" data-all>All games</button><button class="btn" data-tickets>Tickets</button>
+          <button class="btn main" id="onward"></button><button class="btn gold" id="ctop">Prestige</button
+          ><button class="btn" data-scores>Leaderboard</button><button class="btn" data-all>All games</button
+          ><button class="btn" data-tickets>Tickets</button>
+        </div>
+      </div>
+    </div>
+    <div id="rise" class="over" hidden>
+      <div class="card">
+        <div id="crown">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path
+              d="M24 2l6.500 14.200 15.500 1.800-11.500 10.600 3.100 15.300L24 36.200 10.400 43.900l3.100-15.300L2 18l15.500-1.800z"
+            />
+          </svg>
+        </div>
+        <h1 id="rh"></h1>
+        <p id="rgain"></p>
+        <p><b>Starts over:</b> you go back to hill 1, without money and upgrades.</p>
+        <p><b>Stays:</b> all your skills, the airstrike, the atom bomb and your hard drives.</p>
+        <p>You do not have to. The hills go on for ever, and this button does not go away.</p>
+        <div class="row">
+          <button class="btn gold" id="rgo"></button><button class="btn" id="rback">Not now</button>
         </div>
       </div>
     </div>

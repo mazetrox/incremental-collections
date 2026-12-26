@@ -4,11 +4,23 @@ import { merged, box, cyl } from '../world.js';
 import { noise } from '../sim.js';
 import {
   Core,
-  GOALS,
-  levelInfo,
-  tonnes,
-  newSkills,
+  GAIN,
+  HARDER,
+  HEAVIEST,
+  PRESTIGE_AT,
   SKILL_LEVELS,
+  canPrestige,
+  dealRaise,
+  huge,
+  levelInfo,
+  maxOf,
+  prestige,
+  raised,
+  raisesOwed,
+  readSave,
+  score,
+  takeRaise,
+  tonnes,
   MAPS,
   START,
   POWERS,
@@ -1126,37 +1138,15 @@ for (const [id, k] of [
   }
 const big = () => clamp(Math.log10(core.M / START) / 7, 0, 1);
 // ---------- progress: skills are shared by all maps, and every map keeps its own unfinished run ----------
-const prog = {
-  skills: newSkills(),
-  runs: {},
-  last: 'city',
-  top: { city: 1, desert: 1 },
-  sel: { city: 1, desert: 1 },
-  best: { city: {}, desert: {} },
-}; // top = highest open level, sel = level picked in the menu
-const LV = GOALS.length,
-  VERSION = '0.14';
-$('ver').textContent = 'Version ' + VERSION; // raise this with every update
+let saved = null;
 try {
-  const d = JSON.parse(localStorage.getItem('giant-progress') || 'null');
-  if (d) {
-    for (const q of POWERS) prog.skills[q.id] = clamp(Math.floor(d.skills?.[q.id]) || 0, 0, q.max);
-    for (const id in MAPS) if (d.runs?.[id]?.v === 1) prog.runs[id] = d.runs[id];
-    for (const id in MAPS) {
-      prog.top[id] = clamp(Math.floor(d.top?.[id]) || 1, 1, LV);
-      prog.sel[id] = clamp(Math.floor(d.sel?.[id]) || 1, 1, prog.top[id]);
-      for (const k in d.best?.[id]) if (d.best[id][k] > 0) prog.best[id][k] = d.best[id][k];
-    }
-    if (MAPS[d.last]) prog.last = d.last;
-  }
+  saved = JSON.parse(localStorage.getItem('giant-progress') || 'null');
 } catch {
   /* start clean */
 }
-for (const id in MAPS)
-  if (best[id] && !prog.best[id][1]) {
-    prog.best[id][1] = best[id];
-    if (prog.top[id] === 1) prog.top[id] = prog.sel[id] = 2;
-  } // finished before levels existed
+const prog = readSave(saved, best),
+  VERSION = '0.15';
+$('ver').textContent = 'Version ' + VERSION; // raise this with every update
 let saveT = 0;
 function keep() {
   if (core && core.smashed) prog.runs[mapId] = core.snapshot();
@@ -1171,11 +1161,11 @@ function reset(id = mapId, level = prog.sel[id]) {
   if (id !== mapId || !inst.length) buildMap(id);
   core = null;
   try {
-    if (prog.runs[id]) core = Core.restore(id, prog.runs[id], prog.skills);
+    if (prog.runs[id]) core = Core.restore(id, prog.runs[id], prog.skills, prog.over);
   } catch {
     delete prog.runs[id];
   }
-  core ||= new Core(id, { skills: prog.skills, level });
+  core ||= new Core(id, { skills: prog.skills, over: prog.over, level, prestige: prog.prestige });
   goal = null;
   pickT = 0.8;
   puffs.forEach((u) => {
@@ -1209,9 +1199,11 @@ function reset(id = mapId, level = prog.sel[id]) {
   $('stamp').className = 'hud';
 }
 export const fmt = (m) =>
-  m < 1000
-    ? (m < 100 ? m.toFixed(1) : Math.round(m)) + ' kg'
-    : (m < 1e5 ? (m / 1000).toFixed(m < 1e4 ? 2 : 1) : Math.round(m / 1000).toLocaleString('en-US')) + ' t';
+  m >= 1e9
+    ? huge(m / 1000, ' t')
+    : m < 1000
+      ? (m < 100 ? m.toFixed(1) : Math.round(m)) + ' kg'
+      : (m < 1e5 ? (m / 1000).toFixed(m < 1e4 ? 2 : 1) : Math.round(m / 1000).toLocaleString('en-US')) + ' t';
 const clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 function stamp(a, b) {
   const s = $('stamp');
@@ -1390,19 +1382,21 @@ function events() {
       const L = core.level,
         run = core,
         old = prog.best[mapId][L],
-        opened = L < LV && L === prog.top[mapId];
+        opened = L === prog.top[mapId],
+        could = canPrestige(prog);
       stamp(tonnes(core.goal), 'Level ' + L + ' done in ' + clock(core.t));
       sfx.stage();
       slow = 1.2;
       if (!old || core.t < old) prog.best[mapId][L] = core.t;
+      if (!(prog.now[mapId][L] <= core.t)) prog.now[mapId][L] = core.t;
       if (opened) prog.top[mapId] = L + 1;
-      if (L < LV) prog.sel[mapId] = L + 1;
+      prog.sel[mapId] = L + 1;
       keep();
       setTimeout(() => {
         if (playing && core === run)
           menu(
             'Level ' + L + ' done',
-            `You weigh ${tonnes(core.goal)}. It took you ${clock(core.t)} and ${core.smashed.toLocaleString('en-US')} smashed things, ${core.tanksDown} of them tanks. ${old && core.t >= old ? 'Your best is ' + clock(old) + '.' : 'That is your best time.'} ${L === LV ? 'That was the last level on this map.' : opened ? 'Level ' + (L + 1) + ' is open: a bigger goal, more tanks and better hard drive odds.' : ''}`,
+            `You weigh ${tonnes(core.goal)}. It took you ${clock(core.t)} and ${core.smashed.toLocaleString('en-US')} smashed things, ${core.tanksDown} of them tanks. ${old && core.t >= old ? 'Your best is ' + clock(old) + '.' : 'That is your best time.'} ${opened ? `Level ${L + 1} is open${L < 20 ? ': a bigger goal, more tanks and better hard drive odds' : ''}.` : ''}${!could && canPrestige(prog) ? ' You can also prestige now.' : ''}`,
           );
       }, 3200);
     } else if (e.t === 'tanks') {
@@ -1415,6 +1409,109 @@ function events() {
   core.ev.length = 0;
 }
 const look = new V3();
+// ---------- prestige: from giant size you fall back to 10 kg, and land as a legend ----------
+let fall = null; // { from, t }
+const FALL = 1.9;
+function doPrestige() {
+  const from = clamp(core.H, 150, 500);
+  if (!prestige(prog)) return;
+  reset(mapId, 1);
+  keep();
+  $('pres').hidden = $('menu').hidden = true;
+  snd.start();
+  snd.hush(false);
+  sfx.dive();
+  fall = { from, t: 0 };
+  $('flash').className = '';
+  void $('flash').offsetWidth;
+  $('flash').className = 'go';
+}
+function falling(dt) {
+  const was = fall.t,
+    q = Math.min(1, (fall.t += dt) / FALL),
+    up = 1 - q * q; // slow first, then faster and faster
+  H = core.H * (fall.from / core.H) ** up;
+  pitch = -0.08 - 0.75 * up;
+  if (was < FALL && fall.t >= FALL) {
+    const p = core.p,
+      g = gy(p.x, p.z),
+      gold = [0xffc93c, 0xf7931a, 0xffe9a8];
+    stamp('Prestige ' + prog.prestige, `You grow ${bonus()} faster, for good`);
+    $('stamp').classList.add('gold');
+    sfx.slam(1, 1);
+    sfx.found();
+    shake = 1.2;
+    land = 1;
+    ringT = 1;
+    ringR = H * 9;
+    ring.position.set(p.x, g + H * 0.05, p.z);
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * TAU;
+      puff(p.x + Math.cos(a) * H, g + H * 0.1, p.z + Math.sin(a) * H, Math.cos(a) * 5, 0.3, Math.sin(a) * 5, H, 1.2);
+    }
+    for (let i = 0; i < 160; i++)
+      bit(
+        p.x - Math.sin(yaw) * H * 3 + (rnd() - 0.5) * H * 5,
+        g + H * (0.2 + rnd() * 2.5),
+        p.z - Math.cos(yaw) * H * 3 + (rnd() - 0.5) * H * 5,
+        H * 5,
+        H * 0.06,
+        1.5 + rnd() * 1.3,
+        gold,
+        false,
+      );
+  }
+  if (fall.t > FALL + 2.5) {
+    fall = null;
+    showRaise();
+  }
+}
+const bonus = () => Math.round(prog.prestige * GAIN * 100) + '%';
+// Choose the skill that may go over its max. Comes back until it is answered, also after the page is closed
+let raising = false;
+function showRaise() {
+  if (!dealRaise(prog)) return raiseDone();
+  keep();
+  raising = true;
+  pickAt = performance.now();
+  $('stamp').className = 'hud';
+  $('menu').hidden = true;
+  $('pick3').firstElementChild.textContent = 'Raise the max of one skill';
+  $('cards').innerHTML = prog.raise
+    .map((id, i) => {
+      const q = POWERS.find((q) => q.id === id),
+        n = maxOf(q, prog.over);
+      return `<button data-pw="${id}"><b>${q.name}</b><i>Max ${n} to ${n + 1}</i><span>${q.d(n + 1)}</span><span>You have level ${prog.skills[id]}</span><kbd>Press ${i + 1}</kbd></button>`;
+    })
+    .join('');
+  document.querySelectorAll('[data-pw]').forEach((b) => (b.onclick = () => choose(b.dataset.pw)));
+  $('pick3').hidden = false;
+}
+function raiseDone() {
+  raising = false;
+  $('pick3').hidden = true;
+  if (raisesOwed(prog.prestige, prog.over) > 0) return showRaise();
+  menu('Prestige ' + prog.prestige, 'You weigh 10 kg again, with all your skills. Show this town who is back.');
+  $('go').hidden = true;
+  $('pick').textContent = 'Pick a map';
+}
+function askPrestige() {
+  const n = prog.prestige + 1,
+    list = (id, rows) => ($(id).innerHTML = rows.map((q) => `<li>${q}</li>`).join(''));
+  $('prt').textContent = `Start prestige ${n}?`;
+  list('prnew', [
+    `<b>${Math.round(GAIN * 100)}% more weight</b> from everything${n > 1 ? `, ${Math.round(n * GAIN * 100)}% in all` : ''}`,
+    '<b>One skill</b> you choose can go a level over its max',
+    'A higher place on the leaderboard',
+  ]);
+  list('prgo', ['Levels: back to level 1 on both maps', 'Unfinished runs']);
+  list('prstay', ['All your skills', 'Hard drives', 'Best times', 'Settings']);
+  $('prhard').textContent = `Every level gets harder: level 1 will be like level ${1 + HARDER} is now.`;
+  overlay('pres');
+}
+$('presb').onclick = askPrestige;
+$('pryes').onclick = doPrestige;
+$('prno').onclick = () => closeOverlay();
 function step(raw) {
   const wall = raw;
   slow = Math.max(0, slow - wall);
@@ -1444,7 +1541,8 @@ function step(raw) {
     events();
     for (const o of core.objs) if (o.st === 1 || o.shake > 0) place(o, t);
   }
-  H += (core.H - H) * Math.min(1, raw * 5);
+  if (fall) falling(wall);
+  else H += (core.H - H) * Math.min(1, raw * 5);
   shown += (core.M - shown) * Math.min(1, raw * 9);
   // debris
   const cx = p.x,
@@ -1532,7 +1630,7 @@ function step(raw) {
   // tanks and shells
   let n = 0;
   for (const k of core.tanks) {
-    if (k.st === 2 || n >= 80) continue;
+    if (k.st === 2 || n >= 240) continue;
     O.scale.setScalar(1);
     O.position.set(k.x, gy(k.x, k.z) + k.y, k.z);
     O.rotation.set(k.rx || 0, k.rot, k.rz || 0);
@@ -1572,6 +1670,7 @@ function step(raw) {
     78 + (p.air ? (9 * (p.boost - 1)) / 1.6 : 0) + (slow > 0.1 ? 8 : 0) - charge * 5 + (core.sprinting ? 9 : 0);
   cam.fov += (fov - cam.fov) * Math.min(1, wall * 8);
   cam.near = H * 0.035;
+  cam.far = 7000 * Math.max(1, H / 400);
   cam.updateProjectionMatrix();
   // The hands scale with you, so they always look like your own.
   uH.value = H;
@@ -1607,7 +1706,12 @@ function step(raw) {
     .copy(sunDir)
     .multiplyScalar(ext * 2.5)
     .add(sun.target.position);
-  sky.position.set(p.x, 0, p.z);
+  // far above the town everything has to reach further
+  const far = Math.max(1, H / 400);
+  sky.position.set(p.x, cam.position.y, p.z);
+  sky.scale.setScalar(6000 * far);
+  scene.fog.near = 250 * far;
+  scene.fog.far = 3600 * far;
   if (playing && (saveT += wall) > 5) {
     saveT = 0;
     keep();
@@ -1665,6 +1769,7 @@ function showPick() {
   pickAt = performance.now();
   $('stamp').className = 'hud';
   document.exitPointerLock?.();
+  $('pick3').firstElementChild.textContent = 'Pick a skill';
   $('cards').innerHTML = core
     .deal()
     .map((id, i) => {
@@ -1677,7 +1782,15 @@ function showPick() {
   $('pick3').hidden = false;
 }
 function choose(id) {
-  if ($('pick3').hidden || performance.now() - pickAt < 350 || !core.take(id)) return;
+  if ($('pick3').hidden || performance.now() - pickAt < 350) return;
+  if (raising) {
+    if (takeRaise(prog, id)) {
+      sfx.found();
+      raiseDone();
+    }
+    return;
+  }
+  if (!core.take(id)) return;
   $('pick3').hidden = true;
   keep();
   sfx.drop();
@@ -1697,13 +1810,13 @@ function overlay(id) {
     snd.hush(true);
   }
   $(id).hidden = false;
-  $(id === 'tree' ? 'tb' : 'sb').focus({ preventScroll: true });
+  $({ tree: 'tb', set: 'sb', pres: 'prno' }[id]).focus({ preventScroll: true });
   $(id).firstElementChild.scrollTop = 0;
 }
 function closeOverlay() {
   B.close();
-  const was = !$('tree').hidden || !$('set').hidden;
-  $('tree').hidden = $('set').hidden = true;
+  const was = !$('tree').hidden || !$('set').hidden || !$('pres').hidden;
+  $('tree').hidden = $('set').hidden = $('pres').hidden = true;
   if (backTo === 'game') {
     backTo = null;
     begin();
@@ -1713,7 +1826,7 @@ function closeOverlay() {
 function showTree() {
   const got = Object.values(core.pw).reduce((a, b) => a + b, 0);
   $('tt').textContent =
-    `You have ${got} of ${SKILL_LEVELS} skill levels. They stay with you on every map and in every new run. At every 10x you choose one of three, and a skill opens the one below it.`;
+    `You have ${got} of ${SKILL_LEVELS + raised(prog.over)} skill levels. They stay with you on every map and in every new run. At every 10x you choose one of three, and a skill opens the one below it.${raised(prog.over) ? ' Prestige raised the max of the gold ones.' : ''}`;
   $('tg').innerHTML = [...new Set(POWERS.map((q) => q.branch))]
     .map(
       (br) =>
@@ -1722,8 +1835,9 @@ function showTree() {
           .map((q) => {
             const n = core.pw[q.id],
               ok = core.open(q),
-              nx = n < q.max;
-            return `<div class="nd ${n ? 'own' : ok ? 'can' : 'lock'}"><b>${q.name}</b><i>${n ? 'Level ' + n + ' of ' + q.max : ok ? 'Can be offered' : 'Needs ' + POWERS.find((k) => k.id === q.req).name}</i>${q.d(Math.max(1, n))}${n && nx ? '<br><br>Next: ' + q.d(n + 1) : ''}</div>`;
+              max = maxOf(q, prog.over),
+              nx = n < max;
+            return `<div class="nd ${n ? 'own' : ok ? 'can' : 'lock'}${max > q.max ? ' up' : ''}"><b>${q.name}</b><i>${n ? 'Level ' + n + ' of ' + max : ok ? 'Can be offered' : 'Needs ' + POWERS.find((k) => k.id === q.req).name}</i>${q.d(Math.max(1, n))}${n && nx ? '<br><br>Next: ' + q.d(n + 1) : ''}</div>`;
           })
           .join('') +
         '</div>',
@@ -1800,11 +1914,8 @@ leaderboard({
   game: 'giant',
   title: 'Nyrkki Incremental',
   buttons: [$('mscore')],
-  calm: () => !$('menu').hidden && $('tree').hidden && $('set').hidden,
-  best() {
-    const times = Object.values(prog.best).flatMap((q) => Object.values(q));
-    return times.length ? { main: times.length, extra: times.reduce((a, b) => a + b, 0) } : null;
-  },
+  calm: () => !$('menu').hidden && $('tree').hidden && $('set').hidden && $('pres').hidden,
+  best: () => score(prog),
 });
 function guide() {
   playing = false;
@@ -1812,7 +1923,7 @@ function guide() {
   charge = 0;
   const h = core.H;
   $('gt').textContent =
-    `${MAPS[mapId].name}, level ${core.level}. Goal: ${tonnes(core.goal)}. You weigh ${fmt(core.M)} and stand ${h < 10 ? h.toFixed(1) : Math.round(h)} m tall.`;
+    `${MAPS[mapId].name}, level ${core.level}${core.prestige ? ', prestige ' + core.prestige : ''}. Goal: ${tonnes(core.goal)}. You weigh ${fmt(core.M)} and stand ${h < 10 ? h.toFixed(1) : Math.round(h)} m tall.`;
   $('gl').innerHTML =
     core.T.map((q) => {
       const n = punchesFor(q.s, core.S),
@@ -1837,12 +1948,13 @@ function guide() {
 function hud(dt) {
   const h = $('hurt');
   h.style.opacity = Math.max(0, h.style.opacity - dt * 2.2);
-  const lg = Math.log10(shown / START),
-    fs = 46 + lg * 9;
+  const text = fmt(shown),
+    lg = Math.min(8, Math.log10(shown / START)),
+    fs = (46 + lg * 9) * Math.min(1, 10 / text.length); // long numbers stay on a phone
   ns += ((core.M > shown * 1.015 ? 1.1 : 1) - ns) * Math.min(1, dt * 14);
   $('num').style.fontSize = fs + 'px';
   $('num').style.transform = `scale(${ns})`;
-  $('num').textContent = fmt(shown);
+  $('num').textContent = text;
   $('bar').style.top = fs + 22 + 'px';
   $('sub').style.top = fs + 34 + 'px';
   $('bar').firstChild.style.width = (Math.log10(shown) % 1) * 100 + '%';
@@ -1855,7 +1967,9 @@ function hud(dt) {
   hudT = 0.1;
   hintT -= 0.1;
   $('sub').textContent = `${H < 10 ? H.toFixed(1) : Math.round(H)} m tall`;
-  $('time').textContent = 'Level ' + core.level + '   ' + clock(core.t);
+  $('pb').hidden = !core.prestige;
+  $('pb').lastChild.textContent = core.prestige;
+  $('time').lastChild.textContent = 'Level ' + core.level + '   ' + clock(core.t);
   $('combo').textContent = core.combo > 4 ? core.combo + ' in a row' : '';
   const o = core.target(-Math.sin(yaw), -Math.cos(yaw));
   $('tag').textContent = !o
@@ -1905,7 +2019,9 @@ function hud(dt) {
         ? `Turn until you see the orange arrow, walk there and hold ${B.name(0)}`
         : core.M < 60 && core.smashed < 40
           ? `Hold ${B.name(1)}, then let go to jump. The landing smashes everything around you`
-          : '';
+          : core.M >= HEAVIEST
+            ? 'Nothing gets heavier than this. You win at everything'
+            : '';
 }
 // ---------- input ----------
 function lock() {
@@ -1923,8 +2039,8 @@ function menu(a, b) {
   $('mt').textContent = a;
   $('mp').textContent = b;
   $('go').hidden = false;
-  $('go').className = core.done && core.level < LV ? 'b' : '';
-  $('next').hidden = !core.done || core.level >= LV;
+  $('go').className = core.done ? 'b' : '';
+  $('next').hidden = !core.done;
   $('next').textContent = 'Play level ' + (core.level + 1);
   $('pick').textContent = 'Or change map. Your skills come with you';
   keep();
@@ -1941,14 +2057,17 @@ const times = () => {
     const L = prog.sel[id],
       r = live(id),
       v = prog.best[id][L],
-      I = levelInfo(id, L),
+      w = prog.now[id][L],
+      I = levelInfo(id, L, prog.prestige),
       b = document.querySelector(`[data-map=${id}]`),
       lv = document.querySelector(`[data-lv=${id}]`),
       nw = document.querySelector(`[data-new=${id}]`);
     b.querySelector('.run').textContent = r ? `Continue level ${r.level || 1} at ${fmt(r.M)}` : 'Start level ' + L;
-    b.querySelector('.best').textContent = v ? `Best on level ${L}: ${clock(v)}` : '';
+    b.querySelector('.best').textContent = v
+      ? `Best on level ${L}: ${clock(v)}${w && prog.prestige && w > v ? `. This prestige ${clock(w)}` : ''}`
+      : '';
     b.querySelector('.best').hidden = !v;
-    lv.children[1].innerHTML = `<strong>Level ${L} of ${LV}</strong>Goal: ${tonnes(I.goal)}<br>Hard drive: ${pct(I.drop)} per smash${L === prog.top[id] && L < LV ? `<br>Finish it to open level ${L + 1}` : ''}`;
+    lv.children[1].innerHTML = `<strong>Level ${L}</strong>Goal: ${tonnes(I.goal)}<br>Hard drive: ${pct(I.drop)} per smash${L === prog.top[id] ? `<br>Finish it to open level ${L + 1}` : ''}`;
     lv.children[0].disabled = L <= 1;
     lv.children[2].disabled = L >= prog.top[id];
     nw.hidden = !r;
@@ -1956,6 +2075,11 @@ const times = () => {
     nw.dataset.sure = '';
   }
   const n = drives.city + drives.desert;
+  $('badge').hidden = !prog.prestige;
+  $('badge').children[1].innerHTML = `<b>Prestige ${prog.prestige}</b> You grow ${bonus()} faster`;
+  $('badge').querySelector('text').textContent = prog.prestige;
+  $('offer').hidden = !canPrestige(prog);
+  $('presb').textContent = 'Prestige ' + (prog.prestige + 1);
   $('hd').textContent = n
     ? `Lost Bitcoin hard drives found: ${n} (City ${drives.city}, Desert ${drives.desert})`
     : 'Somewhere in here is a lost Bitcoin hard drive. Anything you smash could hold it.';
@@ -2089,7 +2213,8 @@ $('gb').onclick = () => {
   begin();
 };
 addEventListener('keydown', (e) => {
-  if (!$('tree').hidden || !$('set').hidden) {
+  if (fall) return;
+  if (!$('tree').hidden || !$('set').hidden || !$('pres').hidden) {
     if (e.code === 'Escape' || (e.code === 'KeyK' && !$('tree').hidden)) {
       e.preventDefault();
       if (!e.repeat) closeOverlay();
@@ -2100,7 +2225,7 @@ addEventListener('keydown', (e) => {
     return showTree();
   if (!$('pick3').hidden) {
     const i = ['1', '2', '3'].indexOf(e.key);
-    if (i >= 0 && !e.repeat) choose(core.offer[i]);
+    if (i >= 0 && !e.repeat) choose((raising ? prog.raise : core.offer)[i]);
     return;
   }
   if (e.code === 'Tab' && !e.repeat && (playing || !$('guide').hidden)) {
@@ -2128,6 +2253,7 @@ addEventListener('pagehide', keep);
 reset(prog.last);
 times();
 applyOpt();
+if (raisesOwed(prog.prestige, prog.over) > 0) showRaise(); // closed the page before choosing
 let last = performance.now();
 (function frame(now = last) {
   const dt = clamp((now - last) / 1000, 0.001, 0.05);
@@ -2142,6 +2268,7 @@ window.__giant = {
   get core() {
     return core;
   },
+  prog,
   step,
   keys,
   R,
