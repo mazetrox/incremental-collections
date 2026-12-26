@@ -20,6 +20,13 @@ Before you say something is done: `npm run format`, `npm test`, and try it in th
 
 When someone wants a new game, use the `new-game` skill. It asks about each part before any code is written: shared ("general") or made for that game ("manual").
 
+**Must be answered by the person, never guessed**, for every new game, also when it is made without the skill:
+
+- What type is it? Incremental, Idle, Roguelike, Action, Builder, Strategy. More than one is fine.
+- 2D, 2.5D or 3D?
+
+The answers are `types` and `view` in `game.json`, and the filter on the start page uses them. The words are listed in `tools/games.mjs`. `npm test` fails until both are filled in.
+
 `src/<game>/game.json` holds the answers under `choices`. **Respect them.** A part marked `manual` is like that on purpose, and `manual` says why. Do not move it to the shared version unless asked.
 
 ## Shared parts
