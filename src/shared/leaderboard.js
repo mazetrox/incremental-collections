@@ -24,7 +24,7 @@ const keep = (change) => {
     /* storage may be blocked */
   }
 };
-// Jone's Survivors has a leaderboard and a nickname of its own. The same name is offered here
+// Farm Survivors has a leaderboard and a nickname of its own. The same name is offered here
 const otherName = () => {
   try {
     return clean(JSON.parse(localStorage.getItem('jones-survivors'))?.nick);

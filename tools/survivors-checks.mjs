@@ -1,9 +1,10 @@
-// Checks the rules of Jone's Survivors. Run: node tools/survivors-checks.mjs
-import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+// Checks the rules of Farm Survivors. Run: node tools/survivors-checks.mjs
+import { availableParallelism } from 'node:os';
+import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import {
   Core,
   AREA,
-  AWAY,
+  EDGE,
   BOSS,
   BOSSES,
   BOW,
@@ -20,6 +21,11 @@ import {
   HP,
   POWER,
   POWERS,
+  PAIR,
+  BUSH,
+  MAPS,
+  TILE,
+  TROLL,
   MAGNET,
   RISE,
   SAFE,
@@ -30,6 +36,7 @@ import {
   TOMATO,
   TYPES,
   crosses,
+  gap,
   need,
   rate,
   skill,
@@ -41,14 +48,17 @@ import { ACTIONS, allowed, first, nameOf, put, read } from '../src/survivors/key
 import { GOALS, SINCE, isOpen, readDone } from '../src/survivors/unlock.js';
 import { addRound, readRounds } from '../src/survivors/scores.js';
 import { best, clean, possible, send, top } from '../src/survivors/online.js';
+import { glide, guest, hand, look, shot, theirs } from '../src/survivors/duo.js';
+import { MENU, SONGS, another } from '../src/survivors/songs.js';
+import fs from 'node:fs';
+import { goodCode, newCode, readCode } from '../src/survivors/link.js';
 let n = 0,
   bad = 0;
-const lines = []; // what a thread wants to say
 const ok = (t, v) => {
     n++;
     if (!v) {
       bad++;
-      isMainThread ? console.log('FAIL', t) : lines.push('FAIL ' + t);
+      console.log('FAIL', t);
     }
   },
   run = (g, s, input = () => ({})) => {
@@ -58,41 +68,45 @@ const ok = (t, v) => {
     }
   },
   goblin = (x, y) => ({ x, y, age: RISE, r: 0, hp: 1, v: 40, walk: 0, dir: 'down', kx: 0, ky: 0 });
+// Whole rounds take the longest, so several threads play them: every thread takes the next round when it is done with one
 if (!isMainThread) {
-  const who = workerData;
-  const time = (move) =>
-      Array.from({ length: 8 }, (_, i) => {
-        const g = new Core(i + 1, who);
-        run(g, 600, move);
-        return g;
-      }),
-    still = time(),
-    good = time((g) => bot(g)),
-    mid = good.map((g) => g.t).sort((a, b) => a - b)[4];
-  lines.push(
-    `${who}: standing still lasts ${Math.round(Math.max(...still.map((g) => g.t)))}s at most, a careful player ${good.map((g) => Math.round(g.t) + 's').join(', ')}; bosses beaten ${good.map((g) => g.beaten).join(', ')}`,
-  );
-  ok(
-    who + ': standing still does not last',
-    still.every((g) => g.t < 90),
-  );
-  ok(who + ': a careful player meets the boss and lasts longer', mid > 100);
-  ok(
-    who + ': the boss can be beaten',
-    good.some((g) => g.beaten > 0),
-  );
-  ok(
-    who + ': the leaderboard accepts every real round',
-    [...still, ...good].every((g) => possible({ time: g.t, kills: g.kills, lv: g.lv, beaten: g.beaten })),
-  );
-  ok(
-    who + ': no round lasts forever',
-    good.every((g) => g.state === 'lost'),
-  );
-
-  parentPort.postMessage({ n, bad, text: lines.join('\n') });
-  process.exit(0);
+  parentPort.on('message', ({ who, seed, plays }) => {
+    const g = new Core(seed, who);
+    run(g, 600, plays ? (g) => bot(g) : undefined);
+    const { t, kills, lv, beaten, state } = g;
+    parentPort.postMessage({ who, seed, plays, t, kills, lv, beaten, state });
+  });
+  // nothing else is for this thread
+  await new Promise(() => {});
 }
+const rounds = [];
+const played = (() => {
+  const todo = [];
+  // the staff has the longest rounds, so they come first
+  for (const who of ['staff', ...HEROES.filter((k) => k !== 'staff')])
+    for (const plays of [true, false]) for (let seed = 1; seed <= 8; seed++) todo.push({ who, seed, plays });
+  return Promise.all(
+    Array.from(
+      { length: Math.max(2, Math.min(8, availableParallelism())) },
+      () =>
+        new Promise((done, fail) => {
+          const w = new Worker(new URL(import.meta.url)),
+            next = () => {
+              const job = todo.shift();
+              if (job) return w.postMessage(job);
+              w.terminate();
+              done();
+            };
+          w.on('message', (r) => {
+            rounds.push(r);
+            next();
+          });
+          w.on('error', fail);
+          next();
+        }),
+    ),
+  );
+})();
 const inside = (q) =>
   SOLIDS.some((s) =>
     s.w ? Math.abs(q.x - s.x) < s.w / 2 && Math.abs(q.y - s.y) < s.h / 2 : Math.hypot(q.x - s.x, q.y - s.y) < s.r - 1,
@@ -652,12 +666,38 @@ const inside = (q) =>
   ok('a line next to a shed is free', !crosses(shed, shed.x - 99, shed.y - 40, shed.x + 99, shed.y - 40));
   const far = alone();
   far.p.wait = 9999;
-  far.gobs = [Object.assign(goblin(START.x - AWAY - 30, START.y), { v: 1 })];
-  run(far, 0.1);
+  far.gobs = [Object.assign(goblin(START.x - 600, START.y), { v: 40 })];
+  run(far, 1);
   ok(
-    'goblins that are left behind come up near the hero',
-    Math.hypot(far.gobs[0].x - far.p.x, far.gobs[0].y - far.p.y) < 300,
+    'goblins that are left behind walk after the hero, and never jump',
+    Math.abs(far.gobs[0].x - (START.x - 560)) < 3 && Math.abs(far.gobs[0].y - START.y) < 3,
   );
+}
+// Where goblins come up
+for (const map of ['farm', 'forest']) {
+  let seen = 0,
+    late = 0,
+    all = 0;
+  for (let i = 0; i < 120; i++) {
+    const g = new Core(i + 1, 'sword', map),
+      n = 1 + (i % 4);
+    for (let k = 1; k < n; k++) g.join('bow');
+    for (const h of g.heroes) {
+      Object.assign(
+        h.p,
+        g.free(8, () => true),
+      );
+    }
+    for (const size of [0, 0, 0, 22]) {
+      const q = g.place(size);
+      all++;
+      if (g.unseen(q.x, q.y) < EDGE + size * 2) seen++;
+      // right outside of a screen, not at the other end of the map
+      if (g.unseen(q.x, q.y) > EDGE + size * 2 + 32) late++;
+    }
+  }
+  ok(`${map}: goblins come up outside of everybody's screen (${seen} of ${all} seen)`, seen === 0);
+  ok(`${map}: and right behind the edge of it (${late} of ${all} further away)`, late < all * 0.05);
 }
 {
   const field = (who, spots) => {
@@ -1040,24 +1080,379 @@ const inside = (q) =>
     ['pot', 'tomato'].every((k) => count.gobs.some((q) => q.type === k)),
   );
 }
-// Whole rounds take the longest, so every hero plays in a thread of its own
-await Promise.all(
-  HEROES.map(
-    (who) =>
-      new Promise((done) =>
-        new Worker(new URL(import.meta.url), { workerData: who })
-          .on('message', (r) => {
-            n += r.n;
-            bad += r.bad;
-            console.log(r.text);
-            done();
-          })
-          .on('error', (e) => {
-            ok(who + ': ' + e.message, false);
-            done();
-          }),
+// Two players
+{
+  const pair = (seed = 1) => {
+      const g = new Core(seed, 'sword');
+      g.join('bow');
+      return g;
+    },
+    still = [{}, {}];
+  const g = pair();
+  ok('two heroes start next to each other', g.heroes.length === 2 && g.heroes[1].p.x > g.heroes[0].p.x);
+  ok('the first hero is at home', g.me === g.heroes[0] && g.who === 'sword');
+  g.step(1 / 60, [
+    { mx: -1, my: 0 },
+    { mx: 1, my: 0 },
+  ]);
+  ok('they walk on their own', g.heroes[0].p.x < START.x && g.heroes[1].p.x > START.x + 26);
+  g.gain(need(1));
+  ok('a level is for both', g.lv === 2 && g.heroes.every((h) => h.picks === 1 && h.offer.length === 3));
+  g.pick(g.offer[0]);
+  ok('everybody picks alone', !g.heroes[0].picks && g.heroes[1].picks === 1);
+  // falling and help
+  const f = pair(2);
+  f.gobs.length = 0;
+  f.me = f.heroes[1];
+  f.hurt('axe', 99);
+  f.me = f.heroes[0];
+  ok('one fallen hero is not the end', f.state === 'play' && f.up.length === 1);
+  f.heroes[0].p.safe = 999;
+  f.heroes[0].p.x = f.heroes[1].p.x + 200;
+  for (let i = 0; i < 60 * (PAIR.help + 1); i++) f.step(1 / 60, still);
+  ok('no help from far away', f.heroes[1].p.hp === 0);
+  f.heroes[0].p.x = f.heroes[1].p.x + 10;
+  for (let i = 0; i < 60 * (PAIR.help + 0.2); i++) f.step(1 / 60, still);
+  ok('a friend who stands close helps', f.heroes[1].p.hp === PAIR.back || f.heroes[1].p.safe > 0);
+  for (const h of f.heroes) {
+    f.me = h;
+    h.p.safe = 0;
+    f.hurt('hug', 99);
+  }
+  ok('both down is the end', f.state === 'lost');
+  // host and guest, with every message as text
+  const a = pair(3),
+    b = guest(['sword', 'bow']),
+    done = { dodged: 0, used: 0 };
+  let same = true;
+  for (let i = 0; i < 60 * 40 && a.state === 'play'; i++) {
+    const me = bot(b);
+    glide(b, 1 / 60, me);
+    const m = { ...JSON.parse(JSON.stringify(hand(b, me))), fresh: true };
+    a.step(1 / 60, [bot(a), theirs(a, 1, m, done)]);
+    a.events.length = b.events.length = 0;
+    for (a.me of a.heroes) while (a.picks) a.pick(a.offer[0]);
+    a.me = a.heroes[0];
+    if (i % 4) continue;
+    look(b, JSON.parse(JSON.stringify(shot(a))));
+    same &&= b.gobs.length === a.gobs.length && b.gems.length === a.gems.length && b.kills === a.kills;
+    same &&= b.lv === a.lv && b.heroes.every((h, k) => h.p.hp === a.heroes[k].p.hp);
+  }
+  ok('the guest sees what the host sees', same && b.kills > 0);
+  ok('the guest hero is in the same place', Math.hypot(b.p.x - a.heroes[1].p.x, b.p.y - a.heroes[1].p.y) < 45);
+  const spot = a.heroes[1].p.x;
+  theirs(a, 1, { x: NaN, y: Infinity, mx: 'no', my: 1e9, dodged: 'x', fresh: true }, done);
+  ok('odd messages do nothing bad', a.heroes[1].p.x === spot);
+  look(b, {
+    ...JSON.parse(JSON.stringify(shot(a))),
+    heroes: a.heroes.map(() => ({ p: [], skills: {}, offer: ['<b>'] })),
+  });
+  ok('cards with odd names are not shown', !b.offer.length);
+  const codes = Array.from({ length: 50 }, newCode);
+  ok('codes are good', codes.every(goodCode) && new Set(codes).size === 50);
+  ok('codes can be written in small letters', readCode(' ab-c 234 ') === 'ABC234' && !goodCode('ABC10'));
+}
+// The big map, bushes that are not bushes, and the troll
+{
+  const big = MAPS.forest,
+    empty = (seed = 1) => {
+      const g = new Core(seed, 'sword', 'forest');
+      g.gobs.length = 0;
+      g.rooted = 1e9;
+      g.due = -1e9;
+      g.solids = [];
+      return g;
+    },
+    wait = (g, s, input = {}) => {
+      for (let i = 0; i < s * 60; i++) g.step(1 / 60, input);
+    },
+    bush = (g, x) => {
+      g.root(0);
+      const b = g.gobs.at(-1);
+      return Object.assign(b, { x: g.p.x + x, y: g.p.y });
+    },
+    heard = (g, k) => g.events.filter((e) => e.t === k).length;
+  ok('the big map is much bigger', big.w * big.h > MAPS.farm.w * MAPS.farm.h * 2);
+  const count = (kind, east) => big.solids.filter((s) => s.kind === kind && s.x > big.edge(s.y) === east).length;
+  ok(
+    'fields in the west, a forest in the east',
+    big.fields.length > 9 && count('tree', true) > count('tree', false) * 6,
+  );
+  ok(
+    'nothing stands where the heroes start',
+    big.solids.every((s) => Math.hypot(s.x - big.start.x, s.y - big.start.y) > 60),
+  );
+  // from the start everybody can walk everywhere, bosses too
+  {
+    const size = 16,
+      w = Math.floor(big.w / size),
+      blocked = (i, j) => {
+        const x = i * size + 8,
+          y = j * size + 8;
+        if (x < big.area.l || x > big.area.r || y < big.area.t || y > big.area.b) return true;
+        return big.solids.some((s) => gap(s, x, y) < (s.w || s.kind === 'pond' ? 5 : 9));
+      },
+      seen = new Set(),
+      todo = [[Math.floor(big.start.x / size), Math.floor(big.start.y / size)]];
+    let free = 0;
+    for (let j = 0; j < big.h / size; j++) for (let i = 0; i < w; i++) free += !blocked(i, j);
+    while (todo.length) {
+      const [i, j] = todo.pop();
+      if (seen.has(i + j * w) || blocked(i, j)) continue;
+      seen.add(i + j * w);
+      todo.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]);
+    }
+    ok('you can walk to every place in the forest', seen.size > free * 0.99);
+    const there = (x, y) => seen.has(Math.floor(x / size) + Math.floor(y / size) * w);
+    ok('also into the farm house', there(big.house.x, big.house.y));
+    ok('and over every bridge', big.river.bridges.length === 3 && big.river.bridges.every((b) => there(b.x, b.y)));
+  }
+  // the house and the river
+  {
+    const quiet = () => {
+        const g = new Core(1, 'sword', 'forest');
+        g.gobs.length = 0;
+        g.rooted = 1e9;
+        g.due = -1e9;
+        g.p.safe = 1e9;
+        for (const k in g.next) g.next[k] = 1e9;
+        return g;
+      },
+      { house, river } = big,
+      door = house.y + house.h / 2;
+    // how many seconds a goblin needs from one place to the hero in another place
+    const comes = (hero, from, boss) => {
+      const g = quiet(),
+        q = { ...from, age: 2, v: 45, r: 0, hp: 1e6, type: '', walk: 0, dir: 'down', kx: 0, ky: 0, wait: 1e9 };
+      if (boss) Object.assign(q, { boss, r: BOSSES[boss].r, full: 1e6, growl: 1e9 });
+      Object.assign(g.p, hero);
+      g.gobs.push(q);
+      for (let i = 0; i < 60 * 25; i++) {
+        const { age } = q;
+        g.step(1 / 60, { aim: 0, fire: false });
+        if (q.age < age) return 0; // it came out of the ground somewhere else
+        if (Math.hypot(q.x - g.p.x, q.y - g.p.y) < (boss ? 46 : 14)) return i / 60;
+      }
+      return 0;
+    };
+    const room = { x: house.x - 50, y: house.y + 25 },
+      north = { x: house.x, y: house.y - house.h / 2 - 70 };
+    ok('goblins find the door', comes(room, north) > 5 && comes(north, room) > 5);
+    ok(
+      'every boss fits through the door',
+      Object.keys(BOSSES).every((k) => comes(room, { x: house.x + 90, y: door + 60 }, k) > 0),
+    );
+    ok(
+      'goblins and trolls find the bridges',
+      river.bridges.every((b) =>
+        ['', 'troll'].every((k) => comes({ x: b.x - 85, y: b.y + 110 }, { x: b.x + 90, y: b.y + 110 }, k) > 3),
       ),
-  ),
-);
+    );
+    const walk = (x, y, mx, my, s) => {
+      const g = quiet();
+      Object.assign(g.p, { x, y });
+      for (let i = 0; i < s * 60; i++) g.step(1 / 60, { mx, my, aim: 0, fire: false, dodge: i === 20 });
+      return g;
+    };
+    const y = 45 * TILE;
+    ok(
+      'nobody can cross the river without a bridge',
+      walk(river.mid(y) - 60, y, 1, 0, 3).p.x < river.mid(y) - river.half,
+    );
+    const b = river.bridges[0];
+    ok('over the bridge it works', walk(b.x - 60, b.y, 1, 0, 2).p.x > b.x + river.half);
+    const along = walk(river.mid(y) - 40, y, 0.7, -0.7, 1.5).p;
+    ok('walking along the water is not sticky', along.y < y - 70);
+    ok(
+      'the hero walks into the house',
+      quiet().inside(house.x, house.y) && walk(house.x, door + 30, 0, -1, 1).p.y < door - 20,
+    );
+    ok('but not through a wall', walk(house.x + 60, door + 30, 0, -1, 2).p.y > door);
+    const g = quiet();
+    let out = true;
+    Object.assign(g.p, { x: house.x, y: door + 60 });
+    for (let i = 0; i < 400; i++) {
+      const q = g.place();
+      out &&= !g.inside(q.x, q.y) && !big.solids.some((s) => gap(s, q.x, q.y) < 5);
+    }
+    ok('nobody comes out of the floor of the house or out of the water', out);
+  }
+  ok('an unknown map is the farm', new Core(1, 'sword', 'constructor').land === 'farm');
+  const start = new Core(4, 'sword', 'forest');
+  ok('false bushes sleep all over the map', start.gobs.filter((q) => q.asleep).length === big.bushes);
+  ok(
+    'none of them right next to the hero',
+    start.gobs.every((q) => Math.hypot(q.x - start.p.x, q.y - start.p.y) > 120),
+  );
+  // asleep: nothing hurts it, and it hurts nobody
+  let g = empty(),
+    b = bush(g, BUSH.wake + 8);
+  const hp = b.hp;
+  wait(g, 5, { aim: 0, far: 48, fire: true });
+  ok('nothing hurts a bush that sleeps', b.asleep && b.hp === hp && g.gobs.includes(b));
+  ok('it does nothing from far away', g.p.hp === HP);
+  // awake
+  g.p.x += 14;
+  g.step(1 / 60, {});
+  ok('it wakes up when a hero comes close', !b.asleep && heard(g, 'rustle') === 1);
+  ok('it shakes first', b.age < RISE && g.p.hp === HP);
+  g = empty(2);
+  b = bush(g, 30);
+  b.hp = 1e9;
+  let first = 0;
+  for (let i = 0; i < 180 && !first; i++) {
+    g.step(1 / 60, { aim: Math.PI, fire: false });
+    if (g.p.hp < HP) first = i / 60;
+  }
+  ok('then it stabs, but not at once', first > 0.7 && first < 2 && g.p.hp === HP - BUSH.hit);
+  g = empty(3);
+  b = bush(g, 30);
+  wait(g, 6);
+  ok('awake it can be beaten', g.kills === 1 && !g.gobs.includes(b));
+  g = empty(4);
+  b = bush(g, 30);
+  b.hp = 1e9;
+  wait(g, 0.6);
+  g.p.x -= BUSH.sleep + 60;
+  wait(g, 0.1);
+  ok('it goes back to sleep when the hero is far away', b.asleep && b.age === 0);
+  g = empty(5);
+  g.rooted = 0;
+  wait(g, 0.1);
+  ok('new ones grow far away', g.gobs.length === 1 && Math.hypot(g.gobs[0].x - g.p.x, g.gobs[0].y - g.p.y) > 300);
+  // the troll
+  const troll = (seed, x, more) => {
+    const g = empty(seed),
+      t = { x: g.p.x + x, y: g.p.y, age: 2, v: 40, r: BOSSES.troll.r, boss: 'troll', hp: 1e6, full: 1e6 };
+    g.gobs.push(Object.assign(t, { walk: 0, dir: 'left', kx: 0, ky: 0, wait: 0.1, growl: 99 }, more));
+    return [g, t];
+  };
+  g = new Core(6, 'sword', 'forest');
+  g.spawnWave();
+  ok('the first boss in the forest is a troll', g.bosses.length === 1 && g.bosses[0].boss === 'troll');
+  ok(
+    'no trolls on the farm',
+    [1, 2, 3, 4, 5, 6, 7].every((n) => !wave(n).troll),
+  );
+  g = troll(7, 50)[0];
+  wait(g, 0.12);
+  ok('he lifts his fists first', g.bosses[0].act === 'smash' && g.p.hp === HP);
+  wait(g, TROLL.aim + 0.05);
+  ok('then he smashes', heard(g, 'smash') === 1 && g.p.hp === HP - TROLL.hit);
+  g = troll(7, 50)[0];
+  wait(g, 0.12);
+  g.p.x -= 80;
+  wait(g, TROLL.aim + 0.05);
+  ok('walking away helps against the fists', heard(g, 'smash') === 1 && g.p.hp === HP);
+  const roar = (seed, dodge) => {
+    const [g] = troll(seed, 120, { growl: 0, v: 0, wait: 99 });
+    let near = false;
+    for (let i = 0; i < 60 * 3.5; i++) {
+      const w = g.rings[0],
+        d = w && 120 - w.r;
+      g.step(1 / 60, { mx: 0, my: 0, dodge: dodge && !near && w && d < 10 });
+      near ||= !!w && d < 10;
+    }
+    return g;
+  };
+  g = roar(8, false);
+  ok('the growl hits once', heard(g, 'growl') === 1 && g.p.hp === HP - TROLL.roar);
+  g = roar(8, true);
+  ok('a dodge goes through the growl', heard(g, 'growl') === 1 && g.p.hp === HP);
+  ok('the wave ends', !g.rings.length);
+}
+// Four players
+{
+  const whos = ['sword', 'bow', 'staff', 'daggers'],
+    all = (seed, land) => {
+      const g = new Core(seed, whos[0], land);
+      for (const who of whos.slice(1)) g.join(who);
+      return g;
+    },
+    g = all(1);
+  ok('four heroes start together', g.heroes.length === 4 && new Set(g.heroes.map((h) => h.p.x)).size === 4);
+  ok('more players, more goblins', PAIR.more.length === PAIR.most + 1 && g.crowded === PAIR.more[4]);
+  g.leave(2);
+  ok('the others play on when a friend leaves', g.state === 'play' && g.up.length === 3 && g.crowded === PAIR.more[3]);
+  g.heroes[0].p.x = g.heroes[2].p.x;
+  g.heroes[0].p.safe = 999;
+  for (let i = 0; i < 60 * (PAIR.help + 1); i++) g.step(1 / 60, [{}, {}, {}, {}]);
+  ok('nobody can help a friend who left', g.heroes[2].p.hp === 0);
+  g.gain(need(1));
+  ok('no level for the one who left', !g.heroes[2].picks && g.heroes[3].picks > 0);
+  for (const n of [0, 1, 3]) g.leave(n);
+  ok('the round ends when everybody left', g.state === 'lost');
+  // a host and the last of three guests, in the forest
+  const a = all(5, 'forest'),
+    b = guest(whos, 3, 'forest'),
+    done = { dodged: 0, used: 0 };
+  a.gobs.push(Object.assign({}, a.gobs[0], { x: a.p.x + 30, y: a.p.y + 30 }));
+  let same = true,
+    naps = 0;
+  for (let i = 0; i < 60 * 20 && a.state === 'play'; i++) {
+    const me = bot(b);
+    glide(b, 1 / 60, me);
+    const m = { ...JSON.parse(JSON.stringify(hand(b, me))), fresh: true };
+    a.step(1 / 60, [{}, {}, {}, theirs(a, 3, m, done)]);
+    a.events.length = b.events.length = 0;
+    if (i % 4) continue;
+    look(b, JSON.parse(JSON.stringify(shot(a))));
+    naps = b.gobs.filter((q) => q.asleep && q.type === 'bush').length;
+    same &&= b.gobs.length === a.gobs.length && naps === a.gobs.filter((q) => q.asleep).length;
+    same &&= b.rings.length === a.rings.length && b.heroes.every((h, k) => h.p.hp === a.heroes[k].p.hp);
+  }
+  ok('the fourth player sees the same forest', same && naps > 0 && b.land === 'forest' && b.home === 3);
+  a.leave(1);
+  look(b, JSON.parse(JSON.stringify(shot(a))));
+  ok('a guest sees who left', b.heroes[1].gone && !b.heroes[0].gone);
+}
+// The songs
+{
+  const names = Object.keys(SONGS),
+    all = [...names, MENU],
+    files = fs.readdirSync('src/survivors/music');
+  ok('every song has its file', files.length === all.length && all.every((k) => files.includes(k + '.mp3')));
+  let last = '',
+    again = false;
+  const heard = new Set();
+  for (let i = 0; i < 300; i++) {
+    const k = another(last);
+    again ||= k === last || !SONGS[k];
+    heard.add((last = k));
+  }
+  ok(
+    'random songs, never the same one twice in a row, and never the one of the menu',
+    !again && !heard.has(MENU) && heard.size === names.length,
+  );
+}
+// The whole rounds from the threads
+await played;
+for (const who of HEROES) {
+  const all = rounds.filter((r) => r.who === who).sort((a, b) => a.seed - b.seed),
+    still = all.filter((r) => !r.plays),
+    good = all.filter((r) => r.plays),
+    mid = good.map((g) => g.t).sort((a, b) => a - b)[4];
+  ok(who + ': every round was played', still.length === 8 && good.length === 8);
+  console.log(
+    `${who}: standing still lasts ${Math.round(Math.max(...still.map((g) => g.t)))}s at most, a careful player ${good.map((g) => Math.round(g.t) + 's').join(', ')}; bosses beaten ${good.map((g) => g.beaten).join(', ')}`,
+  );
+  ok(
+    who + ': standing still does not last',
+    still.every((g) => g.t < 90),
+  );
+  ok(who + ': a careful player meets the boss and lasts longer', mid > 100);
+  ok(
+    who + ': the boss can be beaten',
+    good.some((g) => g.beaten > 0),
+  );
+  ok(
+    who + ': the leaderboard accepts every real round',
+    [...still, ...good].every((g) => possible({ time: g.t, kills: g.kills, lv: g.lv, beaten: g.beaten })),
+  );
+  ok(
+    who + ': no round lasts forever',
+    good.every((g) => g.state === 'lost'),
+  );
+}
 console.log(`${n - bad} of ${n} checks passed`);
 process.exit(bad ? 1 : 0);
