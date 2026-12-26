@@ -1,5 +1,17 @@
 // Checks for Move the Mountain's rules: node tools/mountain-checks.mjs
-import { Sim, SKILLS, UPS, SKILL_LEVELS, FINDS, DRIVE_ODDS } from '../src/sim.js';
+import {
+  Sim,
+  SKILLS,
+  UPS,
+  TOOLS,
+  FINDS,
+  DRIVE_ODDS,
+  ENDLESS,
+  HITS,
+  BLAST_FROM,
+  BLAST_STEP,
+  blastStep,
+} from '../src/sim.js';
 let bad = 0;
 const ok = (n, v, x = '') => {
     if (!v) bad++;
@@ -13,7 +25,35 @@ const mk = (k = {}, up = {}) => {
     m.mk.forEach((q) => (q.w = 0));
     return m;
   },
-  base = mk();
+  base = mk(),
+  skill = (id) => SKILLS.find((q) => q.id === id),
+  levels = (id) => Array.from({ length: Math.min(999, skill(id).max) }, (_, i) => i + 1),
+  // the i:th number on the skill card
+  says = (id, n, i = 0) =>
+    +(
+      (skill(id)
+        .d(n)
+        .match(/\d+(\.\d+)?/g) || [])[i] ?? 1
+    ),
+  every = (id, f) => {
+    const no = levels(id).filter((n) => !f(n));
+    ok(
+      `${skill(id).name}: levels 1 to ${skill(id).max} do what the card says`,
+      !no.length,
+      no.length ? 'not ' + no : '',
+    );
+  },
+  // the share of all throws of the dice that say yes
+  odds = (f) => {
+    const r = Math.random;
+    let b = 0;
+    for (let i = 0; i < 1000; i++) {
+      Math.random = () => (i + 0.5) / 1000;
+      b += f();
+    }
+    Math.random = r;
+    return b / 1000;
+  };
 {
   const m = mk();
   let hits = 0,
@@ -32,63 +72,136 @@ const mk = (k = {}, up = {}) => {
   const b = m.smash(c0);
   ok('smashing a chunk pays double', near(b, a * 2));
 }
-for (const [n, want] of [
-  [1, 4],
-  [2, 3],
-  [3, 2],
-]) {
-  const m = mk({ fault: n });
-  let h = 0;
-  while (!m.chunks.length && h < 20) {
-    m.hit(0, 20, 0, -1);
-    h++;
-  }
-  ok('weak spots ' + n, h === want, h);
-}
-for (const n of [1, 2, 3]) {
-  ok('huge chunks ' + n, near(mk({ big: n }).chunkT, base.chunkT * (1 + 0.5 * n)));
-  ok('fast hands ' + n, near(base.every / mk({ fast: n }).every, 1 + 0.3 * n));
-  const a = mk({ stick: n });
-  ok(
-    'more dynamite ' + n,
-    a.maxSticks === 3 + n && a.s.sticks === 3 + n && near(base.stickTime / a.stickTime, 1 + 0.25 * n),
-  );
-  ok('good boss ' + n, near(mk({ boss: n }).workerLoad / base.workerLoad, 1 + 0.6 * n));
-}
-for (const n of [0, 1, 2]) {
-  let g = 0;
-  for (let i = 0; i < 12; i++) {
-    const m = mk({ snow: n }),
-      c = m.throwChunk([14, 0, 0, 0, 0, 0], 0, m.height(0, 12), 12, 0, 0, 4);
-    let q = 14;
-    for (let k = 0; k < 160 && m.chunks.length; k++) {
-      m.roll(c, 0.03);
-      q = Math.max(q, T(c.m));
+// What one level of a skill does, as a number
+const breaks = (m, hits) => {
+    let c = 0;
+    for (let i = 0; i < hits; i++) {
+      m.h.set(m.orig);
+      m.hit(0, 20, 0, -1);
+      c += m.chunks.length;
+      m.chunks.length = m.events.length = 0;
     }
-    g += q / 12;
+    return c / hits;
+  },
+  grows = (m) => {
+    const c = m.throwChunk([14, 0, 0, 0, 0, 0], 0, m.height(0, 12), 12, 0, 0, 4);
+    c.y = m.height(0, 12);
+    m.roll(c, 0.03);
+    return T(c.m) - 14;
+  },
+  blasts = (m) => {
+    m.throwStick(0, 20, 0, 0, 0, 0);
+    let b = 0;
+    for (let k = 0; k < 200; k++) {
+      m.tick(0.03);
+      b += m.events.filter((e) => e.t === 'boom').length;
+      m.events.length = 0;
+    }
+    return b;
+  },
+  fused = (m) =>
+    odds(() => {
+      m.chunks.length = 0;
+      return m.throwChunk([1, 0, 0, 0, 0, 0], 0, 1, 0, 0, 0, 0).fuse;
+    }),
+  golden = (m) =>
+    odds(() => {
+      m.h.set(m.orig);
+      m.chunks.length = m.events.length = 0;
+      return m.shear(0, 0, 1, 0, 1).gold;
+    }),
+  slide = (m) => {
+    m.explode(6, 14, 14);
+    return m.slides[0];
+  },
+  stomped = (m) => (m.stomp(0, 10) ? T(m.chunks[0].m) : 0);
+every('fault', (n) => {
+  const hits = 1 / breaks(mk({ fault: n }), 600);
+  return near(hits, HITS[n], 0.01) && near(5 / hits, says('fault', n), 0.03);
+});
+const one = mk(); // the skills with very many levels share one game, a new one for each is slow
+every('big', (n) => {
+  one.s.skills.big = n;
+  return near(one.chunkT / base.chunkT, 1 + says('big', n) / 100);
+});
+every('snow', (n) => near(grows(mk({ snow: n })) / grows(mk({ snow: 1 })), says('snow', n)));
+every('fast', (n) => near(base.every / mk({ fast: n }).every, 1 + says('fast', n) / 100));
+every('stick', (n) => {
+  const a = mk({ stick: n });
+  return (
+    a.maxSticks === says('stick', n) &&
+    a.s.sticks === a.maxSticks &&
+    near(base.stickTime / a.stickTime, 1 + says('stick', n, 1) / 100)
+  );
+});
+every('cluster', (n) => blasts(mk({ cluster: n })) === says('cluster', n));
+every('chain', (n) => near(fused(mk({ chain: n })), says('chain', n) / 100));
+every('slide', (n) => near(slide(mk({ slide: n })).a, says('slide', n)));
+every('stomp', (n) => near(stomped(mk({ stomp: n })), 14 * says('stomp', n), 0.06));
+every('nose', (n) => {
+  const a = mk({ nose: n });
+  return near(a.sense, 1.6 + says('nose', n)) && near(a.worth(0.01) / base.worth(0.01), 1 + says('nose', n, 1) / 100);
+});
+every('gold', (n) => near(golden(mk({ gold: n })), says('gold', n) / 100));
+every('boss', (n) => {
+  one.s.skills.boss = n;
+  const want = 1 + says('boss', n) / 100;
+  return near(one.workerLoad / base.workerLoad, want) && near(one.excRate / base.excRate, want);
+});
+ok('no boots, no chunk', !stomped(mk()) && !grows(mk()) && !golden(mk()) && !fused(mk()));
+{
+  // What each level gave in version 0.10. Nobody's skills may get weaker.
+  const R = base.size(14) * 2.6 + 1.5,
+    was = {
+      fault: [(m) => Math.round(1 / breaks(m, 60)), 4, 3, 2],
+      big: [(m) => m.chunkT, 21, 28, 35],
+      snow: [grows, 0.924, 1.848],
+      fast: [(m) => 0.42 / m.every, 1.3, 1.6, 1.9],
+      stick: [(m) => m.maxSticks + 7 / m.stickTime, 4 + 1.25, 5 + 1.5, 6 + 1.75],
+      cluster: [blasts, 3, 5],
+      chain: [fused, 0.2, 0.4, 0.6],
+      slide: [(m) => slide(m).r * 10 + slide(m).a, R * 15 + 2, R * 20 + 3],
+      stomp: [(m) => m.chunkT * (stomped(m) > 20 ? 2 : 1), 14, 28],
+      nose: [(m) => m.sense + m.worth(0.01) / base.worth(0.01), 3.6 + 1.5, 5.6 + 2],
+      gold: [golden, 0.08, 0.16, 0.24],
+      boss: [(m) => m.workerLoad + m.excRate, 8 + 14.4, 11 + 19.8, 14 + 25.2],
+    };
+  for (const q of SKILLS) {
+    const [f, ...old] = was[q.id] || [];
+    if (!f) continue; // a newer skill
+    const now = old.map((_, i) => f(mk({ [q.id]: i + 1 })));
+    ok(
+      q.name + ' gives what it gave before',
+      q.max >= old.length && old.every((v, i) => near(now[i], v, 1e-3)),
+      now.map((v) => +v.toFixed(3)).join(' '),
+    );
   }
-  ok('snowball ' + n, n ? g > 14 * (1 + 0.25 * n) : near(g, 14), g.toFixed(1) + ' t from 14');
 }
-for (const n of [0, 1, 2]) {
-  const m = mk({ cluster: n });
-  m.throwStick(0, 20, 0, 0, 0, 0);
-  let b = 0;
-  for (let k = 0; k < 200; k++) {
-    m.tick(0.03);
-    b += m.events.filter((e) => e.t === 'boom').length;
-    m.events.length = 0;
-  }
-  ok('cluster ' + n, b === 1 + 2 * n, b + ' blasts');
+{
+  const no = SKILLS.flatMap((q) =>
+    levels(q.id)
+      .filter((n) => !q.d(n)?.trim() || /undefined|NaN|null|Infinity/.test(q.d(n)))
+      .map((n) => q.id + n),
+  );
+  ok('every level of every skill has a text', !no.length, no.join(' '));
 }
-for (const n of [0, 1, 3]) {
-  let b = 0;
-  const m = mk({ chain: n });
-  for (let i = 0; i < 4000; i++) {
-    const c = m.throwChunk([1, 0, 0, 0, 0, 0], 0, 1, 0, 0, 0, 0);
-    b += c.fuse;
-    m.chunks.length = 0;
-  }
-  ok('exploding chunk odds ' + n, Math.abs(b / 4000 - 0.2 * n) < 0.03, b / 4000);
+{
+  const roll = (n) => {
+      const m = mk({ snow: n }),
+        c = m.throwChunk([14, 0, 0, 0, 0, 0], 0, m.height(0, 12), 12, 0, 0, 4);
+      let q = 14;
+      for (let k = 0; k < 160 && m.chunks.length; k++) {
+        m.roll(c, 0.03);
+        q = Math.max(q, T(c.m));
+      }
+      return q;
+    },
+    g = [0, ...levels('snow')].map(roll);
+  ok(
+    'a snowball grows more on every level',
+    near(g[0], 14) && g.every((v, i) => !i || v > g[i - 1] * 1.1),
+    g.map((v) => v.toFixed(0) + ' t').join(' '),
+  );
 }
 {
   const m = mk({ chain: 3 }),
@@ -118,30 +231,45 @@ for (const n of [0, 1, 3]) {
       }
       return q;
     },
-    a = slid(0),
-    b = slid(1),
-    c = slid(2);
-  ok('landslide grows', b > a * 1.5 && c > b * 1.3, [a, b, c].map((v) => v.toFixed(1)).join(' '));
-}
-for (const n of [0, 1, 2]) {
-  const m = mk({ stomp: n }),
-    r = m.stomp(0, 10);
-  ok('earthquake boots ' + n, n ? r && near(T(m.chunks[0].m), 14 * n, 0.06) : !r && !m.chunks.length);
-}
-for (const n of [1, 2])
+    a = [0, ...levels('slide')].map(slid);
   ok(
-    'treasure nose ' + n,
-    near(mk({ nose: n }).sense, 1.6 + 2 * n) && near(mk({ nose: n }).worth(0.01) / base.worth(0.01), 1 + 0.5 * n),
+    'landslides grow on every level',
+    a.every((v, i) => !i || v > a[i - 1] * 1.15),
+    a.map((v) => v.toFixed(0)).join(' '),
   );
+}
 {
-  let g = 0;
-  for (let i = 0; i < 1500; i++) {
-    if (i % 150 === 0) var m = mk({ gold: 3 });
-    const c = m.shear(Math.random() * 20 - 10, Math.random() * 20 - 10, 1, 0, 1);
-    g += c.gold;
-    m.chunks.length = m.events.length = 0;
+  // the same dynamite on every hill
+  const b = Array.from({ length: 30 }, (_, i) => new Sim({ hill: i + 1, up: { dyn: 4 } }).blast);
+  ok(
+    'blasts never get smaller, and grow after hill ' + BLAST_FROM,
+    BLAST_STEP > 1 && b.every((v, i) => near(v, i ? b[i - 1] * blastStep(i + 1) : 55 * 1.3 ** 4, 1e-9)),
+    b
+      .slice(0, 8)
+      .map((v) => v.toFixed(0) + ' t')
+      .join(' '),
+  );
+}
+for (const hill of [30, 60]) {
+  const m = new Sim({
+    hill,
+    skills: Object.fromEntries(SKILLS.map((q) => [q.id, levels(q.id).length])),
+    up: { tool: TOOLS.length - 1, tech: 40, dyn: 40, crew: 40, bucket: 40, crush: 40, worker: 5, exc: 2 },
+  });
+  m.dig(0, 0, 1e6, m.total * 0.2);
+  m.throwStick(0, 20, 0, 0, 0, 0);
+  for (let i = 0; i < 100; i++) {
+    m.hit(5, 5, 0, -1);
+    m.tick(0.03);
   }
-  ok('gold fever odds', Math.abs(g / 1500 - 0.24) < 0.04, g / 1500);
+  const r = Sim.load(m.save());
+  ok(
+    'the numbers hold on hill ' + hill,
+    [m.s.money, m.left, m.total, m.blast, m.crack.v, m.income, r.s.money, r.left].every(Number.isFinite) &&
+      near(r.left, m.left) &&
+      r.s.money >= m.s.money,
+    m.total.toExponential(0) + ' t',
+  );
 }
 {
   const m = mk();
@@ -185,21 +313,20 @@ for (const n of [1, 2])
   ok('everything is buried', deep === 400, (n / 400).toFixed(1) + ' per hill');
 }
 {
-  let wrong = 0;
-  const skills = {};
-  let got = 0;
+  let wrong = 0,
+    got = 0;
   const m = mk();
-  for (let i = 0; i < SKILL_LEVELS; i++) {
+  while (got < 300) {
     m.s.picks = 0;
     m.left = m.total * 0.9;
-    const o = m.deal();
-    if (!o.length || new Set(o).size !== o.length || o.some((id) => !m.open(SKILLS.find((q) => q.id === id)))) wrong++;
-    if (m.take(o[i % o.length])) got++;
+    const o = m.owed ? m.deal() : [];
+    if (new Set(o).size !== o.length || o.some((id) => !m.open(skill(id)))) wrong++;
+    if (!m.take(o[got % o.length])) break;
+    got++;
   }
-  ok(
-    'offers stay legal until all ' + SKILL_LEVELS + ' levels are taken',
-    !wrong && got === SKILL_LEVELS && m.owed === 0,
-  );
+  ok('offers stay legal', !wrong && T(Object.values(m.s.skills)) === got);
+  ok('there is something to pick even after 300 picks', got === 300 && SKILLS.some((q) => m.open(q)), got + ' picks');
+  ok('some skills never fill up', SKILLS.filter((q) => q.max === ENDLESS && !q.req).length > 0);
   const p = mk();
   p.left = p.total * 0.951;
   const a = p.owed;
@@ -234,6 +361,81 @@ for (const n of [1, 2])
       n.L('tech') === 3 &&
       n.total > m.total * 4 &&
       n.s.picks === 0,
+  );
+}
+{
+  // A save from version 0.10, written here by hand: every skill full, so picks stayed at 0. Keep this form as it is.
+  const hill = new Sim({ hill: 5 }),
+    q = new Uint16Array(hill.h.length);
+  hill.orig.forEach((v, i) => (q[i] = Math.round(v * 0.45 * 2000)));
+  const full = {
+      ...{ fault: 3, big: 3, snow: 2, fast: 3, stick: 3, cluster: 2 },
+      ...{ chain: 3, slide: 2, stomp: 2, nose: 2, gold: 3, boss: 3 },
+    },
+    old = (skills = full) => ({
+      v: 2,
+      hill: 5,
+      s: {
+        money: 123456.5,
+        earned: 7e6,
+        time: 900,
+        up: { tool: 2, tech: 9, dyn: 7, worker: 12, crew: 3, exc: 2, bucket: 1, crush: 4 },
+        skills,
+        stock: [5, 4, 3, 2, 1, 0.5],
+        cleared: false,
+        picks: 0,
+        offer: null,
+        sticks: 5,
+        charge: 0.25,
+        found: { gold: 2, crate: 1 },
+        drives: 1,
+        best: 0,
+      },
+      finds: [
+        { id: 'gold', x: 3, z: 4, y: 9, got: true },
+        { id: 'chest', x: 1, z: 2, y: 0.5, got: false },
+      ],
+      h: Buffer.from(q.buffer).toString('base64'),
+    }),
+    open = (d) => Sim.load(JSON.stringify(d)),
+    same = (a, b) => Object.keys(b).every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k])),
+    d = old(),
+    m = open(d),
+    r = Sim.load(m.save());
+  for (const [n, a] of [
+    ['an old save keeps everything', m],
+    ['and also when saved again', r],
+  ])
+    ok(
+      n,
+      a.hill === 5 &&
+        same(a.s, { ...d.s, skills: a.s.skills, up: a.s.up }) &&
+        same(a.s.skills, full) &&
+        same(a.s.up, d.s.up) &&
+        same(a.finds, d.finds) &&
+        near(a.done, 0.55, 1e-3) &&
+        a.workers.length === 12 &&
+        a.excs.length === 2,
+    );
+  const owed = r.owed;
+  let got = 0;
+  while (r.owed > 0 && r.take(r.deal()[0])) got++;
+  ok(
+    'full skills can grow again',
+    got === 6 && owed === 6 && T(Object.values(r.s.skills)) === 31 + got,
+    got + ' picks',
+  );
+  r.tick(0.05);
+  const x = r.next();
+  ok(
+    'and the next hill keeps them',
+    x.hill === 6 && same(x.s.skills, r.s.skills) && same(x.s.up, r.s.up) && x.s.money === r.s.money && x.s.drives === 1,
+  );
+  const odd = open(old({ big: 2, laser: 3 }));
+  odd.tick(0.05);
+  ok(
+    'a missing skill is 0 and an unknown one stays',
+    odd.K('nose') === 0 && odd.K('big') === 2 && odd.next().K('laser') === 3 && Number.isFinite(odd.s.money),
   );
 }
 console.log(bad ? bad + ' failed' : 'all passed');

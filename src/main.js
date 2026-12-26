@@ -10,7 +10,7 @@ import { volume, volumeState } from './volume.js';
 import { touch, touchControls } from './touch.js';
 
 const KEY = 'move-the-mountain-2',
-  VERSION = '0.10',
+  VERSION = '0.11',
   START = { x: -4, z: 37 },
   $ = (id) => document.getElementById(id),
   canvas = $('view'),
@@ -154,11 +154,11 @@ let shake = 0,
   floatV = 0,
   floatT = 0,
   floatK = 0;
-function dig() {
+function dig(dt) {
   const T = sim.tool,
     a = aim(T.reach + 1),
     slow = T.every > 0.3;
-  P.cool = sim.every;
+  P.cool = Math.max(P.cool, -dt) + sim.every; // the next hit comes on time, whatever the frame rate is
   P.swing = 0;
   world.cam.getWorldDirection(dir);
   const c = aimChunk(T.reach + 2);
@@ -213,7 +213,8 @@ function events() {
       } else if (e.v > 0) floatV += e.v;
     } else if (e.t === 'boom') {
       sfx.boom(!e.main);
-      world.boom(e.x, y, e.z, Math.max(1.5, e.r * 1.4), e.main);
+      // on heavy hills a blast digs less, so every dynamite level makes at least the fire bigger
+      world.boom(e.x, y, e.z, Math.max(1.5 + (e.main ? sim.L('dyn') * 0.08 : 0), e.r * 1.4), e.main);
       world.burst(e.x, y, e.z, e.m, e.main ? 130 : 50, Math.min(5, 1.6 + e.r * 0.5));
       const q = near(e.x, e.z);
       shake = Math.max(shake, Math.min(1, (e.main ? 1.5 : 0.8) * q));
@@ -501,7 +502,7 @@ function view(dt) {
   hands.visible = playing;
   const m = tools[sim.L('tool')],
     T = sim.tool;
-  P.swing = Math.min(1, P.swing + dt / Math.max(0.3, sim.every));
+  P.swing = Math.min(1, P.swing + dt / sim.every);
   const s = Math.sin(P.swing * Math.PI),
     bob = Math.sin(P.bob) * 0.012;
   if (T.every > 0.3) {
@@ -523,7 +524,7 @@ function step(dt) {
     sim.tick(dt);
     if (active()) {
       movePlayer(dt);
-      if (B.on(0) && P.cool <= 0 && !sim.s.cleared) dig();
+      if (B.on(0) && P.cool <= 0 && !sim.s.cleared) dig(dt);
     }
     events();
     if ((floatT -= dt) <= 0 && floatV >= 1) {
@@ -538,7 +539,7 @@ function step(dt) {
       );
       floatV = 0;
     }
-    if (sim.owed > 0 && active() && (pickT -= dt) < 0) {
+    if (sim.owed > 0 && !sim.s.cleared && active() && (pickT -= dt) < 0) {
       playing = false;
       keys.clear();
       document.exitPointerLock?.();

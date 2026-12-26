@@ -88,18 +88,42 @@ export const UPS = [
   },
 ];
 // Pick one of three at 5% of a hill, then at every 10% more. req = needs that skill first. d(n) = what level n gives in total.
+// ENDLESS skills never fill up, so there is always something to pick.
+export const ENDLESS = 999;
+export const HITS = [5, 4, 3, 2, 1.75, 1.5]; // hits until a chunk breaks off, for each level of Weak spots
+// The first levels give the most: a each up to level `old`, then b each. The cards and the rules both read these.
+const grow = (old, a, b) => (n) => a * Math.min(n, old) + b * Math.max(0, n - old);
+export const GIVES = {
+  big: grow(3, 50, 20), // % bigger chunks
+  fast: grow(3, 30, 10), // % faster hits
+  stick: grow(3, 25, 10), // % faster new sticks
+  boss: grow(3, 60, 20), // % more from the crew
+  slide: grow(2, 1, 0.5), // times as big
+  stomp: grow(2, 1, 0.5),
+  nose: grow(8, 2, 0), // m deeper, nothing is buried deeper than that
+};
 export const SKILLS = [
-  { id: 'fault', name: 'Weak spots', max: 3, d: (n) => `Chunks break off ${['', '1.25x', '1.7x', '2.5x'][n]} as fast` },
-  { id: 'big', name: 'Huge chunks', max: 3, d: (n) => `Chunks are ${50 * n}% bigger` },
+  {
+    id: 'fault',
+    name: 'Weak spots',
+    max: HITS.length - 1,
+    d: (n) => `Chunks break off ${+(HITS[0] / HITS[n]).toFixed(n > 1 ? 1 : 2)}x as fast`,
+  },
+  { id: 'big', name: 'Huge chunks', max: ENDLESS, d: (n) => `Chunks are ${GIVES.big(n)}% bigger` },
   {
     id: 'snow',
     name: 'Snowball',
     req: 'big',
     max: 2,
-    d: (n) => `Rolling chunks tear up the hill and grow${n > 1 ? ' twice as fast' : ''}`,
+    d: (n) => `Rolling chunks tear up the hill and grow${n > 1 ? ` ${n}x as fast` : ''}`,
   },
-  { id: 'fast', name: 'Fast hands', max: 3, d: (n) => `Hit ${30 * n}% faster` },
-  { id: 'stick', name: 'More dynamite', max: 3, d: (n) => `Carry ${3 + n} sticks, and get new ones ${25 * n}% faster` },
+  { id: 'fast', name: 'Fast hands', max: 10, d: (n) => `Hit ${GIVES.fast(n)}% faster` },
+  {
+    id: 'stick',
+    name: 'More dynamite',
+    max: 8,
+    d: (n) => `Carry ${3 + n} sticks, and get new ones ${GIVES.stick(n)}% faster`,
+  },
   {
     id: 'cluster',
     name: 'Cluster bomb',
@@ -111,24 +135,24 @@ export const SKILLS = [
     id: 'chain',
     name: 'Exploding chunks',
     req: 'stick',
-    max: 3,
+    max: 3, // at 4 the chain feeds itself
     d: (n) => `${20 * n}% of chunks explode when they land`,
   },
-  { id: 'slide', name: 'Landslide', max: 2, d: (n) => `Blasts start landslides ${1 + n}x as big` },
+  { id: 'slide', name: 'Landslide', max: 4, d: (n) => `Blasts start landslides ${1 + GIVES.slide(n)}x as big` },
   {
     id: 'stomp',
     name: 'Earthquake boots',
-    max: 2,
-    d: (n) => `Landing a jump on the hill breaks off a chunk${n > 1 ? ', twice as big' : ''}`,
+    max: 4,
+    d: (n) => `Landing a jump on the hill breaks off a chunk${n > 1 ? `, ${GIVES.stomp(n)}x as big` : ''}`,
   },
   {
     id: 'nose',
     name: 'Treasure nose',
-    max: 2,
-    d: (n) => `See hidden finds ${2 * n} m deeper, and they pay ${50 * n}% more`,
+    max: ENDLESS,
+    d: (n) => `See hidden finds ${GIVES.nose(n)} m deeper, and they pay ${50 * n}% more`,
   },
-  { id: 'gold', name: 'Gold fever', req: 'nose', max: 3, d: (n) => `${8 * n}% of chunks are solid gold` },
-  { id: 'boss', name: 'Good boss', max: 3, d: (n) => `Workers and excavators dig ${60 * n}% more` },
+  { id: 'gold', name: 'Gold fever', req: 'nose', max: 8, d: (n) => `${8 * n}% of chunks are solid gold` },
+  { id: 'boss', name: 'Good boss', max: ENDLESS, d: (n) => `Workers and excavators dig ${GIVES.boss(n)}% more` },
 ];
 export const newSkills = () => Object.fromEntries(SKILLS.map((q) => [q.id, 0])),
   SKILL_LEVELS = SKILLS.reduce((a, q) => a + q.max, 0);
@@ -146,8 +170,14 @@ const STEP = [8, 5, 4, 3.5, 3.2],
     for (let i = 0; i < hill - 1; i++) w *= STEP[i] || 3;
     return w;
   };
-export const DRIVE_ODDS = 0.05,
-  HITS = 5;
+// Hills soon grow faster than anybody can buy dynamite. After hill 5 every new one makes the blasts bigger too.
+// After BLAST_END it is exactly what the upgrades miss, so the hills stop getting faster or slower.
+export const BLAST_FROM = 5,
+  BLAST_STEP = 2.4,
+  BLAST_END = 16,
+  BLAST_LATE = 2;
+export const blastStep = (hill) => (hill <= BLAST_FROM ? 1 : hill <= BLAST_END ? BLAST_STEP : BLAST_LATE);
+export const DRIVE_ODDS = 0.05;
 const hash = (x, y) => {
   const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
   return s - Math.floor(s);
@@ -203,7 +233,7 @@ export class Sim {
       skills: { ...newSkills(), ...keep.skills },
       stock: zeros(),
       cleared: false,
-      picks: 0,
+      picks: keep.picks || 0,
       offer: null,
       sticks: 3,
       charge: 0,
@@ -229,9 +259,17 @@ export class Sim {
     this.left = this.total;
     this.sync();
   }
+  // skills that were not picked yet come along too
   next() {
     const s = this.s;
-    return new Sim({ hill: this.hill + 1, money: s.money, up: s.up, skills: s.skills, drives: s.drives });
+    return new Sim({
+      hill: this.hill + 1,
+      money: s.money,
+      up: s.up,
+      skills: s.skills,
+      drives: s.drives,
+      picks: -this.owed,
+    });
   }
   hide() {
     const list = [
@@ -281,25 +319,30 @@ export class Sim {
     return 1.25 ** this.L('tech');
   }
   get every() {
-    return this.tool.every / (1 + 0.3 * this.K('fast'));
+    return this.tool.every / (1 + GIVES.fast(this.K('fast')) / 100);
   }
   get power() {
     return this.tool.power * this.arms;
   }
   get chunkT() {
-    return this.tool.chunk * this.arms * (1 + 0.5 * this.K('big'));
+    return this.tool.chunk * this.arms * (1 + GIVES.big(this.K('big')) / 100);
+  }
+  // what the hill adds to the dynamite
+  get boost() {
+    const late = Math.max(0, this.hill - BLAST_END);
+    return BLAST_STEP ** Math.max(0, this.hill - late - BLAST_FROM) * BLAST_LATE ** late;
   }
   get blast() {
-    return 55 * 1.3 ** this.L('dyn');
+    return 55 * 1.3 ** this.L('dyn') * this.boost;
   }
   get maxSticks() {
     return 3 + this.K('stick');
   }
   get stickTime() {
-    return 7 / (1 + 0.25 * this.K('stick'));
+    return 7 / (1 + GIVES.stick(this.K('stick')) / 100);
   }
   get bossMul() {
-    return 1 + 0.6 * this.K('boss');
+    return 1 + GIVES.boss(this.K('boss')) / 100;
   }
   get workerLoad() {
     return 5 * 1.4 ** this.L('crew') * this.bossMul;
@@ -311,7 +354,7 @@ export class Sim {
     return 7;
   }
   get sense() {
-    return 1.6 + 2 * this.K('nose');
+    return 1.6 + GIVES.nose(this.K('nose'));
   }
   get done() {
     return 1 - this.left / this.total;
@@ -459,9 +502,9 @@ export class Sim {
     if (Math.hypot(C.x - x, C.z - z) > 4 + this.size(this.chunkT)) C.v *= 0.5;
     C.x = x;
     C.z = z;
-    C.v += this.tool.every / 0.42 / [HITS, 4, 3, 2][this.K('fault')];
+    C.v += this.tool.every / 0.42 / HITS[Math.min(this.K('fault'), HITS.length - 1)];
     if (C.v >= 0.999) {
-      C.v = 0;
+      C.v = Math.max(0, C.v - 1);
       const r = this.size(this.chunkT);
       this.shear(x + dx * r * 0.7, z + dz * r * 0.7, this.chunkT, -dx, -dz);
     }
@@ -515,8 +558,8 @@ export class Sim {
   stomp(x, z) {
     const n = this.K('stomp');
     if (!n || this.height(x, z) < 0.4) return false;
-    this.shear(x, z, this.chunkT * n, rnd() - 0.5, rnd() - 0.5, 5);
-    this.slides.push({ x, z, r: 4, t: 0.6, a: 1 });
+    this.shear(x, z, this.chunkT * GIVES.stomp(n), rnd() - 0.5, rnd() - 0.5, 5);
+    this.slide({ x, z, r: 4, t: 0.6, a: 1 });
     return true;
   }
   // ---------- dynamite ----------
@@ -546,15 +589,26 @@ export class Sim {
         Math.sin(a) * w,
       );
     }
-    this.slides.push({
+    this.slide({
       x,
       z,
-      r: (R * 2.6 + 1.5) * (1 + 0.5 * this.K('slide')),
+      // as wide as the blast, but it gets only a part of the boost. Levels after 2 dig deeper, not wider
+      r: (this.size(t / this.boost ** 0.5) * 2.6 + Math.min(1.5, R * 1.5)) * (1 + 0.5 * Math.min(2, this.K('slide'))),
       t: main ? 1.4 : 0.7,
-      a: 1 + this.K('slide'),
+      a: 1 + GIVES.slide(this.K('slide')),
     });
     this.events.push({ t: 'boom', x, y, z, r: R, m: got, v, main });
     return got;
+  }
+  // Big slides are slow to work out, so the oldest stop when there are too many
+  slide(o) {
+    this.slides.push(o);
+    let q = 0;
+    for (let i = this.slides.length - 1; i >= 0; i--)
+      if ((q += Math.min(this.slides[i].r, HALF) ** 2) > 2000 && i < this.slides.length - 1) {
+        this.slides.splice(0, i + 1);
+        break;
+      }
   }
   // Loose rock flows downhill for a moment, and some of it breaks up and sells on the way
   slip(o, dt) {
@@ -733,7 +787,7 @@ export class Sim {
       }
       if (b.t > 0) continue;
       this.bombs.splice(i, 1);
-      this.explode(b.x, b.z, this.blast * (b.k ? 1 : 0.5), !!b.k);
+      this.explode(b.x, b.z, this.blast * (b.k ? 1 : 0.5 / this.boost ** 0.5), !!b.k);
       if (b.k)
         for (let n = 0; n < 2 * this.K('cluster'); n++) {
           const a = rnd() * 6.283,
@@ -838,7 +892,8 @@ export class Sim {
     if (c.y > g + 0.05) return;
     if (c.vy < -5) {
       this.events.push({ t: 'thud', x: c.x, y: g, z: c.z, r: c.r });
-      if (c.fuse) {
+      // tiny ones do not explode, or it would never end
+      if (c.fuse && sum(c.m) > this.blast * 0.02) {
         const t = Math.min(this.blast * 0.6, sum(c.m) * 1.5);
         this.burst(c, 1.5);
         return void this.explode(c.x, c.z, t, false);
