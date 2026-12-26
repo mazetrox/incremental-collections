@@ -128,7 +128,10 @@ const TESTS = {
   },
   survivors: {
     async play(p) {
-      await p.tap('#go');
+      await p.tap('[data-page=main] [data-go=start]');
+      await wait(200);
+      await p.shot('heroes');
+      await p.tap('[data-page=start] [data-do=play]');
       await p.ready();
       const a = await p.ev('[__survivors.g.p.x,__survivors.g.p.y]');
       await p.down(1, 0.6, 0.6);
@@ -136,10 +139,18 @@ const TESTS = {
       await wait(1200);
       await p.shot('play');
       const b = await p.ev('[__survivors.g.p.x,__survivors.g.p.y]');
+      await p.button('Dodge');
+      const dodged = await p.ev('__survivors.g.p.dodges === 0');
       await p.up(1);
+      await p.tap('#power');
+      await wait(100);
+      const planted = await p.ev('__survivors.g.power > 0');
+      await p.button('Zoom');
+      await wait(1200);
+      await p.shot('power');
       await p.button('Menu');
       await wait(200);
-      return { moved: b[0] - a[0] > 5, paused: (await p.ev('__survivors.mode')) === 'pause' };
+      return { moved: b[0] - a[0] > 5, dodged, planted, paused: (await p.ev('__survivors.mode')) === 'pause' };
     },
   },
   starter: {

@@ -56,6 +56,92 @@ export const sfx = {
     tone(340, 150, 0.09, 0.22);
     noise(2600, 1100, 0.12, 0.2);
   },
+  cast: () => {
+    if (!ok('cast', 60)) return;
+    noise(500, 1500, 0.35, 0.3);
+    tone(260, 390, 0.25, 0.12, 'sine');
+  },
+  burst: () => {
+    if (!ok('burst', 60)) return;
+    noise(2400, 400, 0.3, 0.55);
+    noise(5000, 2500, 0.18, 0.2, 0.03);
+    tone(200, 80, 0.2, 0.25);
+  },
+  stab: () => {
+    if (!ok('stab', 60)) return;
+    noise(2200, 5200, 0.07, 0.22);
+  },
+  plant: () => {
+    if (!ok('plant', 100)) return;
+    noise(300, 120, 0.15, 0.4);
+    [262, 330, 392, 523].forEach((f, i) => tone(f, f * 1.05, 0.14, 0.18, 'triangle', 0.1 + i * 0.09));
+  },
+  seed: () => {
+    if (ok('seed', 80)) tone(700, 300, 0.07, 0.1, 'square');
+  },
+  rain: () => {
+    if (!ok('rain', 200)) return;
+    tone(300, 900, 0.3, 0.2);
+    for (let i = 0; i < 12; i++) noise(3200, 900, 0.12, 0.22, 0.25 + i * 0.19);
+  },
+  whirl: () => {
+    if (!ok('whirl', 200)) return;
+    for (let i = 0; i < 6; i++) noise(500, 1700, 0.5, 0.3, i * 0.48);
+  },
+  fan: () => {
+    if (!ok('fan', 80)) return;
+    noise(1800, 5200, 0.12, 0.4);
+    tone(900, 1500, 0.08, 0.08);
+  },
+  again: () => {
+    if (ok('again', 200)) [784, 1175].forEach((f, i) => tone(f, f, 0.14, 0.14, 'triangle', i * 0.08));
+  },
+  spit: () => {
+    if (!ok('spit', 60)) return;
+    tone(190, 90, 0.16, 0.3, 'sawtooth');
+    noise(700, 250, 0.2, 0.35);
+  },
+  puddle: () => {
+    if (!ok('puddle', 80)) return;
+    noise(1100, 200, 0.18, 0.4);
+    [300, 420, 360].forEach((f, i) => tone(f, f * 1.5, 0.07, 0.1, 'sine', 0.08 + i * 0.07));
+  },
+  sprout: () => {
+    if (ok('sprout', 200)) [330, 440, 660].forEach((f, i) => tone(f, f * 1.2, 0.12, 0.2, 'triangle', i * 0.08));
+  },
+  bite: () => {
+    if (ok('bite', 100)) noise(2600, 700, 0.06, 0.25);
+  },
+  sproutdown: () => {
+    if (ok('sproutdown', 200)) [440, 330, 220].forEach((f, i) => tone(f, f * 0.9, 0.16, 0.2, 'triangle', i * 0.1));
+  },
+  hold: () => {
+    if (ok('hold', 300)) [440, 554, 659].forEach((f, i) => tone(f, f, 0.3, 0.2, 'sine', i * 0.12));
+  },
+  count: (n) => {
+    if (ok('count', 200)) tone(440 + n * 45, 450 + n * 45, 0.09, 0.16, 'triangle');
+  },
+  restart: () => {
+    if (ok('restart', 200)) tone(330, 160, 0.25, 0.2, 'triangle');
+  },
+  rainbow: () => {
+    if (ok('rainbow', 300))
+      [523, 587, 659, 784, 880, 1047, 1175].forEach((f, i) => tone(f, f, 0.5, 0.12, 'sine', i * 0.1));
+  },
+  pot: () => {
+    if (!ok('pot', 300)) return;
+    for (let i = 0; i < 9; i++) tone(1300 + (i % 3) * 260, 1320 + (i % 3) * 260, 0.12, 0.12, 'square', i * 0.06);
+  },
+  prize: () => {
+    if (ok('prize', 300))
+      [523, 523, 659, 784, 1047].forEach((f, i) => tone(f, f, i === 4 ? 0.7 : 0.2, 0.26, 'triangle', 0.3 + i * 0.13));
+  },
+  toss: () => {
+    if (ok('toss', 80)) tone(300, 620, 0.14, 0.14, 'sine');
+  },
+  splat: () => {
+    if (ok('splat', 80)) noise(900, 200, 0.16, 0.5);
+  },
   kill: () => {
     if (!ok('kill', 45)) return;
     const k = 0.9 + Math.random() * 0.3;
@@ -104,6 +190,18 @@ export const sfx = {
     if (!ok('down', 300)) return;
     noise(500, 60, 0.7, 0.7);
     [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.35, 0.22, 'triangle', 0.15 + i * 0.1));
+  },
+  magnet: () => {
+    if (ok('magnet', 300))
+      [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, f * 1.5, 0.22, 0.2, 'triangle', i * 0.06));
+  },
+  dodge: () => {
+    if (!ok('dodge', 100)) return;
+    noise(500, 2600, 0.16, 0.6);
+    noise(2400, 500, 0.3, 0.35, 0.1);
+  },
+  ready: () => {
+    if (ok('ready', 200)) tone(620, 930, 0.09, 0.1, 'sine');
   },
   heal: () => {
     if (ok('heal', 100)) [659, 880].forEach((f, i) => tone(f, f * 1.02, 0.2, 0.22, 'sine', i * 0.09));

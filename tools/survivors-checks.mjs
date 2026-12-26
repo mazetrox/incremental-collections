@@ -1,15 +1,35 @@
 // Checks the rules of Jone's Survivors. Run: node tools/survivors-checks.mjs
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import {
   Core,
   AREA,
+  AWAY,
   BOSS,
   BOSSES,
   BOW,
+  CUTS,
+  DAGGERS,
+  DODGE,
+  HEROES,
+  GRASS,
+  HOLD,
+  POISON,
+  RAINBOW,
+  FH,
+  FW,
   HP,
+  POWER,
+  POWERS,
+  MAGNET,
   RISE,
   SAFE,
   SKILLS,
   SOLIDS,
+  STAFF,
+  START,
+  TOMATO,
+  TYPES,
+  crosses,
   need,
   rate,
   skill,
@@ -17,13 +37,18 @@ import {
   wave,
 } from '../src/survivors/core.js';
 import { bot } from '../src/survivors/bot.js';
+import { ACTIONS, allowed, first, nameOf, put, read } from '../src/survivors/keys.js';
+import { GOALS, SINCE, isOpen, readDone } from '../src/survivors/unlock.js';
+import { addRound, readRounds } from '../src/survivors/scores.js';
+import { best, clean, possible, send, top } from '../src/survivors/online.js';
 let n = 0,
   bad = 0;
+const lines = []; // what a thread wants to say
 const ok = (t, v) => {
     n++;
     if (!v) {
       bad++;
-      console.log('FAIL', t);
+      isMainThread ? console.log('FAIL', t) : lines.push('FAIL ' + t);
     }
   },
   run = (g, s, input = () => ({})) => {
@@ -33,6 +58,45 @@ const ok = (t, v) => {
     }
   },
   goblin = (x, y) => ({ x, y, age: RISE, r: 0, hp: 1, v: 40, walk: 0, dir: 'down', kx: 0, ky: 0 });
+if (!isMainThread) {
+  const who = workerData;
+  const time = (move) =>
+      Array.from({ length: 8 }, (_, i) => {
+        const g = new Core(i + 1, who);
+        run(g, 600, move);
+        return g;
+      }),
+    still = time(),
+    good = time((g) => bot(g)),
+    mid = good.map((g) => g.t).sort((a, b) => a - b)[4];
+  lines.push(
+    `${who}: standing still lasts ${Math.round(Math.max(...still.map((g) => g.t)))}s at most, a careful player ${good.map((g) => Math.round(g.t) + 's').join(', ')}; bosses beaten ${good.map((g) => g.beaten).join(', ')}`,
+  );
+  ok(
+    who + ': standing still does not last',
+    still.every((g) => g.t < 90),
+  );
+  ok(who + ': a careful player meets the boss and lasts longer', mid > 100);
+  ok(
+    who + ': the boss can be beaten',
+    good.some((g) => g.beaten > 0),
+  );
+  ok(
+    who + ': the leaderboard accepts every real round',
+    [...still, ...good].every((g) => possible({ time: g.t, kills: g.kills, lv: g.lv, beaten: g.beaten })),
+  );
+  ok(
+    who + ': no round lasts forever',
+    good.every((g) => g.state === 'lost'),
+  );
+
+  parentPort.postMessage({ n, bad, text: lines.join('\n') });
+  process.exit(0);
+}
+const inside = (q) =>
+  SOLIDS.some((s) =>
+    s.w ? Math.abs(q.x - s.x) < s.w / 2 && Math.abs(q.y - s.y) < s.h / 2 : Math.hypot(q.x - s.x, q.y - s.y) < s.r - 1,
+  );
 {
   const g = new Core(1);
   g.step(1 / 60);
@@ -53,8 +117,8 @@ const ok = (t, v) => {
     b = new Core(1);
   run(a, 0.5, () => ({ mx: 1 }));
   run(b, 0.5, () => ({ mx: 1, my: 1 }));
-  const far = Math.hypot(b.p.x - 400, b.p.y - 288);
-  ok('walking slantwise is not faster', Math.abs(far - (a.p.x - 400)) < 1);
+  const far = Math.hypot(b.p.x - START.x, b.p.y - START.y);
+  ok('walking slantwise is not faster', Math.abs(far - (a.p.x - START.x)) < 1);
 }
 {
   const g = new Core(2);
@@ -101,8 +165,8 @@ const ok = (t, v) => {
     g.gobs.every((q) => q.x >= AREA.l && q.x <= AREA.r && q.y >= AREA.t && q.y <= AREA.b),
   );
   ok(
-    'nobody stands inside a scarecrow',
-    g.gobs.every((q) => q.age < RISE || SOLIDS.every((s) => Math.hypot(q.x - s.x, q.y - s.y) > s.r)),
+    'nobody stands inside a tree, a bush or a shed',
+    g.gobs.every((q) => q.age < RISE || !inside(q)),
   );
   run(g, 30);
   ok('the game goes on after two minutes', g.state === 'play' && g.t > 149);
@@ -120,6 +184,8 @@ const ok = (t, v) => {
   const quiet = (who, kind = 'red') => {
     const g = new Core(12, who);
     g.due = -9999;
+    g.next = {};
+    g.solids = []; // an open field
     g.spawnBoss(kind);
     Object.assign(g.bosses[0], { wait: 1, age: RISE, x: g.p.x + 100, y: g.p.y });
     return g;
@@ -208,6 +274,276 @@ const ok = (t, v) => {
   );
 }
 {
+  ok('the first levels are not too easy', need(1) === 8 && need(2) === 13 && need(5) > need(4));
+  ok('bosses drop only a few gems', BOSSES.red.gems === 5 && BOSSES.purple.gems === 12);
+  const g = new Core(18);
+  g.due = -9999;
+  g.next = {};
+  g.gems = [
+    [60, 100],
+    [FW - 60, FH - 60],
+  ].map(([x, y]) => ({ x, y, t: 1, n: 1 }));
+  g.magnets = [{ x: g.p.x + 25, y: g.p.y, t: 1 }];
+  run(g, 0.4);
+  ok('a magnet close by flies to the hero', !g.magnets.length && g.events.some((e) => e.t === 'magnet'));
+  run(g, 4);
+  ok('and every gem on the farm comes', !g.gems.length && g.xp === 2);
+  g.magnets = [{ x: g.p.x + 200, y: g.p.y, t: 1 }];
+  run(g, 1);
+  ok('a magnet far away waits', g.magnets.length === 1);
+  // a magnet brings gems and nothing else, also with the skill
+  const o = new Core(33);
+  o.due = -9999;
+  o.next = {};
+  o.solids = [];
+  o.skills.magnet = SKILLS.magnet.max;
+  o.p.hp = 3;
+  const lies = (x) => ({ x: o.p.x + x, y: o.p.y, t: 1, n: 1 });
+  o.gems = [lies(300), lies(-300)];
+  o.food = [lies(60)];
+  o.magnets = [lies(5), lies(-60)];
+  run(o, 5);
+  ok(
+    'a magnet brings only gems, no hearts and no other magnets',
+    o.xp === 2 && o.p.hp === 3 && o.food[0]?.x === o.p.x + 60 && o.magnets[0]?.x === o.p.x - 60,
+  );
+  const m = new Core(19);
+  for (let i = 0; i < 20000; i++) m.strike(goblin(100, 100), 0);
+  ok(
+    `about one goblin in a hundred drops a magnet: ${m.magnets.length} of 20000`,
+    MAGNET === 0.01 && Math.abs(m.magnets.length - 200) < 50,
+  );
+}
+{
+  const field = (who, x) => {
+    const g = new Core(20, who);
+    g.due = -9999;
+    g.next = {};
+    g.solids = [];
+    g.gobs = [goblin(g.p.x + x, g.p.y), goblin(g.p.x - x - 5, g.p.y)];
+    return g;
+  };
+  const s = field('sword', 25);
+  s.step(1 / 60, { aim: Math.PI, fire: true });
+  ok('the sword swings where the player aims', s.kills === 1 && s.gobs[0].x > s.p.x);
+  const b = field('bow', 60);
+  b.step(1 / 60, { aim: Math.PI / 2, fire: true });
+  ok('the bow shoots where the player aims', b.arrows.length === 1 && Math.abs(b.arrows[0].a - Math.PI / 2) < 1e-9);
+  const n = field('bow', 400);
+  n.step(1 / 60);
+  ok('no attack while nobody is close', n.arrows.length === 0);
+  for (const who of HEROES) {
+    const h = field(who, 20),
+      used = () => h.events.some((e) => ['swing', 'shoot', 'cast', 'stab', 'spit'].includes(e.t));
+    run(h, 0.3, () => ({ aim: 0 }));
+    ok(who + ': with the mouse nothing happens without the button', !used());
+    h.gobs = [];
+    h.p.hp = HP;
+    h.step(1 / 60, { aim: 0, fire: true });
+    ok(who + ': the button attacks, also when nobody is close', used());
+    h.events.length = 0;
+    h.step(1 / 60, { aim: 0, fire: true });
+    ok(who + ': clicking faster does not attack faster', !used());
+  }
+}
+{
+  const open = () => {
+      const g = new Core(21);
+      g.due = -9999;
+      g.next = {};
+      g.solids = [];
+      g.p.wait = 9999;
+      return g;
+    },
+    once = (i) => {
+      let used = false;
+      return () => {
+        const now = { ...i, dodge: !used };
+        used = true;
+        return now;
+      };
+    };
+  const g = open();
+  run(g, DODGE.time, once({ mx: 0.6, my: 0.8 }));
+  const far = Math.hypot(g.p.x - START.x, g.p.y - START.y);
+  ok(`a dodge is five metres: ${far.toFixed(1)}`, Math.abs(far - 5 * 16) < 3 && g.p.x > START.x && g.p.y > START.y);
+  const at = g.p.x;
+  run(g, 0.5, () => ({ dodge: true }));
+  ok('no second dodge right away', g.p.x === at);
+  ok('the rest is long', DODGE.wait >= 5);
+  run(g, DODGE.wait - 1);
+  ok('still resting', !g.dodge(1, 0));
+  run(g, 1);
+  ok('after a rest it works again', g.dodge(1, 0));
+  const c = open();
+  c.gain(need(1));
+  c.offer = ['dodge'];
+  ok('the skill gives one more dodge at once', c.pick('dodge') && c.p.dodges === 2 && c.most === 2);
+  const again = () => {
+    let n = 0;
+    for (let i = 0; i < 60; i++) {
+      n += c.dodge(1, 0) ? 1 : 0;
+      c.step(1 / 60);
+    }
+    return n;
+  };
+  ok('two dodges right after each other, not three', again() === 2);
+  run(c, DODGE.wait - 0.9);
+  ok('they come back one after another', c.p.dodges === 1);
+  run(c, DODGE.wait);
+  ok('and never more than the skill allows', c.p.dodges === 2 && (run(c, 9), c.p.dodges === 2));
+  for (const who of HEROES) {
+    const d = new Core(23, who);
+    d.due = -9999;
+    d.next = {};
+    d.solids = [];
+    d.p.wait = 9999;
+    d.spawnBoss('red');
+    Object.assign(d.bosses[0], { x: d.p.x + 45, y: d.p.y + 14, age: 2, v: 0, wait: 99 });
+    d.gobs.push(
+      Object.assign(goblin(d.p.x + 30, d.p.y - 8), { v: 0 }),
+      Object.assign(goblin(d.p.x + 40, d.p.y - 60), { v: 0 }),
+    );
+    run(d, 0.3, once({ mx: 1 }));
+    ok(
+      who + (CUTS.includes(who) ? ' hits everybody on the way, a boss once' : ' does not hit while dodging'),
+      CUTS.includes(who)
+        ? d.kills === 1 && d.gobs.length === 2 && d.bosses[0].hp === BOSSES.red.hp - BOSS.sword
+        : d.kills === 0 && d.bosses[0].hp === BOSSES.red.hp,
+    );
+  }
+  const s = open();
+  s.p.dir = 'left';
+  run(s, 0.3, once({}));
+  ok('standing still it goes where the hero looks', s.p.x < START.x - 70 && s.p.y === START.y);
+  const h = open();
+  h.gobs = [20, 35, 50].map((x) => Object.assign(goblin(h.p.x + x, h.p.y), { v: 0 }));
+  h.axes = [{ x: h.p.x + 60, y: h.p.y, a: Math.PI, t: 0 }];
+  run(h, DODGE.time + 0.05, once({ mx: 1 }));
+  ok('a dodge goes through goblins and axes unhurt', h.p.hp === HP && h.p.x > START.x + 70);
+  const w = new Core(22),
+    shed = SOLIDS.find((q) => q.kind === 'shed');
+  let through = false;
+  for (const q of SOLIDS.filter((o) => o.stops)) {
+    Object.assign(w.p, { x: q.x - (q.w ? q.w / 2 : q.r) - 8, y: q.y, dodges: 1, rest: 0, dash: 0, safe: 99 });
+    w.dodge(1, 0);
+    for (let i = 0; i < 12; i++) {
+      w.move(1 / 60, 0, 0);
+      through ||= inside(w.p);
+    }
+  }
+  ok('but not into trees, bushes and sheds', shed && !through);
+}
+{
+  const k = first();
+  ok(
+    'WASD, Space, F and P at first',
+    Object.values(k)
+      .map((q) => q.name)
+      .join(' ') === 'W A S D Space F P',
+  );
+  ok('a new key', put(k, 'dodge', 'ShiftLeft', nameOf('ShiftLeft', 'Shift')) === '' && k.dodge.name === 'Left Shift');
+  ok('a key that is taken swaps', put(k, 'up', 'KeyS', 'S') === ACTIONS.down[0] && k.down.code === 'KeyW');
+  ok('the keyboard names its own letters', nameOf('Semicolon', 'ö') === 'Ö' && nameOf('Space', ' ') === 'Space');
+  ok(
+    'keys that are needed elsewhere',
+    ['Escape', 'Enter', 'Digit1', 'ArrowUp', 'F5', 'ControlLeft'].every((c) => !allowed(c)),
+  );
+  ok('the choice is kept', JSON.stringify(read(JSON.parse(JSON.stringify(k)))) === JSON.stringify(k));
+  ok(
+    'a broken choice gives the first keys',
+    [
+      undefined,
+      null,
+      5,
+      {},
+      { ...first(), up: { code: 'KeyA', name: 'A' } },
+      { ...first(), up: { code: 'Escape', name: 'x' } },
+    ].every((v) => JSON.stringify(read(v)) === JSON.stringify(first())),
+  );
+  const old = first();
+  delete old.power;
+  put(old, 'dodge', 'ShiftLeft', 'Left Shift');
+  ok(
+    'keys chosen before the special attack are kept',
+    read(old).dodge.name === 'Left Shift' && read(old).power.name === 'F',
+  );
+  put(old, 'dodge', 'KeyF', 'F');
+  ok('and it takes a free key when F is used', read(old).dodge.name === 'F' && read(old).power.name === 'E');
+  const list = [],
+    round = (time, kills = 1) => ({ time, kills, lv: 1, beaten: 0, who: 'bow' });
+  for (let i = 1; i <= 10; i++) addRound(list, round(i * 10));
+  ok('the longest round is first', list[0].time === 100 && list.length === 10);
+  ok('a better round gets its place', addRound(list, round(95)) === 2 && list.length === 10);
+  ok('a short round is not listed', addRound(list, round(5)) === 0 && list.length === 10);
+  ok('more goblins win a tie', addRound(list, round(100, 9)) === 1);
+  ok(
+    'old saves have no rounds',
+    readRounds(undefined).length === 0 && readRounds([{ time: 'x' }, round(3)]).length === 1,
+  );
+}
+{
+  // the leaderboard for everybody, with a pretend internet: a check never sends anything
+  const real = globalThis.fetch,
+    calls = [];
+  let answer = [];
+  globalThis.fetch = async (url, o) => {
+    calls.push({ url, body: JSON.parse(o.body) });
+    return { ok: answer !== null, status: 403, json: async () => answer };
+  };
+  const round = { name: 'Goblin fan', who: 'bow', time: 91.5, kills: 120, lv: 5, beaten: 1, player: 'abcdefgh' };
+  await send(round, '0.09');
+  const w = calls[0].body.writes[0];
+  ok('a score is only added, never changed', calls[0].url.includes(':commit') && w.currentDocument.exists === false);
+  ok('it goes to the list of this version', w.update.name.includes('/boards/0.09/scores/'));
+  ok(
+    'and has exactly what the rules ask for',
+    [...Object.keys(w.update.fields), w.updateTransforms[0].fieldPath].sort().join() ===
+      'at,beaten,kills,lv,name,player,time,who',
+  );
+  const doc = (q) => ({
+    document: {
+      fields: {
+        time: { doubleValue: q.time },
+        ...Object.fromEntries(['kills', 'lv', 'beaten'].map((k) => [k, { integerValue: String(q[k]) }])),
+        ...Object.fromEntries(['name', 'who', 'player'].map((k) => [k, { stringValue: q[k] }])),
+      },
+    },
+  });
+  answer = [
+    doc(round),
+    doc({ ...round, time: 80 }),
+    doc({ ...round, time: 100, player: 'other123' }),
+    { readTime: 'x' },
+  ];
+  const list = await top('0.10');
+  ok('the next version asks for a list of its own', calls.at(-1).url.includes('/boards/0.10:runQuery'));
+  ok('every player once, the longest round first', list.length === 2 && list[0].time === 100 && list[1].time === 91.5);
+  answer = [{ readTime: 'x' }];
+  ok('an empty leaderboard is fine', (await top('0.09')).length === 0);
+  answer = null;
+  ok(
+    'a closed database is an error, not a list',
+    await top('0.09').then(
+      () => false,
+      () => true,
+    ),
+  );
+  globalThis.fetch = real;
+  ok('at most 100 places', best(Array.from({ length: 150 }, (_, i) => ({ ...round, player: 'p' + i }))).length === 100);
+  ok(
+    'names are cleaned',
+    clean('  <b>Big   Goblin</b>  ') === 'bBig Goblin/b' && clean('x'.repeat(40)).length === 16 && clean(null) === '',
+  );
+  ok(
+    'impossible rounds',
+    !possible({ ...round, kills: 99999 }) &&
+      !possible({ ...round, lv: 60 }) &&
+      !possible({ ...round, beaten: 9 }) &&
+      !possible({ ...round, time: 5 }),
+  );
+}
+{
   const full = new Core(9);
   for (const k in SKILLS) full.skills[k] = SKILLS[k].max;
   full.gain(need(1));
@@ -243,32 +579,485 @@ const ok = (t, v) => {
     Object.keys(SKILLS).every((k) => skill(k, 'bow').max === SKILLS[k].max),
   );
 }
-for (const who of ['sword', 'bow']) {
-  const time = (move) =>
-      Array.from({ length: 8 }, (_, i) => {
-        const g = new Core(i + 1, who);
-        run(g, 600, move);
-        return g;
-      }),
-    still = time(),
-    good = time(bot),
-    mid = good.map((g) => g.t).sort((a, b) => a - b)[4];
-  console.log(
-    `${who}: standing still lasts ${Math.round(Math.max(...still.map((g) => g.t)))}s at most, a careful player ${good.map((g) => Math.round(g.t) + 's').join(', ')}; bosses beaten ${good.map((g) => g.beaten).join(', ')}`,
-  );
+{
+  const count = (k) => SOLIDS.filter((s) => s.kind === k).length;
+  ok('the farm is twice as wide and twice as high', FW === 1600 && FH === 1152);
   ok(
-    who + ': standing still does not last',
-    still.every((g) => g.t < 90),
+    'trees, bushes and sheds: ' + [count('tree'), count('bush'), count('shed')],
+    count('tree') === 30 && count('bush') === 38 && count('shed') === 5,
   );
-  ok(who + ': a careful player meets the boss and lasts longer', mid > 100);
+  const g = new Core(13);
+  g.due = -9999;
+  g.next = {};
+  // walks straight at every thing from the left and never gets inside
   ok(
-    who + ': the boss can be beaten',
-    good.some((g) => g.beaten > 0),
+    'nobody walks through things',
+    SOLIDS.every((s) => {
+      Object.assign(g.p, { x: s.x - (s.w ? s.w / 2 : s.r) - 12, y: s.y, safe: 99 });
+      for (let i = 0; i < 40; i++) {
+        g.step(1 / 60, { mx: 1 });
+        if (inside(g.p)) return false;
+      }
+      return true;
+    }),
   );
+  // from everywhere on the farm a goblin finds the hero, also around the sheds
+  const off = (q) => q.x < AREA.l || q.x > AREA.r || q.y < AREA.t || q.y > AREA.b;
+  let lost = 0,
+    tries = 0;
+  for (const s of SOLIDS.filter((q) => q.stops))
+    for (const [dx, dy] of [
+      [0, 60],
+      [0, -60],
+      [80, 0],
+      [-80, 0],
+    ]) {
+      const h = new Core(14);
+      h.due = -9999;
+      h.next = {};
+      h.p.wait = 9999;
+      Object.assign(h.p, { x: s.x + dx, y: s.y + dy });
+      const q = goblin(s.x - dx * 0.7, s.y - dy * 0.7);
+      if (inside(h.p) || inside(q) || off(h.p) || off(q)) continue;
+      h.gobs = [q];
+      tries++;
+      run(h, 9);
+      if (h.p.hp === HP) lost++;
+    }
+  ok(`goblins find a way around things (${tries - lost} of ${tries})`, tries > 200 && !lost);
+}
+{
+  const shed = SOLIDS.find((s) => s.kind === 'shed'),
+    tree = SOLIDS.find((s) => s.kind === 'tree'),
+    alone = (who) => {
+      const g = new Core(15, who);
+      g.due = -9999;
+      g.next = {};
+      return g;
+    };
+  for (const s of [shed, tree, SOLIDS.find((q) => q.kind === 'bush')]) {
+    const g = alone('bow'),
+      x = (s.w ? s.w / 2 : s.r) + 20;
+    Object.assign(g.p, { x: s.x - x, y: s.y });
+    g.gobs = [Object.assign(goblin(s.x + x, s.y), { v: 0 })];
+    g.step(1 / 60);
+    ok('no shot at a goblin behind a ' + s.kind, g.arrows.length === 0);
+    g.shoot(0);
+    run(g, 1);
+    ok('an arrow stops at a ' + s.kind, g.arrows.length === 0 && g.kills === 0 && g.events.some((e) => e.t === 'thud'));
+    g.axes = [{ x: s.x + x, y: s.y, a: Math.PI, t: 0 }];
+    run(g, 1);
+    ok('an axe stops at a ' + s.kind, g.axes.length === 0 && g.p.hp === HP);
+  }
+  ok('a line next to a shed is free', !crosses(shed, shed.x - 99, shed.y - 40, shed.x + 99, shed.y - 40));
+  const far = alone();
+  far.p.wait = 9999;
+  far.gobs = [Object.assign(goblin(START.x - AWAY - 30, START.y), { v: 1 })];
+  run(far, 0.1);
   ok(
-    who + ': no round lasts forever',
-    good.every((g) => g.state === 'lost'),
+    'goblins that are left behind come up near the hero',
+    Math.hypot(far.gobs[0].x - far.p.x, far.gobs[0].y - far.p.y) < 300,
   );
 }
+{
+  const field = (who, spots) => {
+    const g = new Core(40, who);
+    g.due = -9999;
+    g.next = {};
+    g.solids = [];
+    g.p.wait = 9999; // only the special attack
+    g.p.safe = 9999;
+    g.gobs = spots.map(([x, y]) => Object.assign(goblin(g.p.x + x, g.p.y + y), { v: 0 }));
+    return g;
+  };
+  ok(
+    'every special attack has a name',
+    HEROES.every((k) => POWERS[k].name && POWERS[k].about && POWER[k]),
+  );
+  const s = field('sword', [
+    [120, 0],
+    [-100, 40],
+    [300, 0],
+  ]);
+  ok('the Farmer can always plant', s.special() && !s.special() && s.power === POWER.wait);
+  run(s, POWER.sword.grow - 0.1);
+  ok('a plant has to grow first', s.kills === 0 && !s.arrows.length);
+  run(s, 2.5, () => ({ my: 1 }));
+  ok('then it shoots at goblins close to it', s.kills === 2 && s.gobs.length === 1);
+  run(s, POWER.sword.life - 2);
+  ok('and it is gone after ten seconds', !s.zones.length);
+  run(s, POWER.wait - s.t - 0.2);
+  ok('the special attack needs its time', s.power > 0 && !s.special());
+  run(s, 0.4);
+  ok('and is ready again', !s.power && s.events.some((e) => e.t === 'again'));
+
+  const b = field('bow', [
+    [100, 0],
+    [110, 10],
+    [120, -10],
+    [-60, 0],
+  ]);
+  ok('the rain falls on the biggest crowd', b.special() && b.zones[0].x > b.p.x + 90);
+  run(b, 1);
+  ok('and hits only there', b.kills === 3 && b.gobs.length === 1);
+  const far = field('bow', [[400, 0]]);
+  ok('no rain is wasted when nobody is close', !far.special() && !far.power);
+  ok(
+    'with the mouse it falls where the player points',
+    far.special(0, 50) && Math.round(far.zones[0].x - far.p.x) === 50,
+  );
+
+  const l = field('staff', [
+    [30, 0],
+    [-40, 10],
+    [90, 0],
+  ]);
+  l.gobs.push(Object.assign(goblin(l.p.x, l.p.y + 30), { v: 0, hp: 5 }));
+  l.special();
+  run(l, 0.2);
+  ok('the whirl hits everybody around the Leprechaun', l.kills === 2 && l.gobs.length === 2);
+  ok(
+    'and pushes away who is still there',
+    l.gobs.some((q) => q.hp < 5 && q.y > l.p.y + 45),
+  );
+  run(l, 0.6, () => ({ mx: 1 }));
+  ok('it walks with the hero', l.kills === 3 && l.zones[0].x === l.p.x);
+  run(l, POWER.staff.life);
+  ok('and ends', !l.zones.length);
+
+  const v = field('plant', [
+    [60, 0],
+    [60, 10],
+    [-60, 0],
+  ]);
+  v.spit(0, 60);
+  run(v, 1);
+  ok('poison hits everybody in the puddle', v.kills === 2 && v.puddles.length === 1);
+  v.gobs.push(Object.assign(goblin(v.p.x + 60, v.p.y), { v: 0 }));
+  run(v, 0.5);
+  ok('and who walks in later', v.kills === 3);
+  run(v, POISON.life);
+  ok('then it is gone', !v.puddles.length && v.gobs.length === 1);
+  v.skills.reach = SKILLS.reach.max;
+  v.spit(0, 0);
+  run(v, 0.5);
+  ok('a puddle never covers the own feet', v.puddles[0].x - v.puddles[0].r > v.p.x + 5);
+  const k = field('plant', [[60, 0]]);
+  ok('the sprout comes when it is called', k.special() && !!k.sprout && !k.power);
+  ok('there is only one', !k.special() && k.events.some((e) => e.t === 'alive'));
+  run(k, 1.5);
+  ok('it goes and bites', k.kills === 1);
+  run(k, 2);
+  ok('and comes back to the hero', Math.hypot(k.sprout.x - k.p.x, k.sprout.y - k.p.y) < 30);
+  k.gobs.push(Object.assign(goblin(k.sprout.x + 8, k.sprout.y), { v: 0, hp: 999 }));
+  run(k, 2);
+  ok('goblins hurt it', k.sprout.hp < k.sprout.full && k.sprout.hp > 0);
+  run(k, 12);
+  ok('until it dies, then it needs time', !k.sprout && k.power > 0 && !k.special());
+  k.gobs = [];
+  run(k, POWER.wait);
+  ok('and can be called again', k.special() && k.sprout.hp === POWER.plant.hp);
+  const lure = field('plant', []);
+  lure.special();
+  Object.assign(lure.sprout, { x: lure.p.x + 60, y: lure.p.y });
+  lure.gobs = [Object.assign(goblin(lure.p.x + 90, lure.p.y), { hp: 99 })];
+  run(lure, 1);
+  ok('goblins close to the sprout go for it', lure.gobs[0].x > lure.p.x + 30);
+
+  const d = field('daggers', [
+    [90, 0],
+    [120, 3],
+    [90, 40],
+    [-60, 0],
+  ]);
+  ok('the Rogue throws at the closest goblin', d.special() && Math.abs(Math.abs(d.throws.a) - Math.PI) < 0.01);
+  run(d, 1);
+  ok('daggers fly that way only', d.kills === 1 && !d.throws && !d.arrows.length);
+  d.power = 0;
+  d.special(0, 100);
+  run(d, 1);
+  ok('a fan hits many goblins', d.kills === 4);
+}
+{
+  ok('only the Farmer is there at the start', HEROES.filter((k) => isOpen(k, [])).join() === 'sword');
+  ok(
+    'every other hero has one achievement',
+    HEROES.slice(1).every((k) => Object.values(GOALS).filter((q) => q.hero === k).length === 1),
+  );
+  ok(
+    'all achievements open all heroes',
+    HEROES.every((k) => isOpen(k, Object.keys(GOALS))),
+  );
+  ok(
+    'strange saves are no problem',
+    [null, 7, {}, ['x', 5]].every((v) => !readDone(v, SINCE).length),
+  );
+  ok('saves from before 0.10 start with the Farmer', !readDone(['time', 'pot'], undefined).length);
+  ok('what is done stays done', readDone(['pot', 'hold', 'pot'], SINCE).length === 2);
+  ok(
+    'the secret hero needs the secret achievement',
+    GOALS.grass.secret && isOpen('plant', ['grass']) && !isOpen('plant', ['time', 'hold', 'pot']),
+  );
+  // nobody around, only the events
+  const quiet = (seed, t) => {
+      const g = new Core(seed);
+      g.due = -1e9;
+      g.next = {};
+      g.waves = 99;
+      g.p.wait = 1e9;
+      g.t = t;
+      return g;
+    },
+    has = (g, k) => g.events.some((e) => e.t === 'goal' && e.k === k),
+    clear = (q, m) =>
+      SOLIDS.every((s) =>
+        s.w
+          ? Math.abs(q.x - s.x) > s.w / 2 + m || Math.abs(q.y - s.y) > s.h / 2 + m
+          : Math.hypot(q.x - s.x, q.y - s.y) > s.r + m,
+      );
+  const all = Array.from({ length: 200 }, (_, i) => new Core(i));
+  ok(
+    'the circle comes between one and two minutes',
+    all.every((g) => g.holdAt >= 60 && g.holdAt <= 120),
+  );
+  ok(
+    'the rainbow comes between two and three minutes',
+    all.every((g) => g.rainbowAt >= 120 && g.rainbowAt <= 180),
+  );
+  let spots = true;
+  for (let i = 0; i < 60; i++) {
+    const g = quiet(i, 200);
+    g.p.x = AREA.l + (i % 10) * 170;
+    g.p.y = AREA.t + Math.floor(i / 10) * 200;
+    g.keepIn(g.p, 6);
+    g.step(1 / 60);
+    const h = Math.hypot(g.hold.x - g.p.x, g.hold.y - g.p.y),
+      b = Math.hypot(g.rainbow.x - g.p.x, g.rainbow.y - g.p.y);
+    if (h < 105 || h > 235 || b < 290 || b > 690 || !clear(g.hold, 15) || !clear(g.rainbow, 13)) spots = false;
+  }
+  ok('both land on free ground, not too close and not too far', spots);
+  const g = quiet(3, 125);
+  g.rainbowAt = Infinity;
+  g.step(1 / 60);
+  const into = () => Object.assign(g.p, { x: g.hold.x, y: g.hold.y });
+  into();
+  run(g, 6);
+  ok('the circle counts the seconds', g.hold.got > 5.9 && g.hold.got < 6.1);
+  g.p.x += HOLD.r + 20;
+  run(g, 2);
+  ok('outside the count stops', g.hold.got < 6.1 && !g.hold.inside);
+  into();
+  g.p.hp = 5;
+  g.hurt('hug');
+  ok('a hit starts it again', g.hold.got === 0);
+  run(g, 9.5);
+  ok('almost is not enough', !!g.hold && !has(g, 'hold'));
+  run(g, 1.2);
+  ok('it gives one free level', g.lv === 2 && g.xp === 0 && Object.values(g.skills).reduce((a, b) => a + b) === 1);
+  ok('ten seconds without a hit are', !g.hold && has(g, 'hold') && g.p.hp === 5);
+  ok('and another circle comes later', g.holdAt > g.t + HOLD.wait - 2);
+  const miss = quiet(4, 125);
+  miss.rainbowAt = Infinity;
+  run(miss, HOLD.life + 0.5);
+  ok('nobody came: the circle goes away', !miss.hold && !has(miss, 'hold'));
+  const r = quiet(5, 175);
+  r.holdAt = Infinity;
+  r.rainbowAt = 0;
+  run(r, 4.8);
+  ok('three minutes are not over yet', !has(r, 'time') && !!r.rainbow);
+  run(r, 0.4);
+  ok('now they are', r.events.filter((e) => e.t === 'goal' && e.k === 'time').length === 1);
+  Object.assign(r.p, { x: r.rainbow.x + 10, y: r.rainbow.y });
+  r.step(1 / 60);
+  ok('touching the pot is enough', !r.rainbow && has(r, 'pot'));
+  run(r, 100);
+  ok('there is one rainbow in a round', !r.rainbow && r.events.filter((e) => e.t === 'rainbow').length === 1);
+  ok(
+    'the strange grass is at the border, on free ground',
+    all.every((g) => {
+      const { x, y } = g.grass;
+      return (
+        Math.min(x - AREA.l, AREA.r - x, y - AREA.t, AREA.b - y) < 27 &&
+        x > AREA.l &&
+        x < AREA.r &&
+        y > AREA.t &&
+        y < AREA.b &&
+        clear(g.grass, 5)
+      );
+    }),
+  );
+  ok(
+    'and on all four sides',
+    new Set(all.map(({ grass: { x, y } }) => [x - AREA.l, AREA.r - x, y - AREA.t, AREA.b - y].findIndex((d) => d < 27)))
+      .size === 4,
+  );
+  const s = quiet(8, 10);
+  Object.assign(s.p, { x: s.grass.x, y: s.grass.y });
+  run(s, GRASS.stay - 0.2);
+  ok('it needs three seconds', !!s.grass);
+  s.step(1 / 60, { mx: 0.05 });
+  s.step(1 / 60);
+  ok('walking starts it again', s.grass.still < 0.1);
+  run(s, GRASS.stay + 0.1);
+  ok('standing still picks it up', !s.grass && has(s, 'grass'));
+  const gone = quiet(6, 185);
+  gone.holdAt = Infinity;
+  run(gone, RAINBOW.life + 1);
+  ok('the pot goes away with the rainbow', !gone.rainbow && !has(gone, 'pot'));
+}
+{
+  const g = new Core(16);
+  g.p.wait = 9999;
+  g.p.safe = 9999;
+  const when = [];
+  run(g, 120, () => {
+    if (g.gobs.filter((q) => q.type === 'quick').length > when.length) when.push(g.t);
+    return {};
+  });
+  ok(
+    `yellow goblins are rare: ${when.length} in two minutes`,
+    when.length >= 4 && when.length <= 9 && when[0] >= TYPES.quick.first,
+  );
+  const a = new Core(17),
+    b = new Core(17);
+  a.spawn();
+  b.spawn('quick');
+  ok('and twice as fast', Math.abs(b.gobs[0].v - 2 * a.gobs[0].v) < 1e-9);
+}
+{
+  const field = (who, spots) => {
+    const g = new Core(30, who);
+    g.due = -9999;
+    g.next = {};
+    g.solids = [];
+    g.gobs = spots.map(([x, y]) => Object.assign(goblin(g.p.x + x, g.p.y + y), { v: 0 }));
+    return g;
+  };
+  const s = field('staff', [
+    [80, 0],
+    [105, 15],
+    [80, -25],
+    [80, 85],
+  ]);
+  s.step(1 / 60);
+  ok('the staff sends one ball of leaves', s.leaves.length === 1 && s.kills === 0);
+  run(s, 0.4);
+  ok('and the ball is slow', s.leaves.length === 1 && s.kills === 0 && STAFF.speed < BOW.speed / 2);
+  run(s, 0.6);
+  ok('it bursts and hits everybody around, but nobody further away', s.kills === 3 && s.gobs.length === 1);
+  const over = field('staff', [
+    [30, 0],
+    [110, 0],
+  ]);
+  over.step(1 / 60, { aim: 0, far: 110, fire: true });
+  run(over, 0.6);
+  ok('the leaves fly over goblins and do not hurt them', over.kills === 0 && over.leaves.length === 1);
+  run(over, 0.5);
+  ok('they land where the mouse points', over.kills === 1 && over.gobs[0].x === over.p.x + 30);
+  for (const level of [0, SKILLS.reach.max]) {
+    const feet = field('staff', [
+      [8, 0],
+      [-8, 0],
+      [0, 9],
+      [80, 0],
+    ]);
+    feet.skills.reach = level;
+    feet.p.safe = 99;
+    feet.step(1 / 60, { aim: 0, far: 5, fire: true });
+    run(feet, 1.4, () => ({ aim: 0, far: 5 }));
+    ok(
+      'the leaves never guard the feet of the hero, burst level ' + level,
+      feet.kills === 1 && feet.gobs.length === 3 && !feet.leaves.length && feet.least < feet.reach,
+    );
+  }
+  ok('the staff is the slowest weapon', STAFF.wait > BOW.wait && s.leaves.length === 0);
+  const one = new Core(32, 'staff');
+  let more = false;
+  for (let i = 0; i < 60; i++) {
+    one.gain(need(one.lv));
+    more ||= one.offer.includes('wide');
+    one.pick(one.offer[0]);
+  }
+  ok(
+    'the Leprechaun never gets more balls',
+    !more && !one.skills.wide && one.skills.fast === SKILLS.fast.max && !one.picks,
+  );
+  const d = field('daggers', [
+    [20, 0],
+    [45, 6],
+    [30, 30],
+    [-25, 0],
+    [90, 0],
+  ]);
+  d.step(1 / 60);
+  ok('a stab goes straight ahead through everybody in the line', d.kills === 2 && d.gobs.length === 3);
+  ok('the daggers are the fastest weapon', DAGGERS.wait < 0.4 && d.p.wait <= DAGGERS.wait);
+  d.gobs = [];
+  d.spawnBoss('red');
+  Object.assign(d.bosses[0], { x: d.p.x + 40, y: d.p.y, age: 2, v: 0, wait: 99 });
+  run(d, 1);
+  ok('daggers hurt a boss with many small stabs', d.bosses[0].hp <= BOSSES.red.hp - 3 * BOSS.stab);
+  for (const who of HEROES)
+    ok(
+      who + ': every skill is explained',
+      Object.keys(SKILLS).every((k) => skill(k, who).name && skill(k, who).about),
+    );
+
+  const pot = field('sword', []);
+  pot.spawn('pot');
+  Object.assign(pot.gobs[0], { x: pot.p.x + 20, y: pot.p.y, age: 2, v: 0 });
+  pot.p.safe = 99;
+  pot.step(1 / 60);
+  ok('a pot goblin needs more than one hit', pot.kills === 0 && pot.gobs[0].hp === TYPES.pot.hp);
+  run(pot, 2);
+  ok('and leaves more gems', pot.kills === 1 && pot.gems.length + pot.xp === TYPES.pot.gems);
+  const far = field('sword', []);
+  far.spawn('tomato');
+  Object.assign(far.gobs[0], { x: far.p.x + 160, y: far.p.y, age: 2 });
+  far.p.wait = 9999;
+  let thrown = 0;
+  for (let i = 0; i < 60 * 4 && !thrown; i++) {
+    far.step(1 / 60);
+    thrown = far.axes.length;
+  }
+  ok('a tomato goblin stays away and throws', thrown === 1 && far.axes[0].tomato && far.gobs[0].x - far.p.x > 100);
+  run(far, 1.6);
+  ok('a tomato takes one heart', far.p.hp === HP - TOMATO.hit);
+  // walks around the goblin
+  run(far, 8, () => {
+    const a = Math.atan2(far.p.y - far.gobs[0].y, far.p.x - far.gobs[0].x) + Math.PI / 2;
+    return { mx: Math.cos(a), my: Math.sin(a) };
+  });
+  ok('walking on dodges the tomatoes', far.p.hp === HP - 1);
+  const count = new Core(31);
+  count.p.wait = 9999;
+  count.p.safe = 9999;
+  run(count, 39);
+  ok('no pots and tomatoes at the start', !count.gobs.some((q) => q.type === 'pot' || q.type === 'tomato'));
+  run(count, 80);
+  ok(
+    'later both come',
+    ['pot', 'tomato'].every((k) => count.gobs.some((q) => q.type === k)),
+  );
+}
+// Whole rounds take the longest, so every hero plays in a thread of its own
+await Promise.all(
+  HEROES.map(
+    (who) =>
+      new Promise((done) =>
+        new Worker(new URL(import.meta.url), { workerData: who })
+          .on('message', (r) => {
+            n += r.n;
+            bad += r.bad;
+            console.log(r.text);
+            done();
+          })
+          .on('error', (e) => {
+            ok(who + ': ' + e.message, false);
+            done();
+          }),
+      ),
+  ),
+);
 console.log(`${n - bad} of ${n} checks passed`);
 process.exit(bad ? 1 : 0);
