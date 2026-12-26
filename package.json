@@ -7,6 +7,7 @@
     "start": "node tools/serve.mjs",
     "build": "node tools/build.mjs",
     "test": "node tools/check.mjs",
+    "save-scores": "node tools/save-scores.mjs",
     "new-game": "node tools/new-game.mjs",
     "format": "prettier --write --log-level warn .",
     "format:check": "prettier --check ."

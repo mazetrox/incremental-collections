@@ -62,7 +62,7 @@ In a few lines: the idea, what the first version has, the choices, the achieveme
 1. `git switch main`, `git pull`, `git switch -c <folder>`
 2. `npm run new-game -- <folder> "<Name>" "#colour"` copies the starter and adds the game to the ticket lists. Pick a colour that no other game uses. The folder name can never change after release, because saves use it.
 3. In `src/<folder>/game.json` write `about`, `types`, `view`, `choices`, and under `manual` one line for each manual part: how it works and why. Example: `"manual": { "perks": "A skill tree, because the order of skills is the whole game" }`
-4. Add the game to `src/shared/ranks.js`: what its leaderboard ranks, and what is possible. `best` in `main.js` gives the record. `npm test` fails until the line is there. Before the game goes live, `counter/` must be sent to Cloudflare again, see `counter/README.md`
+4. Add the game to `src/shared/ranks.js`: what its leaderboard ranks, and what is possible. `best` in `main.js` gives the record. `npm test` fails until the line is there. The score server needs no update for a new game
 5. Write the rules in `core.js`, then `main.js`, then `checks.js`. Replace the crystals of the starter completely. The new game should have its own look, sounds and skills, not a recoloured starter.
 
 What the checks need from `core.js`:

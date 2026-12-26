@@ -62,7 +62,7 @@ Nyrkki, Lapio, Kite-kuningas and Kirves have their own skills, saves and menus f
 
 The scores are kept by the same Cloudflare program as the visitors, see `counter/README.md`. Jone's Survivors has its own list in Firebase, and the start page reads the first place from there. `npm start` has an empty test leaderboard, so nothing you try reaches the live one.
 
-After a change in `counter/`, `ranks.js` or `names.js` the program must be sent to Cloudflare again **before** the site goes live.
+A new game or a change in `ranks.js` needs nothing there. After a change in `counter/` or `names.js` the program must be sent to Cloudflare again **before** the site goes live, and it must still answer pages that were opened before the change.
 
 ## Visitor counter
 

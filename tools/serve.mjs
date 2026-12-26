@@ -50,7 +50,11 @@ for (const place of ['src', 'caves', 'virus', 'tickets.html']) {
 build();
 
 // The leaderboards on this computer. They are only for trying things: they start empty every time and never reach the live ones
-const env = { DB: memory().DB, SALT: 'only for testing' };
+const env = {
+  DB: memory().DB,
+  SALT: 'only for testing',
+  real: async (game) => [game + '.html', game + '/index.html'].some((f) => fs.existsSync(path.join(ROOT, f))),
+};
 async function scores(request, response) {
   const parts = [];
   for await (const part of request) parts.push(part);

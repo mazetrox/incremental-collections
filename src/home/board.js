@@ -1,7 +1,7 @@
 // The big leaderboard on the start page: every game and who is winning it. A press opens the ten best.
 import { clean as cleanJones, best as bestJones } from '../survivors/online.js';
 import { showList, top } from '../shared/leaderboard.js';
-import { clock, RANKS } from '../shared/ranks.js';
+import { clock, honest, RANKS } from '../shared/ranks.js';
 
 // Jone's Survivors has a list of its own in Firebase, one for every version. tools/build.mjs reads these from the game
 /* global JONES */
@@ -90,12 +90,12 @@ function put(game, name, text) {
   b.children[1].textContent = name;
   b.children[2].textContent = text;
 }
-// leaders: { game: { name, main, extra } } from the score server, or null when it did not answer
-function showLeaders(leaders) {
+// tops: { game: [{ name, main, extra }] } from the score server, the best first, or nothing when it did not answer
+function showLeaders(tops) {
   for (const game of Object.keys(tiles)) {
     if (own[game]) continue;
-    const q = leaders?.[game];
-    if (!leaders) put(game, 'No answer', 'Try again later');
+    const [q] = honest(game, tops?.[game] || []);
+    if (!tops) put(game, 'No answer', 'Try again later');
     else if (q) put(game, q.name, RANKS[game].show(q.main, q.extra));
     else put(game, 'Nobody yet', `Be the first: ${RANKS[game].first}`);
   }
@@ -109,5 +109,5 @@ jones(1).then(
 if (location.hostname !== 'mazetrox.github.io')
   fetch('/counter/')
     .then((r) => r.json())
-    .then((r) => showLeaders(r.leaders))
+    .then((r) => showLeaders(r.tops))
     .catch(() => showLeaders(null));

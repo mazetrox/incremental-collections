@@ -1,12 +1,24 @@
 // Counts how many different people have visited, and how many have opened each game, by IP address. Runs on Cloudflare Workers, see README.md here.
 // The address itself is never saved: only a scrambled form of it, which cannot be turned back without the secret SALT.
 // It also keeps the leaderboards, see scores.js.
-import { leaders, scores } from './scores.js';
+import { GAME, scores, tops } from './scores.js';
 
-const SITE = 'https://mazetrox.github.io';
-// Anybody can send any name here, so only so many different ones are taken in
-const GAME = /^[a-z][a-z0-9-]{0,29}$/,
+const SITE = 'https://mazetrox.github.io',
+  // Anybody can send any name here, so only so many different ones are taken in
   MOST_GAMES = 60;
+// a game has a page of its own on the site. null: it could not be checked now
+async function onSite(game) {
+  for (const page of [game + '.html', game + '/']) {
+    try {
+      const r = await fetch(`${SITE}/incremental-collections/${page}`, { method: 'HEAD' });
+      if (r.ok) return true;
+      if (r.status !== 404) return null;
+    } catch {
+      return null;
+    }
+  }
+  return false;
+}
 
 // Home networks with IPv6 give every device many addresses that change all the time. The first half is the home.
 export function home(ip) {
@@ -44,7 +56,13 @@ export default {
       } catch {
         /* answered below */
       }
-      const { status = 200, body } = await scores(env.DB, ask, (words) => scramble(words, env.SALT), home(ip));
+      const { status = 200, body } = await scores(
+        env.DB,
+        ask,
+        (words) => scramble(words, env.SALT),
+        home(ip),
+        env.real || onSite, // the checks and npm start have their own
+      );
       return Response.json(body, { status, headers });
     }
     // only visits from the site are counted, not somebody opening this address
@@ -63,6 +81,9 @@ export default {
     const row = await env.DB.prepare('SELECT MAX(n) AS n FROM visitors').first();
     const { results } = await env.DB.prepare('SELECT game, n FROM players').all(),
       players = Object.fromEntries(results.map((q) => [q.game, q.n]));
-    return Response.json({ visitors: row?.n || 0, players, leaders: await leaders(env.DB) }, { headers });
+    const best = await tops(env.DB),
+      // only the first one of each, for pages that were opened before there were tops
+      leaders = Object.fromEntries(Object.entries(best).map(([game, [first]]) => [game, first]));
+    return Response.json({ visitors: row?.n || 0, players, leaders, tops: best }, { headers });
   },
 };

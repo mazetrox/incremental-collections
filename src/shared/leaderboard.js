@@ -2,7 +2,7 @@
 // The nickname is the same in every game. The scores are kept by counter/, and what a game ranks is in ranks.js.
 import address from '../../counter/address.json';
 import { clean, LONGEST } from './names.js';
-import { better, possible, RANKS } from './ranks.js';
+import { better, honest, possible, RANKS } from './ranks.js';
 
 const KEY = 'maze-scores', // never rename: the player's nickname and place depend on it
   LIVE = 'mazetrox.github.io',
@@ -127,10 +127,13 @@ export async function showList({ title, about, get, below = [] }) {
   }
 }
 export const top = async (game) => {
-  const { rows, place } = await ask({ do: 'list', game, id: player().id });
+  const { rows, place } = await ask({ do: 'list', game, id: player().id, more: true }),
+    good = honest(game, rows),
+    mine = good.findIndex((q) => q.you);
   return {
-    rows: rows.map((q) => ({ ...q, text: RANKS[game].show(q.main, q.extra) })),
-    place,
+    rows: good.slice(0, 10).map((q) => ({ ...q, text: RANKS[game].show(q.main, q.extra) })),
+    // the ones that were left out do not count
+    place: mine >= 0 ? mine + 1 : place && place - (rows.length - good.length),
   };
 };
 
@@ -156,7 +159,7 @@ export function leaderboard({ game, title, best, calm, buttons = [] }) {
     tried = Date.now();
     const done = () => keep({ sent: { ...player().sent, [game]: b } });
     try {
-      await ask({ do: 'score', id: p.id, name: p.name, game, ...b });
+      await ask({ do: 'score', id: p.id, name: p.name, game, low: !!rank.low, ...b });
       done();
     } catch (e) {
       if (e.status === 400) done(); // it would say no again

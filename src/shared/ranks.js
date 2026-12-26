@@ -1,5 +1,5 @@
 // What the leaderboard of each game ranks. Every game has its own line here, and a new game needs one too.
-// The games, the start page and the score server (counter/) all read this list, so send the server again after a change.
+// The games and the start page read this list. The score server (counter/) does not, so it needs no update after a change here.
 // what: said above the list. first: what a player does to get on it. show(main, extra): the result in words.
 // ok(main, extra): can the game really give this? main is always ranked highest first.
 // extra settles a draw, highest first, or lowest first with low: true.
@@ -88,6 +88,11 @@ export const RANKS = {
 const good = (n) => typeof n === 'number' && Number.isFinite(n);
 export const possible = (game, main, extra = 0) =>
   Object.hasOwn(RANKS, game) && good(main) && good(extra) && RANKS[game].ok(main, extra);
+// the scores that the game can really give, the best first. The score server does not know the games, so the pages do this
+export const honest = (game, rows) =>
+  rows
+    .filter((q) => possible(game, q.main, q.extra))
+    .sort((a, b) => (better(game, a, b) ? -1 : better(game, b, a) ? 1 : 0));
 // is a better than b? Both are { main, extra }
 export function better(game, a, b) {
   if (!b) return true;

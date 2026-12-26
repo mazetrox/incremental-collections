@@ -1,29 +1,41 @@
-// The leaderboards of all games but Jone's Survivors, which has its own. What each game ranks is in src/shared/ranks.js.
+// The leaderboards of all games but Jone's Survivors, which has its own.
+// This program knows nothing about the games: a new game needs no change here, and it does not have to be sent again.
+// What each game ranks, and which scores are possible, is in src/shared/ranks.js. The pages of the site use that.
 import { clean, rude } from '../src/shared/names.js';
-import { possible, RANKS } from '../src/shared/ranks.js';
 
+export const GAME = /^[a-z][a-z0-9-]{0,29}$/;
 const SHOWN = 10, // how many places are shown
+  SENT = 100, // the pages get more than they show, because they leave out scores that the game cannot give
+  FIRST = 12, // the same for the start page, from each game. More than HOMES, so one home cannot hide the winner
+  MOST = 1e21, // no number is bigger than this
   KEPT = 500, // and how many are kept for each game
   HOMES = 10, // so many different players from one home, so that nobody fills a list alone
   ID = /^[\w-]{20,40}$/,
   ORDER = 'ORDER BY main DESC, extra DESC, at',
-  side = (game) => (RANKS[game].low ? -1 : 1),
-  open = (game, { name, main, extra }) => ({ name, main, extra: side(game) * extra || 0 });
+  // extra is never below zero. Where less is better it is saved with a minus, so that bigger is always better here
+  open = ({ name, main, extra }) => ({ name, main, extra: Math.abs(extra) }),
+  number = (n) => typeof n === 'number' && n >= 0 && n < MOST;
 
-// who is winning each game
-export async function leaders(db) {
+// the best ones of each game, the first one first: { game: [{ name, main, extra }] }
+export async function tops(db) {
+  // jumps from one game to the next in the index, so it does not read every score
+  const { results } = await db
+    .prepare(
+      `WITH RECURSIVE g(game) AS (SELECT MIN(game) FROM scores
+        UNION ALL SELECT (SELECT MIN(game) FROM scores WHERE game > g.game) FROM g WHERE g.game IS NOT NULL)
+       SELECT game FROM g WHERE game IS NOT NULL`,
+    )
+    .all();
   const all = await Promise.all(
-    Object.keys(RANKS)
-      .filter((game) => !RANKS[game].hidden)
-      .map(async (game) => {
-        const row = await db
-          .prepare(`SELECT name, main, extra FROM scores WHERE game = ? ${ORDER} LIMIT 1`)
-          .bind(game)
-          .first();
-        return row && [game, open(game, row)];
-      }),
+    results.map(async ({ game }) => {
+      const best = await db
+        .prepare(`SELECT name, main, extra FROM scores WHERE game = ? ${ORDER}, player LIMIT ?`)
+        .bind(game, FIRST)
+        .all();
+      return [game, best.results.map(open)];
+    }),
   );
-  return Object.fromEntries(all.filter(Boolean));
+  return Object.fromEntries(all);
 }
 
 async function place(db, game, player) {
@@ -40,20 +52,22 @@ async function place(db, game, player) {
 
 // ask: what the browser sent. id is a random secret of that browser. Only a scrambled form is saved and nobody is shown it
 // scramble(text): cannot be turned back. ip: of the player, saved only scrambled together with the name of the game
-export async function scores(db, ask, scramble, ip, now = Date.now()) {
+// real(game): is there such a game on the site? null if nobody knows now. It is asked only for the first score of a game
+export async function scores(db, ask, scramble, ip, real, now = Date.now()) {
   const no = (error, status = 400) => ({ status, body: { error } });
   if (!ask || typeof ask !== 'object') return no('What?');
   const { do: what, game } = ask,
+    named = typeof game === 'string' && GAME.test(game),
     known = typeof ask.id === 'string' && ID.test(ask.id),
     player = known ? await scramble('player|' + ask.id) : '';
 
   if (what === 'list') {
-    if (!Object.hasOwn(RANKS, game)) return no('No such game');
+    if (!named) return no('No such game');
     const { results } = await db
       .prepare(`SELECT player, name, main, extra FROM scores WHERE game = ? ${ORDER}, player LIMIT ?`)
-      .bind(game, SHOWN)
+      .bind(game, ask.more === true ? SENT : SHOWN)
       .all();
-    const rows = results.map((q) => ({ ...open(game, q), ...(q.player === player && { you: true }) }));
+    const rows = results.map((q) => ({ ...open(q), ...(q.player === player && { you: true }) }));
     return { body: { rows, place: player ? await place(db, game, player) : 0 } };
   }
   if (!known) return no('Who?');
@@ -69,11 +83,18 @@ export async function scores(db, ask, scramble, ip, now = Date.now()) {
     return { body: { ok: true } };
   }
   if (what !== 'score') return no('What?');
+  if (!named) return no('No such game');
   const { main, extra = 0 } = ask;
-  if (!possible(game, main, extra)) return no('That score is not possible');
+  if (!number(main) || !number(extra)) return no('That score is not possible');
+  // pages from before this was sent along are still open somewhere, and then Nyrkki was the only such game
+  const low = ask.low === undefined ? game === 'giant' : ask.low === true;
   const home = await scramble(`home|${game}|${ip}`),
     old = await db.prepare('SELECT 1 AS n FROM scores WHERE game = ? AND player = ?').bind(game, player).first();
   if (!old) {
+    const first = !(await db.prepare('SELECT 1 AS n FROM scores WHERE game = ? LIMIT 1').bind(game).first());
+    const there = !first || (await real(game));
+    // not 400: then the page would never send it again, and a game that was just published may not be found yet
+    if (!there) return there === null ? no('Try again later.', 503) : no('No such game', 404);
     const { n } = await db
       .prepare('SELECT COUNT(*) AS n FROM scores WHERE game = ? AND home = ?')
       .bind(game, home)
@@ -87,7 +108,7 @@ export async function scores(db, ask, scramble, ip, now = Date.now()) {
          extra = excluded.extra, at = excluded.at
        WHERE excluded.main > scores.main OR (excluded.main = scores.main AND excluded.extra > scores.extra)`,
     )
-    .bind(game, player, home, name, main, side(game) * extra, now)
+    .bind(game, player, home, name, main, low ? -extra : extra, now)
     .run();
   if (!old)
     await db
