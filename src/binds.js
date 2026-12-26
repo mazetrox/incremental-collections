@@ -129,7 +129,7 @@ export class Binds {
         ? 'Press the button you want. Backspace leaves it empty, Esc cancels.'
         : this.noW
           ? 'W has its own job now, so walk with the arrow keys.'
-          : `Click a button to change it. The numbers 1 to ${this.def.length} always work.`);
+          : `Click a button to change it. ${this.def.length === 1 ? 'The number 1 always works' : `The numbers 1 to ${this.def.length} always work`}.`);
     // <span data-btn="0"> anywhere on the page shows the chosen button; data-num adds the number
     document.querySelectorAll('[data-btn]').forEach((e) => {
       const i = +e.dataset.btn;

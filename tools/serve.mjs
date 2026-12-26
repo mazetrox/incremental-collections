@@ -22,17 +22,20 @@ function build() {
     return;
   }
   running = true;
-  spawn(process.execPath, ['tools/build.mjs'], { stdio: ['ignore', 'ignore', 'inherit'] }).on('exit', (code) => {
-    running = false;
-    console.log(
-      new Date().toLocaleTimeString(),
-      code ? 'Build failed, see the error above' : 'Built. Refresh the page',
-    );
-    if (again) {
-      again = false;
-      build();
-    }
-  });
+  spawn(process.execPath, ['tools/build.mjs', '--dev'], { stdio: ['ignore', 'ignore', 'inherit'] }).on(
+    'exit',
+    (code) => {
+      running = false;
+      console.log(
+        new Date().toLocaleTimeString(),
+        code ? 'Build failed, see the error above' : 'Built. Refresh the page',
+      );
+      if (again) {
+        again = false;
+        build();
+      }
+    },
+  );
 }
 
 let timer;
