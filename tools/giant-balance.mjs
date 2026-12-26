@@ -1,10 +1,11 @@
 // Average-ish simulated player: 0.25 s reaction, imperfect targets, a charged jump now and then.
-import { Core, newSkills } from '../src/giant/core.js';
-const skills = newSkills();
-for (let run = 0; run < (process.argv[4] || 3); run++) {
-  if (!process.argv[4]) for (const k in skills) skills[k] = 0;
-  const c = new Core(process.argv[2], { skills, level: process.argv[4] ? run + 1 : 1 }),
-    fav = process.argv[3],
+// node tools/giant-balance.mjs <map> [skill it likes] [runs]     from no skills, with runs: one level after another
+// node tools/giant-balance.mjs <map> full 1,10,20 [prestige]     these levels with every skill
+import { pathToFileURL } from 'node:url';
+import { Core, newSkills, POWERS, maxOf } from '../src/giant/core.js';
+export const fullSkills = (over) => Object.fromEntries(POWERS.map((q) => [q.id, maxOf(q, over)]));
+export function play(map, { fav, longest = 900, wall = 9000, ...how }) {
+  const c = new Core(map, how),
     dt = 1 / 30,
     at = {};
   let tg = null,
@@ -12,10 +13,9 @@ for (let run = 0; run < (process.argv[4] || 3); run++) {
     jumpT = 4,
     lastKill = 0,
     gap = 0,
-    lost = 0,
-    n0 = 0;
+    lost = 0;
   const w = Date.now();
-  while (!c.done && c.t < 900 && Date.now() - w < 9000) {
+  while (!c.done && c.t < longest && Date.now() - w < wall) {
     const p = c.p,
       H = c.H,
       S = c.S;
@@ -69,37 +69,26 @@ for (let run = 0; run < (process.argv[4] || 3); run++) {
     }
     c.ev.length = 0;
   }
-  console.log(
-    process.argv[2],
-    'level',
-    c.level,
-    'left on map',
-    ((c.objs.filter((o) => o.st !== 2).length / c.objs.length) * 100).toFixed(0) + '%',
-    fav || 'random',
-    JSON.stringify(c.pw),
-    'done',
-    c.done,
-    'time',
-    c.t.toFixed(0),
-    'M',
-    c.M.toExponential(1),
-    'reached 10^n at',
-    JSON.stringify(at),
-    'smashed',
-    c.smashed,
-    'tanks',
-    c.tanksDown,
-    'longest gap',
-    gap.toFixed(1),
-    'lost',
-    lost.toExponential(1),
-    'wall',
-    Date.now() - w,
-    'objs',
-    c.objs.length,
-  );
+  return { c, at, gap, lost, wall: Date.now() - w };
 }
-const c = new Core(process.argv[2]),
-  cnt = {};
-c.objs.forEach((o) => (cnt[c.T[o.ti].id] = (cnt[c.T[o.ti].id] || 0) + 1));
-console.log(JSON.stringify(cnt));
+function show(map, how) {
+  const { c, at, gap, lost, wall } = play(map, how);
+  console.log(
+    `${map} prestige ${c.prestige} level ${c.level}: ${c.done ? 'done' : 'NOT DONE'} in ${c.t.toFixed(0)} s, ${c.M.toExponential(1)} kg of ${c.goal.toExponential(1)}`,
+    `| left on map ${((c.objs.filter((o) => o.st !== 2).length / c.objs.length) * 100).toFixed(0)}%, smashed ${c.smashed}, tanks ${c.tanksDown}, longest gap ${gap.toFixed(1)}, lost ${lost.toExponential(1)}`,
+    `| 10^n at ${JSON.stringify(at)} | ${wall} ms`,
+  );
+  return c;
+}
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [, , map = 'city', fav, runs, prestige = 0] = process.argv;
+  if (fav === 'full')
+    for (const level of runs.split(',')) show(map, { level: +level, prestige: +prestige, skills: fullSkills() });
+  else {
+    const skills = newSkills();
+    for (let run = 0; run < (runs || 3); run++) {
+      if (!runs) for (const k in skills) skills[k] = 0;
+      console.log(JSON.stringify(show(map, { fav, skills, level: runs ? run + 1 : 1 }).pw));
+    }
+  }
+}

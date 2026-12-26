@@ -20,6 +20,7 @@
         <img src="pictures/0.png" alt="The Caves" class="header-logo">
         <a href="../index.html" class="all-games">All games</a>
         <a href="../tickets.html" class="all-games">Tickets</a>
+        <button type="button" id="scores-btn" class="all-games">Leaderboard</button>
         <div id="resources">
           <div class="resource ore-res">
             <span class="res-icon">&#x26CF;&#xFE0F;</span>
@@ -89,7 +90,18 @@
   </div>
 
   <script src="ores.js"></script>
+  <script src="../scores.js"></script>
   <script src="game.js"></script>
+  <script>
+    // saves where the cheat codes were used stay off the leaderboard
+    leaderboard({
+      game: 'caves',
+      title: 'The Caves',
+      buttons: [document.getElementById('scores-btn')],
+      calm: () => true,
+      best: () => (S.cheated ? null : { main: S.allTimeOre }),
+    });
+  </script>
   <script src="../music.js" data-game="caves" data-track="lofi"></script>
 </body>
 </html>

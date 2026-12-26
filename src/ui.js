@@ -1,5 +1,5 @@
 import { touch } from './touch.js';
-import { MATS, UPS, SKILLS, FINDS, ENDLESS, blastStep } from './sim.js';
+import { MATS, ORE, UPS, SKILLS, FINDS, ENDLESS, blastStep, STRIKES, PRESTIGE, nextStrike } from './sim.js';
 import { sfx, start as startAudio } from './audio.js';
 const $ = (id) => document.getElementById(id),
   set = (e, t) => {
@@ -57,6 +57,14 @@ export class UI {
       startAudio();
       h.play(true);
     });
+    click('ptop', () => this.showRise(() => this.showPause()));
+    click('ctop', () => this.showRise(() => this.showCleared()));
+    click('rback', () => this.back());
+    click('rgo', () => {
+      if (performance.now() - this.riseAt < 500) return; // a double press must not start it
+      startAudio();
+      h.prestige();
+    });
     this.rows = MATS.map((m) => {
       const tr = el('tr'),
         c = [0, 1, 2].map(() => el('td'));
@@ -65,6 +73,24 @@ export class UI {
       $('market').querySelector('tbody').append(tr);
       return c;
     });
+    // the market: one line for each ore
+    this.ores = MATS.slice(ORE).map((m, k) => {
+      const tr = el('tr'),
+        c = Array.from({ length: 5 }, () => el('td')),
+        b = el('button', 'btn', 'Sell');
+      c[0].textContent = m.name;
+      c[0].style.borderLeftColor = `rgb(${m.color.map((v) => Math.round(v * 255)).join()})`;
+      b.type = 'button';
+      b.setAttribute('aria-label', 'Sell ' + m.name);
+      b.onclick = () => this.sell([k + ORE]);
+      c[4].append(b);
+      tr.append(...c);
+      $('ores').querySelector('tbody').append(tr);
+      return { c, b };
+    });
+    click('mclose', () => h.closePanel());
+    click('sellgood', () => this.sell(this.q.rows.filter((q) => q.good).map((q) => q.i)));
+    click('sellall', () => this.sell());
     this.items = [];
     this.groups = [];
     for (const g of [...new Set(UPS.map((u) => u.g))]) {
@@ -92,7 +118,7 @@ export class UI {
     }
   }
   hideOverlays() {
-    for (const i of ['start', 'pause', 'cleared', 'picker']) $(i).hidden = true;
+    for (const i of ['start', 'pause', 'cleared', 'picker', 'rise']) $(i).hidden = true;
     this.hud.hidden = false;
   }
   over(id) {
@@ -111,11 +137,13 @@ export class UI {
   }
   showPause() {
     this.over('pause');
+    $('ptop').hidden = !this.h.sim().canPrestige;
   }
   showCleared() {
     const m = this.h.sim(),
       t = Math.round(m.s.time);
     const step = blastStep(m.hill + 1);
+    const left = m.quote().value;
     set($('ct'), `Hill ${m.hill} is gone`);
     set(
       $('cstats'),
@@ -123,10 +151,72 @@ export class UI {
     );
     set(
       $('cnext'),
-      `Hill ${m.hill + 1} is heavier and full of new things to find. You keep your money, upgrades and skills.${step > 1 ? ` Your dynamite gets ${step}x stronger there.` : ''}`,
+      `Hill ${m.hill + 1} is heavier and full of new things to find. You keep your money, upgrades and skills${left >= 1 ? `, and unsold ore worth ${fmt(left)}` : ''}.${step > 1 ? ` Your dynamite gets ${step}x stronger there.` : ''}`,
     );
+    this.advert(m);
     set($('onward'), 'Go to hill ' + (m.hill + 1));
     this.over('cleared');
+    $('ctop').hidden = !m.canPrestige;
+  }
+  // Asks first: what starts over, what stays and what you get
+  showRise(back) {
+    const m = this.h.sim(),
+      n = m.s.prestige + 1;
+    set($('rh'), 'Prestige ' + n);
+    set(
+      $('rgain'),
+      `From now on all rock pays ${PRESTIGE.money ** n}x as much, and your dynamite is ${+(PRESTIGE.blast ** n).toFixed(1)}x stronger.`,
+    );
+    set($('rgo'), `Start prestige ${n}`);
+    this.back = back;
+    this.over('rise');
+    this.riseAt = performance.now();
+  }
+  // the next big thing, so that there is always a reason to dig on
+  advert(m) {
+    const id = nextStrike(m.high),
+      box = $('ad');
+    box.hidden = !id && m.hill >= PRESTIGE.hill;
+    if (box.hidden) return;
+    if (!id) {
+      const n = PRESTIGE.hill - m.hill;
+      box.className = 'star';
+      set(box.children[1], n === 1 ? 'Next hill: prestige!' : `${n} more hills to prestige`);
+      set(box.children[2], 'Start again with double money and stronger dynamite. Skills stay.');
+      box.firstElementChild.innerHTML = $('rise').querySelector('svg').outerHTML;
+      return;
+    }
+    const q = STRIKES[id],
+      n = q.hill - m.hill;
+    box.className = id;
+    set(box.children[1], n === 1 ? `Next hill: ${q.name}!` : `${n} more hills to the ${q.name.toLowerCase()}`);
+    set(box.children[2], q.does + '. It is yours for good.');
+    box.firstElementChild.innerHTML = $(id).querySelector('svg').outerHTML;
+  }
+  // the two buttons with timers
+  strikes(m) {
+    for (const id in STRIKES) {
+      const b = $(id),
+        q = STRIKES[id],
+        w = m.s.wait[id],
+        on = m.has(id),
+        ready = on && !w;
+      b.classList.toggle('ready', ready);
+      b.classList.toggle('shut', !on);
+      b.style.setProperty('--p', on ? w / q.wait : 0);
+      set(b.querySelector('b'), !on ? 'Hill ' + q.hill : ready ? 'Ready' : Math.ceil(w) + ' s');
+      set(b.querySelector('kbd'), this.h.btn(id === 'air' ? 4 : 5));
+      b.querySelector('kbd').hidden = !on;
+      const say = q.name + (ready ? ', ready' : '');
+      if (b.getAttribute('aria-label') !== say) b.setAttribute('aria-label', say);
+    }
+  }
+  flash(v) {
+    const f = $('flash');
+    f.style.setProperty('--v', v);
+    f.className = '';
+    void f.offsetWidth;
+    f.className = 'go';
   }
   showPick() {
     const m = this.h.sim(),
@@ -166,9 +256,56 @@ export class UI {
     $('panel').hidden = false;
     this.refresh();
   }
+  openMarket() {
+    this.panelOpen = true;
+    $('mkt').hidden = false;
+    this.refresh();
+  }
+  sell(list) {
+    this.h.sim().sell(list) || sfx.no();
+    this.refresh();
+  }
+  // the arrow that shows the way to the market. a: 0 is straight ahead, in: the player is there
+  point(a, d, here) {
+    $('way').style.transform = `rotate(${a}rad)`;
+    this.far = d;
+    if ($('sellb').hidden === here) $('sellb').hidden = !here;
+  }
+  market(m) {
+    const q = (this.q = m.quote()),
+      box = $('ore');
+    box.className = q.sell ? 'good' : '';
+    const way = `Market ${Math.round(this.far || 0)} m`;
+    set(box.children[1], q.value < 1 ? way : 'Ore ' + fmt(q.value));
+    set(box.children[2], q.sell ? 'Sell now! ' + way : q.value < 1 ? 'Sell your ore here' : 'Wait for green. ' + way);
+    $('sellb').classList.toggle('good', q.sell);
+    if ($('mkt').hidden) return;
+    set($('mmoney'), fmt(m.s.money));
+    q.rows.forEach((r, k) => {
+      const { c, b } = this.ores[k];
+      set(c[1], fmtT(r.t));
+      set(c[2], `${r.good ? '\u25b2' : '\u25bc'} ${r.pct}%${r.boom ? ` for ${Math.ceil(r.boom)} s` : ''}`);
+      c[2].className = r.good ? 'up' : 'down';
+      set(c[3], fmt(r.v));
+      b.disabled = r.v < 1;
+      b.classList.toggle('go', r.good && r.v >= 1);
+    });
+    set(
+      $('msay'),
+      q.value < 1
+        ? 'You have no ore now. Dig deeper into the hill.'
+        : q.sell
+          ? 'Green is a good price. Sell it now!'
+          : 'All prices are low. They move all the time, so wait for green.',
+    );
+    $('sellgood').disabled = !q.sell;
+    set($('sellgood'), q.sell ? `Sell the green ones, ${fmt(q.green)}` : 'Nothing is green');
+    $('sellall').disabled = q.value < 1;
+    set($('sellall'), `Sell everything, ${fmt(q.value)}`);
+  }
   closePanel() {
     this.panelOpen = false;
-    $('panel').hidden = true;
+    $('panel').hidden = $('mkt').hidden = true;
     document.activeElement?.blur?.();
   }
   toast(text) {
@@ -201,16 +338,18 @@ export class UI {
     if (!m) return;
     const s = m.s,
       [mb, ms] = $('money').children,
-      [tb, bar, tp] = $('mount').children,
+      [, tb, bar, tp] = $('mount').children,
       pct = m.left / m.total;
     set(mb, fmt(s.money));
     set(ms, fmt(m.income) + ' per second');
     set(tb, `Hill ${m.hill}: ${fmtT(m.left)} left`);
+    $('badge').hidden = !s.prestige;
+    set($('badge').lastElementChild, String(s.prestige));
     bar.firstChild.style.transform = `scaleX(${pct})`;
     const nx = Math.max(5, m.s.picks * 10 + 5);
     set(
       tp,
-      (Math.floor((1 - pct) * 1000) / 10).toFixed(1) +
+      (Math.max(0, Math.floor((1 - pct) * 1000)) / 10).toFixed(1) +
         '% moved' +
         (nx <= 95 && SKILLS.some((q) => m.open(q)) ? `, next skill at ${nx}%` : ''),
     );
@@ -226,6 +365,8 @@ export class UI {
           : this.h.btn(1) + ': dynamite'
         : `Dynamite in ${Math.ceil((1 - s.charge) * m.stickTime)} s`,
     );
+    this.strikes(m);
+    this.market(m);
     if (!this.panelOpen) return;
     set($('pmoney'), fmt(s.money));
     set($('pinc'), fmt(m.income) + ' per second');
@@ -236,7 +377,7 @@ export class UI {
       c[2].className = p > 104 ? 'up' : p < 96 ? 'down' : '';
     });
     const own = SKILLS.filter((q) => m.K(q.id)),
-      key = JSON.stringify([s.skills, s.found, s.drives]);
+      key = JSON.stringify([m.hill, s.skills, s.found, s.drives]);
     if (key !== this.key) {
       this.key = key;
       const li = (a, b) => {
@@ -248,6 +389,14 @@ export class UI {
         ...(own.length
           ? own.map((q) => li(`${q.name}, level ${m.K(q.id)}${q.max < ENDLESS ? ' of ' + q.max : ''}`, q.d(m.K(q.id))))
           : [li('None yet', 'You get one at 5% of the hill, then at every 10% more')]),
+      );
+      $('sky').replaceChildren(
+        ...Object.values(STRIKES).map((q) =>
+          li(
+            m.high >= q.hill ? q.name : `${q.name}, opens at hill ${q.hill}`,
+            `${q.does}. Ready every ${q.wait} seconds`,
+          ),
+        ),
       );
       const F = Object.keys(FINDS).filter((k) => s.found[k]);
       $('finds').replaceChildren(

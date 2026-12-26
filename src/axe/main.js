@@ -1,4 +1,4 @@
-import { Core, GOODS, BUILDS, UPS, FORESTS, SKILLS, ROAD, FW, FH, RAIL, DROP, GW, GH, fmt } from './core.js';
+import { Core, GOODS, BUILDS, UPS, FORESTS, SKILLS, ROAD, PRESTIGE, FW, FH, RAIL, DROP, GW, GH, fmt } from './core.js';
 import * as art from './art.js';
 import { Bot } from './bot.js';
 import { sfx, start as soundOn, setVolume } from './sound.js';
@@ -6,12 +6,18 @@ import { Binds, same } from '../binds.js';
 import { music, musicState } from '../music.js';
 import { volume, volumeState } from '../volume.js';
 import { touch, touchControls, touchAsMouse } from '../touch.js';
+import { leaderboard } from '../shared/leaderboard.js';
+import { withPrestige } from '../shared/ranks.js';
 const KEY = 'kirves-incremental',
-  VERSION = '0.04',
+  VERSION = '0.06',
   $ = (id) => document.getElementById(id),
   { TILE, TW, TH, GX, GY, TRAIL } = art,
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
-  money = (n) => '$' + fmt(n);
+  money = (n) => '$' + fmt(n),
+  // prestige makes halves, and those matter while the numbers are small
+  logs = (n) => (n < 100 ? String(+n.toFixed(1)) : fmt(n)),
+  times = (n) => (n < 100 ? String(+n.toFixed(2)) : fmt(n)),
+  badge = (n) => `<span class="badge" style="background-image:url(${art.url.slice})">${n}</span>`;
 const set = (e, t) => {
     if (e.textContent !== t) e.textContent = t;
   },
@@ -45,6 +51,7 @@ let g = new Core(saved || {}),
   saveT = 0,
   bannerT = 0,
   hold = false,
+  show = null, // the big moment of a prestige: every tree comes down
   begun = !!saved?.played,
   erase = 0;
 bot.spend = () => {};
@@ -61,7 +68,7 @@ const store = () => {
       /* storage may be blocked */
     }
 };
-const open = () => ['menu', 'pause', 'set', 'pick'].some((i) => !$(i).hidden);
+const open = () => !!show || ['menu', 'pause', 'set', 'pick', 'pres'].some((i) => !$(i).hidden);
 
 // ---------- view: everything is drawn small and then blown up, so pixels stay pixels ----------
 let S = 3,
@@ -203,6 +210,7 @@ function events(s, live) {
   s.events.length = 0;
 }
 const news = () => {
+  if (g.order === PRESTIGE.after) return 'You can prestige now, or play on';
   const n = Object.values(BUILDS)
     .filter((b) => b.after === g.order)
     .map((b) => b.name);
@@ -625,11 +633,12 @@ function labels(dt) {
 }
 function draw(dt) {
   shake = Math.max(0, shake - dt * 14);
-  if (playing) area === 'forest' ? forest(g, dt, true) : town(dt);
+  if (show) forest(show.s, dt, true);
+  else if (playing) area === 'forest' ? forest(g, dt, true) : town(dt);
   else forest(demo, dt, false);
   cx.imageSmoothingEnabled = false;
   cx.drawImage(buf, 0, 0, W * S, H * S);
-  if (playing) labels(dt);
+  if (playing && !show) labels(dt);
   if (wipe > 0) {
     wipe = Math.max(0, wipe - dt * 2.6);
     const k = wipe > 0.5 ? 1 : wipe * 2;
@@ -669,7 +678,8 @@ function input() {
 function frame(real) {
   const dt = Math.min(real, 0.05);
   clock += dt;
-  if (playing && !open()) {
+  if (show) timber(dt);
+  else if (playing && !open()) {
     g.step(dt, input());
     events(g, true);
     if (g.picks && !auto) showPick();
@@ -694,6 +704,57 @@ function tick(t) {
   const d = (t - prev) / 1000;
   prev = t;
   if (!hold && d > 0) frame(d);
+}
+// Prestige: a wave goes out from you and takes down the whole forest, then a young one grows in Pine Hills
+function again() {
+  const was = g.forest;
+  if (!g.again()) return sfx.no();
+  store();
+  $('pres').hidden = $('pause').hidden = true;
+  if (area !== 'forest') go('forest');
+  tool = card = null;
+  bits = [];
+  floats = [];
+  smoke = [];
+  keys.clear();
+  mouse.down = false;
+  for (const q of g.trees) q.grow = 0.45 + Math.random() * 0.4;
+  $('crown').innerHTML =
+    `${badge(g.prestige)}<b>Prestige ${g.prestige}</b><span>Every tree now gives ${times(g.more)} times the logs</span>`;
+  $('crown').className = '';
+  void $('crown').offsetWidth;
+  $('crown').className = 'go';
+  sfx.prestige();
+  cam.f = 0;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    show = { t: 0, s: new Core({ forest: was, open: was }) };
+    document.body.classList.add('show');
+    bits.push({ a: 'forest', ring: 520, x: g.p.x, y: g.p.y, t: 0, life: 1.5, c: '#fff3c4' });
+    if (opt.shake) shake = 6;
+  }
+  hud();
+}
+function timber(dt) {
+  const { s } = show,
+    p = s.p;
+  show.t += dt;
+  for (const q of s.trees)
+    if (s.up(q) && Math.hypot(q.x - p.x, q.y - p.y) < show.t * 330) {
+      s.fell(q, {});
+      q.dir = q.x >= p.x ? 1 : -1;
+      sfx.fall();
+    }
+  s.step(dt);
+  if (s.events.some((e) => e.t === 'land')) {
+    sfx.land();
+    if (opt.shake) shake = Math.max(shake, 3);
+  }
+  events(s, false);
+  if (show.t < 3.2) return;
+  show = null;
+  document.body.classList.remove('show');
+  wipe = 1;
+  cam.f = 0;
 }
 function go(a) {
   if (a === area) return;
@@ -764,7 +825,7 @@ FORESTS.forEach((F, i) => {
     sfx.whistle();
     wipe = 1;
     cam.f = 0;
-    if (g.open > was) banner(F.name, `Every tree here gives ${F.logs} logs. You need a sharper axe`);
+    if (g.open > was) banner(F.name, `Every tree here gives ${logs(g.logs(i))} logs. You need a sharper axe`);
     hud();
     store();
   };
@@ -829,7 +890,13 @@ function hud() {
   set($('cash'), money(g.money));
   const inc = g.income;
   set($('inc'), inc > 0.05 ? money(inc) + ' per second' : '');
-  set($('lvt'), `Chopping level ${g.lv}`);
+  set($('lvt'), (g.prestige ? 'Level ' : 'Chopping level ') + g.lv);
+  $('me').classList.toggle('has', g.prestige > 0);
+  if ($('bdg').dataset.n !== String(g.prestige)) {
+    $('bdg').dataset.n = g.prestige;
+    $('bdg').innerHTML = g.prestige ? badge(g.prestige) : '';
+  }
+  $('again').hidden = !g.canPrestige;
   $('xpb').style.width = Math.min(1, g.xp / g.xpNeed) * 100 + '%';
   $('low').hidden = !!tool;
   $('stop').hidden = !tool || !touch.on;
@@ -866,10 +933,10 @@ function hud() {
       set(
         b.children[1],
         i === g.forest
-          ? `${F.logs} logs a tree. You are here`
+          ? `${logs(g.logs(i))} logs a tree. You are here`
           : i <= g.open
-            ? `${F.logs} logs a tree`
-            : `${F.logs} logs a tree. Opens for ${money(F.cost)}`,
+            ? `${logs(g.logs(i))} logs a tree`
+            : `${logs(g.logs(i))} logs a tree. Opens for ${money(F.cost)}`,
       );
       b.classList.toggle('here', i === g.forest);
       b.classList.toggle('can', i > g.open && g.money >= F.cost);
@@ -969,6 +1036,23 @@ function list() {
     ? o.map((q) => `<li><b>${q.name} ${g.skills[q.id]}</b>${q.text(g.skills[q.id])}</li>`).join('')
     : '<li>None yet. Chop trees to level up and pick one.</li>';
 }
+function askAgain() {
+  if (!g.canPrestige) return;
+  const n = g.prestige + 1;
+  keys.clear();
+  mouse.down = false;
+  tool = card = null;
+  $('ptop').innerHTML = `${badge(n)}<h1>Prestige ${n}</h1>`;
+  set(
+    $('pwhat'),
+    `Start over with your skills. Every tree will give ${times(PRESTIGE.more ** n)} times the logs` +
+      (g.prestige ? `. Now it is ${times(g.more)}.` : '.'),
+  );
+  set($('pyes'), `Yes, start prestige ${n}`);
+  lockT = performance.now() + 500;
+  $('pres').hidden = false;
+  $('pno').focus({ preventScroll: true });
+}
 function begin() {
   soundOn();
   $('menu').hidden = $('pause').hidden = true;
@@ -1000,6 +1084,10 @@ function pause() {
   mouse.down = false;
   tool = null;
   list();
+  $('pline').hidden = !g.prestige;
+  $('pline').innerHTML =
+    `${badge(g.prestige)}<span>Prestige ${g.prestige}. Every tree gives ${times(g.more)} times the logs.</span>`;
+  $('pagain').hidden = !g.canPrestige;
   $('pause').hidden = false;
   $('resume').focus();
   store();
@@ -1058,6 +1146,15 @@ document.querySelectorAll('[data-tickets]').forEach(
       location.href = 'tickets.html';
     }),
 );
+// orders of this prestige. The list takes at most 100 of them
+const best = () => ({ main: withPrestige(g.prestige, Math.min(100, g.order)) });
+leaderboard({
+  game: 'axe',
+  title: 'Kirves Incremental',
+  buttons: document.querySelectorAll('[data-scores]'),
+  calm: () => (!$('menu').hidden || !$('pause').hidden) && $('set').hidden && $('pres').hidden,
+  best,
+});
 $('wipe').onclick = () => {
   if (!erase) {
     erase = 1;
@@ -1068,6 +1165,9 @@ $('wipe').onclick = () => {
   localStorage.removeItem(KEY);
   location.reload();
 };
+$('again').onclick = $('pagain').onclick = askAgain;
+$('pno').onclick = () => ($('pres').hidden = true);
+$('pyes').onclick = () => performance.now() > lockT && again();
 $('stop').onclick = () => {
   tool = card = null;
   hud();
@@ -1236,10 +1336,15 @@ addEventListener('keydown', (e) => {
     if (e.code === 'Tab') e.preventDefault();
     return;
   }
+  if (!$('pres').hidden) {
+    if (e.code === 'Escape' && !e.repeat) $('pres').hidden = true;
+    return;
+  }
   if (!$('pause').hidden) {
     if (e.code === 'Escape' && !e.repeat) begin();
     return;
   }
+  if (show) return e.preventDefault();
   if (!playing || e.ctrlKey || e.metaKey) return;
   if (e.code === 'Tab') {
     e.preventDefault();
@@ -1279,6 +1384,10 @@ window.__axe = {
     return g;
   },
   demo,
+  best,
+  get show() {
+    return show;
+  },
   frame,
   keys,
   mouse,

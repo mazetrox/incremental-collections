@@ -1,0 +1,19 @@
+{
+  "id": "liuku",
+  "name": "Seinäliukuja",
+  "about": "Slide along the walls of a neon city. The faster you go, the harder you hit the horde.",
+  "types": ["Roguelike", "Action", "Incremental"],
+  "view": "3D",
+  "version": "0.01",
+  "colour": "#1d4fe0",
+  "music": "lofi",
+  "choices": {
+    "audio": "general",
+    "buttons": "general",
+    "perks": "general",
+    "graphics": "general",
+    "saving": "general",
+    "menus": "general"
+  },
+  "manual": {}
+}

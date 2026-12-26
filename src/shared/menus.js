@@ -6,6 +6,8 @@ import { music, muteMusic, musicState } from '../music.js';
 import { touch, touchControls } from '../touch.js';
 import { volume, volumeState } from '../volume.js';
 import { ink } from './ink.js';
+import { leaderboard } from './leaderboard.js';
+import { RANKS } from './ranks.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -19,6 +21,7 @@ const $ = (id) => document.getElementById(id);
 // o.perks(): the Perks the player has now
 // o.frame(dt, playing): called for every picture, dt in seconds
 // o.graphics: { renderer, sun, scene, size, ... } for a 3D game, see graphics.js
+// o.best(): the record for the leaderboard as { main, extra }. What it means is in ranks.js
 // o.extra(el): puts the game's own settings at the top of the settings screen
 // o.started(): called when the game starts or continues
 export function menus(o) {
@@ -196,6 +199,17 @@ export function menus(o) {
   $('back').onclick = () => openSettings(false);
   document.querySelectorAll('[data-settings]').forEach((b) => (b.onclick = () => openSettings(true)));
   document.querySelectorAll('[data-home]').forEach((b) => (b.onclick = () => (location.href = 'index.html')));
+  if (o.best && RANKS[game.id]) {
+    const scores = document.querySelectorAll('[data-scores]');
+    scores.forEach((b) => (b.hidden = false));
+    leaderboard({
+      game: game.id,
+      title: game.name,
+      best: o.best,
+      calm: () => (at === 'start' || at === 'pause') && !settings,
+      buttons: scores,
+    });
+  }
   document.querySelectorAll('[data-tickets]').forEach((b) => (b.onclick = () => (location.href = 'tickets.html')));
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;

@@ -8,6 +8,8 @@ import { music, musicState } from '../music.js';
 import { graphics } from '../graphics.js';
 import { volume, volumeState } from '../volume.js';
 import { touch, touchControls } from '../touch.js';
+import { leaderboard } from '../shared/leaderboard.js';
+import { withPrestige } from '../shared/ranks.js';
 import {
   Core,
   NANOS,
@@ -19,45 +21,31 @@ import {
   CAP,
   BOSS_AT,
   fmt,
-  zero,
   upCost,
   xpFor,
-  levelInfo,
   rng,
+  bonus,
+  PRESTIGE,
+  prestigeAt,
+  canPrestige,
+  prestige,
+  openSave,
 } from './core.js';
 import { Fx, HUE } from './fx.js';
 import { sfx, start, setVolume } from './sound.js';
 import { Bot } from './bot.js';
-const VERSION = '0.09',
+const VERSION = '0.11',
   KEY = 'kite-the-swarm';
 const $ = (id) => document.getElementById(id),
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
   clock = (s) => ((s / 60) | 0) + ':' + String((s % 60) | 0).padStart(2, '0');
 
 // ---- save ----
-const save = {
-  credits: 0,
-  ups: zero(UPS),
-  skills: zero(SKILLS),
-  lv: 1,
-  xp: 0,
-  picks: 0,
-  level: 1,
-  top: 1,
-  best: 0,
-  runs: 0,
-  tips: 0,
-  shake: 100,
-  glow: true,
-};
+let old = null;
 try {
-  const o = JSON.parse(localStorage.getItem(KEY));
-  if (o) {
-    Object.assign(save, o);
-    save.ups = { ...zero(UPS), ...o.ups };
-    save.skills = { ...zero(SKILLS), ...o.skills };
-  }
+  old = JSON.parse(localStorage.getItem(KEY));
 } catch {}
+const save = openSave(old);
 // ---- buttons: 1-5 always work, and each nano has one more button you can choose ----
 const BTN = { Mouse0: 'Left click', Mouse2: 'Right click', Mouse1: 'Middle click', Space: 'Space' };
 for (const c of 'QWERTFGZXCV') BTN['Key' + c] = c;
@@ -294,6 +282,20 @@ const hands = [0.38, -0.38].map((z) => {
   hero.add(m);
   return m;
 });
+// a king wears a crown: it comes with the first prestige
+const crown = new THREE.Mesh(
+  mergeGeometries([
+    part(cyl(0.36, 0.33, 0.2, 10), '#a85e00'),
+    part(cyl(0.28, 0.28, 0.02, 10), '#3a1c00', 0, 0.11, 0),
+    ...[0, 1, 2, 3, 4].map((i) =>
+      part(cone(0.13, 0.46, 4), '#e09a10', Math.cos(i * 1.257) * 0.29, 0.28, Math.sin(i * 1.257) * 0.29),
+    ),
+  ]),
+  new THREE.MeshBasicMaterial({ vertexColors: true }), // its own light, so the lamp over the hero does not burn it white
+);
+crown.position.set(0.02, 2.75, 0);
+crown.scale.setScalar(2);
+hero.add(crown);
 scene.add(hero);
 const halo = new THREE.Mesh(
   new THREE.RingGeometry(1.05, 1.2, 48).rotateX(-Math.PI / 2),
@@ -359,7 +361,8 @@ const ray = new THREE.Raycaster(),
   V2 = new THREE.Vector2();
 function newRun() {
   start();
-  g = new Core({ level: save.level, ups: save.ups, skills: save.skills, lv: save.lv, xp: save.xp, picks: save.picks });
+  const { level, ups, skills, lv, xp, picks } = save;
+  g = new Core({ level, ups, skills, lv, xp, picks, prestige: save.prestige });
   fx.clear();
   shake = slow = burstN = endT = banked = 0;
   shown = save.credits;
@@ -383,7 +386,7 @@ function bank() {
   save.picks = g.picks;
   store();
 }
-const SCREENS = ['menu', 'pick', 'shop', 'set', 'pause'];
+const SCREENS = ['menu', 'pick', 'shop', 'set', 'pause', 'ask', 'glory'];
 function show(id) {
   for (const s of SCREENS) $(s).hidden = s !== id;
   mode = id || 'play';
@@ -392,6 +395,14 @@ function show(id) {
 }
 
 // ---- HUD ----
+const CROWN = '<svg viewBox="0 0 40 30"><path d="M3 5l9 9 8-13 8 13 9-9-4 18H7zM7 25h26v4H7z"/></svg>';
+function badges() {
+  crown.visible = save.prestige > 0;
+  for (const e of document.querySelectorAll('.crown')) {
+    e.hidden = !save.prestige;
+    e.innerHTML = CROWN + (e.closest('#hud') ? '' : 'Prestige ') + save.prestige;
+  }
+}
 $('bar').innerHTML = NANOS.map(
   (q, i) =>
     `<div class="slot" title="${q.about}"><svg viewBox="0 0 40 40">${['<path d="M23 3 9 23h9l-3 14 16-21h-9z"/>', '<circle cx="20" cy="20" r="6"/><path fill="none" stroke-width="3.5" d="M20 5a15 15 0 1 1-.1 0"/>', '<circle cx="14" cy="26" r="9"/><path d="M19 15 36 3 25 21z"/>', '<path fill="none" stroke-width="3.5" d="M20 3v34M5 11l30 18M35 11 5 29"/>', '<circle cx="20" cy="20" r="5"/><path fill="none" stroke-width="3.5" d="M20 6c10 0 15 8 13 15M20 34C10 34 5 26 7 19"/>'][i]}</svg><i></i><b>${q.name}</b><kbd></kbd><em>${q.cost}</em></div>`,
@@ -504,7 +515,7 @@ function hud(dt) {
   shown += (save.credits + g.credits - banked - shown) * Math.min(1, dt * 7);
   $('cred').textContent = fmt(shown + 0.5);
   $('xp').style.transform = `scaleX(${clamp(g.xp / xpFor(g.lv), 0, 1)})`;
-  $('lv').textContent = 'Power ' + g.lv;
+  $('lvt').textContent = 'Power ' + g.lv;
   $('clock').textContent = g.bossIn ? 'The Rockfather' : `Boss in ${clock(Math.max(0, BOSS_AT - g.t))}`;
   $('bb').hidden = !g.bossIn;
   $('bb').firstElementChild.style.transform = `scaleX(${g.over === 'win' ? 0 : g.bossHp})`;
@@ -837,8 +848,8 @@ function draw(dt, real) {
         );
       }
   const e = 1 - Math.exp(-real * 7);
-  if (mode === 'menu') {
-    const w = innerWidth > 900 ? 9 : 0;
+  if (mode === 'menu' || mode === 'glory') {
+    const w = innerWidth > 900 && mode === 'menu' ? 9 : 0;
     cc.x += (p.x - w - cc.x) * e;
     cc.z += (p.y - cc.z) * e;
   } else {
@@ -975,7 +986,7 @@ function frame(real) {
         if (endT > (g.over === 'win' ? 5.2 : 2.6)) finish();
       }
     }
-  } else if (mode === 'menu') {
+  } else if (mode === 'menu' || mode === 'glory') {
     g.p.hp = g.maxHp;
     const m = demo.play(g, dt);
     aim.x = g.p.x + m.x * -9;
@@ -1050,6 +1061,7 @@ function finish() {
   const win = g.over === 'win',
     first = win && save.level === save.top;
   if (first) save.top++;
+  save.high = Math.max(save.high, save.top);
   if (win) save.level = Math.min(save.top, save.level + 1);
   store();
   $('st').textContent = win ? 'Level cleared' : 'You got caught';
@@ -1062,6 +1074,8 @@ function finish() {
       : g.bossIn
         ? 'You reached the boss. A few upgrades and he is dead.'
         : 'Buy upgrades and try again. The first ones are cheap.';
+  if (first && save.top === prestigeAt(save.prestige) + 1)
+    $('sn').textContent += ` You can also take prestige ${save.prestige + 1} now. The button is next to the levels.`;
   openShop();
 }
 const VALUE = { dmg: 0.55, hp: 0.8, regen: 0.9 };
@@ -1080,7 +1094,7 @@ function openShop() {
     const n = save.ups[u.id],
       full = n >= u.max,
       c = upCost(u, n);
-    return `<button data-u="${u.id}" ${full || c > save.credits ? 'aria-disabled="true"' : ''} class="${tip === u ? 'tip' : ''}"><b>${u.name}${n ? ' ' + n : ''}</b><span>${u.text(n)}</span><span class="to">${full ? 'Maxed out' : 'Next: ' + u.text(n + 1)}</span><em>${full ? '' : fmt(c)}</em></button>`;
+    return `<button data-u="${u.id}" ${full || c > save.credits ? 'aria-disabled="true"' : ''} class="${tip === u ? 'tip' : ''}"><b>${u.name}${n ? ' ' + n : ''}</b><span>${u.text(n, save.prestige)}</span><span class="to">${full ? 'Maxed out' : 'Next: ' + u.text(n + 1, save.prestige)}</span><em>${full ? '' : fmt(c)}</em></button>`;
   }).join('');
   if (keep) document.querySelector(`[data-u=${keep}]`)?.focus();
   $('ssk').innerHTML = have() || '<li>None yet. Fill the yellow bar in a run to pick one.</li>';
@@ -1091,6 +1105,13 @@ function openShop() {
   $('sl').textContent = `Level ${save.level} of ${save.top} open`;
   $('sm').disabled = save.level < 2;
   $('sp').disabled = save.level >= save.top;
+  const open = canPrestige(save);
+  $('pres').hidden = !open;
+  $('pres').innerHTML = `${CROWN}Prestige ${save.prestige + 1}`;
+  $('plater').textContent =
+    open || (!save.prestige && save.top < 6)
+      ? ''
+      : `Clear level ${prestigeAt(save.prestige)} for prestige ${save.prestige + 1}.`;
   $('sbox').hidden = !g.over;
   $('st').hidden = false;
   if (!g.over) $('st').textContent = 'Upgrades';
@@ -1118,13 +1139,65 @@ $('sm').onclick = () => lvl(-1);
 $('sp').onclick = () => lvl(1);
 $('sgo').onclick = $('go').onclick = newRun;
 $('smenu').onclick = () => menu();
+// ---- prestige ----
+const percent = (v) => `+${Math.round((v - 1) * 100)}%`,
+  gains = (p) => {
+    const b = bonus(p),
+      now = (v) => (p > 1 ? ` <i>x${fmtBonus(v)} in all</i>` : '');
+    return [
+      [`x${PRESTIGE.dmg}`, 'damage', b.dmg],
+      [percent(PRESTIGE.hp), 'health', b.hp],
+      [percent(PRESTIGE.pay), 'credits', b.pay],
+      [percent(PRESTIGE.xp), 'power from kills', b.xp],
+    ].map(([a, what, all]) => `<li><b>${a}</b> ${what}${now(all)}</li>`);
+  },
+  fmtBonus = (v) => (v < 100 ? String(+v.toFixed(1)) : fmt(v)),
+  ready = () => performance.now() > lock;
+$('pres').onclick = () => {
+  if (!canPrestige(save)) return;
+  const n = save.prestige + 1,
+    waiting = save.picks ? ` and ${save.picks} waiting pick${save.picks > 1 ? 's' : ''}` : '';
+  $('at').innerHTML = `${CROWN}Prestige ${n}?`;
+  $('again').innerHTML =
+    `<li><b>Credits</b> ${fmt(save.credits)}</li><li><b>Upgrades</b> all of them</li><li><b>Levels</b> back to level 1</li>`;
+  $('stays').innerHTML =
+    `<li><b>Skills</b> all ${total()} levels</li><li><b>Power</b> ${save.lv}${waiting}</li><li><b>Records</b> level ${save.high}, ${save.best} kills</li><li><b>Settings</b></li>`;
+  $('gains').innerHTML = gains(n).join('');
+  lock = performance.now() + 500; // a double tap must not answer
+  show('ask');
+  $('ask').scrollTop = 0;
+};
+$('ano').onclick = openShop;
+$('ayes').onclick = () => {
+  if (mode !== 'ask' || !ready() || !prestige(save)) return;
+  store();
+  start();
+  demoRun();
+  badges();
+  $('gt').textContent = `Prestige ${save.prestige}`;
+  $('gc').innerHTML = CROWN;
+  $('gg').innerHTML = gains(save.prestige).join('');
+  lock = performance.now() + 900;
+  show('glory');
+  // the biggest nuke of all, from the king himself
+  const { x, y } = g.p,
+    c = g.open('finale', x, y, 4);
+  for (let k = 1; k <= 18; k++)
+    g.jobs.push({ at: g.t + 0.1 + k * 0.1, do: () => g.blast(x, y, k * 9, 1e30, c, 'finale', 14) });
+  shake = 1.2;
+  cc.set(x, 0, y);
+  sfx.meteor();
+  sfx.win();
+};
+$('ggo').onclick = () => ready() && newRun();
+$('gmenu').onclick = () => ready() && menu();
 function menu() {
   if (g.over || mode === 'shop') demoRun();
   $('hud').hidden = true;
   show('menu');
   $('go').textContent = `Start level ${save.level}`;
   $('ms').textContent = save.runs
-    ? `${fmt(save.credits)} credits, ${total()} skill levels. Best nuke: ${save.best} kills.`
+    ? `${fmt(save.credits)} credits, ${total()} skill levels. Best nuke: ${save.best} kills. Highest level: ${save.high}.`
     : '';
   $('mu').hidden = !save.runs;
 }
@@ -1144,6 +1217,13 @@ document.querySelectorAll('[data-tickets]').forEach(
       location.href = 'tickets.html';
     }),
 );
+leaderboard({
+  game: 'kite',
+  title: 'Kite-kuningas Incremental',
+  buttons: document.querySelectorAll('[data-scores]'),
+  calm: () => ['menu', 'shop', 'pause'].includes(mode),
+  best: () => ({ main: withPrestige(save.prestige, save.top), extra: save.best }),
+});
 function pause() {
   if (mode !== 'play') return;
   if (g.over) return;
@@ -1301,6 +1381,7 @@ addEventListener('keydown', (e) => {
     if (mode === 'play') pause();
     else if (mode === 'pause') show(null);
     else if (mode === 'set') $('sb').click();
+    else if (mode === 'ask') openShop();
     return;
   }
   if (mode === 'pick') {
@@ -1357,6 +1438,7 @@ function loop(t) {
   lastT = t;
   if (!hold && d > 0) frame(d);
 }
+badges();
 menu();
 requestAnimationFrame(loop);
 graphics({

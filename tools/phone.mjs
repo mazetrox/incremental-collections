@@ -153,6 +153,39 @@ const TESTS = {
       return { moved: b[0] - a[0] > 5, dodged, planted, paused: (await p.ev('__survivors.mode')) === 'pause' };
     },
   },
+  liuku: {
+    async play(p) {
+      await p.tap('#play');
+      await p.ready();
+      const a = await p.ev('[__game.g.p.x,__game.g.p.z]');
+      const yaw = await p.ev('__game.eye.yaw');
+      await p.down(1, 0.2, 0.7);
+      await p.move(1, 0.2, 0.3);
+      await wait(700);
+      await p.button('Jump', 100);
+      await wait(150);
+      const jumped = (await p.ev('__game.g.p.y')) > 0.3;
+      await p.shot('jump');
+      await p.up(1);
+      // an open street, so that no wall stops the dash
+      await p.ev('Object.assign(__game.g.p,{x:23,y:0,z:80,wall:null});__game.eye.yaw=0');
+      await p.button('Dash', 100);
+      const fast = (await p.ev('__game.g.speed')) > 12;
+      await p.down(2, 0.6, 0.3);
+      await p.move(2, 0.7, 0.32);
+      await p.up(2);
+      const turned = (await p.ev('__game.eye.yaw')) !== yaw;
+      // next to a tower, in the air
+      await p.ev(
+        `(()=>{const g=__game.g,b=g.city.boxes.find(b=>b.kind==='tower'&&b.d>25);Object.assign(g.p,{x:b.x+b.w/2+0.8,z:b.z+b.d/2-2,y:4,vx:-4,vz:-14,vy:3,ground:false});__game.eye.yaw=0})()`,
+      );
+      await wait(500);
+      const slid = await p.ev('!!__game.g.p.wall||__game.g.longest>3');
+      await p.shot('slide');
+      const b = await p.ev('[__game.g.p.x,__game.g.p.z]');
+      return { moved: Math.hypot(a[0] - b[0], a[1] - b[1]) > 2, jumped, fast, turned, slid };
+    },
+  },
   starter: {
     async play(p) {
       await p.tap('#play');

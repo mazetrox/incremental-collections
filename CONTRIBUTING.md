@@ -68,10 +68,11 @@ Try to work on different games at the same time.
 | Kite-kuningas         | `src/kite/`                                                                               |
 | Kirves                | `src/axe/`                                                                                |
 | Farm Survivors        | `src/survivors/`                                                                          |
+| Seinäliukuja          | `src/liuku/`                                                                              |
 | The Caves             | `caves/`                                                                                  |
 | Virus Wars            | `virus/index.html`                                                                        |
 | Start page            | `src/home/`                                                                               |
-| Visitor counter       | `counter/`                                                                                |
+| Visitors and scores   | `counter/`                                                                                |
 | Ticket list           | `tickets.html`                                                                            |
 | Starter for new games | `src/starter/`                                                                            |
 
@@ -79,6 +80,7 @@ Try to work on different games at the same time.
 
 - `src/binds.js`, `src/music.js`, `src/volume.js`, `src/graphics.js` and `src/touch.js` are used by several games.
 - `src/shared/` is used by every game made with `/new-game`.
+- `src/shared/leaderboard.js`, `ranks.js` and `names.js` are used by every game but Farm Survivors, and by the start page and `counter/`.
 - `src/world.js` and `src/sim.js` belong to Lapio, but Nyrkki uses a few parts of them.
 
 ## So we do not clash
@@ -115,4 +117,6 @@ Too messy? `git merge --abort` takes you back to where you were.
 - Player skills stay between runs, maps and levels. Never reset them.
 - Raise the game's version when you change it: `version` in `game.json`, or `VERSION` in the older games.
 - Do not break old saves.
+- Every game has its own achievements and its own leaderboard. Never copy them from another game.
+- The big leaderboard on the start page shows every game and who is winning it.
 - The project is public. Never add passwords or private things.

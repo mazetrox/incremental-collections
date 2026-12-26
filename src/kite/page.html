@@ -406,6 +406,11 @@
         font-size: 16px;
         color: #a9b8c3;
       }
+      html.touch #menu .ver {
+        right: 8px;
+        top: 3px;
+        font-size: 14px;
+      }
       #menu .pan {
         width: min(500px, calc(100vw / var(--fit, 1)));
         margin: 0;
@@ -435,8 +440,15 @@
       #go {
         font-size: 26px;
         padding: 16px 28px;
+      }
+      #first {
+        flex-shrink: 0;
+        gap: 18px;
         margin-bottom: 12px;
-        align-self: flex-start;
+      }
+      #first .crown {
+        margin: 0;
+        font-size: 22px;
       }
       #pick {
         background: #0a111a99;
@@ -648,6 +660,141 @@
       #pause .pan {
         width: min(700px, calc(96vw / var(--fit, 1)));
       }
+      .crown {
+        color: #ffd24a;
+        font-weight: 700;
+        margin-bottom: 14px;
+      }
+      .crown svg,
+      .royal svg,
+      #at svg {
+        height: 0.9em;
+        width: 1.2em;
+        margin-right: 0.35em;
+        vertical-align: -0.08em;
+        fill: currentColor;
+      }
+      #lv .crown {
+        margin-right: 0.7em;
+      }
+      .royal {
+        background: #ff8a3c;
+      }
+      button.royal:hover:enabled {
+        background: #ffa869;
+      }
+      #at svg {
+        color: #ffd24a;
+      }
+      #ask p {
+        max-width: none;
+      }
+      #glory button {
+        text-shadow: none;
+      }
+      #deal {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+      #deal > div {
+        background: #22354a;
+        padding: 16px 18px;
+      }
+      #deal .new {
+        background: #ffd24a;
+        color: #1a1505;
+      }
+      #deal ul,
+      #gg {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      #deal li {
+        padding: 3px 0;
+      }
+      #deal i,
+      #gg i {
+        font-style: normal;
+        opacity: 0.8;
+      }
+      #glory {
+        background: radial-gradient(#0a111a4d, #0a111ab3);
+        text-align: center;
+        text-shadow: 0 1px 6px #000;
+      }
+      #glory > div {
+        margin: auto;
+        padding: 16px;
+        width: min(860px, calc(96vw / var(--fit, 1)));
+      }
+      #gc svg {
+        width: 190px;
+        fill: #ffd24a;
+        display: block;
+        margin: 0 auto 6px;
+        filter: drop-shadow(0 0 30px #ff9a3a);
+        animation: crowned 1.1s both cubic-bezier(0.2, 1.2, 0.4, 1);
+      }
+      #gt {
+        font-size: clamp(60px, calc(10vw / var(--fit, 1)), 120px);
+        margin-bottom: 20px;
+        color: #ffd24a;
+        animation: st2 0.5s 0.55s both;
+      }
+      #glory p {
+        margin: 0 auto 18px;
+        font-size: 21px;
+      }
+      #gg {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+        margin-bottom: 22px;
+      }
+      #gg li {
+        background: #152332e6;
+        padding: 12px 10px;
+      }
+      #gg b {
+        display: block;
+        font-size: 34px;
+        line-height: 1.1;
+        color: #ffd24a;
+      }
+      #gg i {
+        display: block;
+        font-size: 16px;
+      }
+      #glory .row {
+        justify-content: center;
+      }
+      #ggo {
+        font-size: 24px;
+      }
+      @keyframes crowned {
+        0% {
+          opacity: 0;
+          transform: translateY(-260px) rotate(-25deg) scale(1.6);
+        }
+        60% {
+          opacity: 1;
+        }
+        100% {
+          transform: none;
+        }
+      }
+      @keyframes st2 {
+        0% {
+          opacity: 0;
+          transform: scale(1.8);
+        }
+        100% {
+          transform: none;
+        }
+      }
       @media (max-width: 860px) {
         #ssk {
           grid-template-columns: 1fr 1fr;
@@ -690,9 +837,25 @@
           font-size: 16px;
         }
       }
+      @media (max-height: 500px) {
+        #gc svg {
+          width: 110px;
+        }
+        #gt {
+          font-size: 64px;
+          margin-bottom: 8px;
+        }
+        #glory p {
+          margin-bottom: 12px;
+        }
+      }
       @media (prefers-reduced-motion: reduce) {
         #stamp.go {
           animation-timing-function: step-end;
+        }
+        #gc svg,
+        #gt {
+          animation: none;
         }
       }
       .mus {
@@ -797,6 +960,13 @@
         text-wrap: balance;
       }
       @media (orientation: portrait) {
+        #deal {
+          grid-template-columns: 1fr;
+          gap: 8px;
+        }
+        #gg {
+          grid-template-columns: 1fr 1fr;
+        }
         html.touch .v,
         html.touch #sta {
           bottom: auto;
@@ -827,7 +997,7 @@
         <div id="clock"></div>
         <div class="b" id="bb" hidden><i></i></div>
         <div class="b"><i id="xp"></i></div>
-        <div id="lv"></div>
+        <div id="lv"><span class="crown"></span><span id="lvt"></span></div>
       </div>
       <div id="tip" hidden></div>
       <div id="cast" hidden><i></i></div>
@@ -852,10 +1022,11 @@
           more you kill at once, the more every kill pays.
         </p>
         <p id="ms"></p>
-        <button id="go"></button>
+        <div class="row" id="first"><button id="go"></button><span class="crown"></span></div>
         <div class="row">
           <button class="g" id="mu">Upgrades</button><button class="g" id="mset">Settings</button
-          ><button class="g" id="all">All games</button><button class="g" data-tickets>Tickets</button>
+          ><button class="g" data-scores>Leaderboard</button><button class="g" id="all">All games</button
+          ><button class="g" data-tickets>Tickets</button>
         </div>
         <p class="only-touch">
           <b>Left thumb:</b> run. Push far out to sprint. <b>Right thumb:</b> the five nanos. They find a target by
@@ -874,19 +1045,20 @@
       <div class="pan">
         <div class="ver"></div>
         <h1 id="st"></h1>
+        <div class="crown"></div>
         <div id="sbox">
           <div id="sr"></div>
           <p id="sn"></p>
         </div>
         <div id="sh">
-          <h2>Upgrades you keep forever</h2>
+          <h2>Upgrades for every run</h2>
           <div id="sc"></div>
         </div>
         <div id="ups"></div>
         <div class="row">
           <button id="sgo"></button><button class="g" id="sm" aria-label="Easier level">&minus;</button
           ><span id="sl"></span><button class="g" id="sp" aria-label="Harder level">+</button
-          ><button class="g" id="smenu">Menu</button>
+          ><button id="pres" class="royal"></button><button class="g" id="smenu">Menu</button><span id="plater"></span>
         </div>
         <h2>Skills you keep forever</h2>
         <p id="swait"></p>
@@ -901,9 +1073,42 @@
         <ul id="psk"></ul>
         <div class="row">
           <button id="pgo">Keep running</button><button class="g" id="pset">Settings</button
-          ><button class="g" id="pend">End run and upgrade</button><button class="g" id="pall">All games</button
-          ><button class="g" data-tickets>Tickets</button>
+          ><button class="g" id="pend">End run and upgrade</button><button class="g" data-scores>Leaderboard</button
+          ><button class="g" id="pall">All games</button><button class="g" data-tickets>Tickets</button>
         </div>
+      </div>
+    </div>
+    <div id="ask" class="scr" hidden>
+      <div class="pan">
+        <h1 id="at"></h1>
+        <p>You start again from level 1, but stronger for good.</p>
+        <div id="deal">
+          <div>
+            <h2>Starts over</h2>
+            <ul id="again"></ul>
+          </div>
+          <div>
+            <h2>Stays yours</h2>
+            <ul id="stays"></ul>
+          </div>
+          <div class="new">
+            <h2>You get</h2>
+            <ul id="gains"></ul>
+          </div>
+        </div>
+        <p>Are you sure? You can also keep playing as you are. This choice stays open.</p>
+        <div class="row">
+          <button class="royal" id="ayes">Yes, start over</button><button class="g" id="ano">Not now</button>
+        </div>
+      </div>
+    </div>
+    <div id="glory" class="scr" hidden>
+      <div>
+        <div id="gc"></div>
+        <h1 id="gt"></h1>
+        <p>All hail the kite king. Your skills came with you.</p>
+        <ul id="gg"></ul>
+        <div class="row"><button id="ggo">Start level 1</button><button class="g" id="gmenu">Menu</button></div>
       </div>
     </div>
     <div id="set" class="scr" hidden>

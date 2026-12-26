@@ -13,6 +13,7 @@ Find out these things. Skip what the person has already told you, and ask the re
 
 - What does the player do, and what grows?
 - The name of the game
+- What its leaderboard ranks. It is only for this game, so suggest two or three things that fit it, such as the longest time or the highest level
 
 Then these two **must** be asked with the question tool, both in one go. Skip one only if the person has already said it. Never guess them:
 
@@ -21,6 +22,8 @@ Then these two **must** be asked with the question tool, both in one go. Skip on
    - 2D: flat, like Kirves
    - 2.5D: 3D graphics seen from above or the side, like Kite-kuningas
    - 3D: the player moves and looks around in a 3D world, like Nyrkki
+
+Achievements are unique too. Suggest five to ten that only make sense in this game, and never copy them from another one.
 
 Let the type steer the rest of the plan. Idle: it keeps earning while the player is away. Roguelike: every run is different, but picked skills still stay for good. A type that is not in `TYPES` in `tools/games.mjs` is added there.
 
@@ -52,14 +55,15 @@ These hold for manual parts too, so do not ask about them: skills are never rese
 
 ## 3. Show the plan
 
-In a few lines: the idea, what the first version has, and the choices. Keep the first version small enough to try soon. Wait for a yes.
+In a few lines: the idea, what the first version has, the choices, the achievements, and what the leaderboard ranks. Keep the first version small enough to try soon. Wait for a yes.
 
 ## 4. Make it
 
 1. `git switch main`, `git pull`, `git switch -c <folder>`
 2. `npm run new-game -- <folder> "<Name>" "#colour"` copies the starter and adds the game to the ticket lists. Pick a colour that no other game uses. The folder name can never change after release, because saves use it.
 3. In `src/<folder>/game.json` write `about`, `types`, `view`, `choices`, and under `manual` one line for each manual part: how it works and why. Example: `"manual": { "perks": "A skill tree, because the order of skills is the whole game" }`
-4. Write the rules in `core.js`, then `main.js`, then `checks.js`. Replace the crystals of the starter completely. The new game should have its own look, sounds and skills, not a recoloured starter.
+4. Add the game to `src/shared/ranks.js`: what its leaderboard ranks, and what is possible. `best` in `main.js` gives the record. `npm test` fails until the line is there. The score server needs no update for a new game
+5. Write the rules in `core.js`, then `main.js`, then `checks.js`. Replace the crystals of the starter completely. The new game should have its own look, sounds and skills, not a recoloured starter.
 
 What the checks need from `core.js`:
 

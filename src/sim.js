@@ -4,7 +4,8 @@ export const N = 161,
   HALF = 40,
   RHO = 2.2;
 export const HOPPER = { x: 0, z: 41 },
-  DOCK = { x: 11, z: 41 };
+  DOCK = { x: 11, z: 41 },
+  MARKET = { x: 39, z: 38, r: 12 }; // the barn where the player sells ore. r: how close is close enough
 export const MATS = [
   { name: 'Gravel', price: 10, color: [0.47, 0.42, 0.35] },
   { name: 'Stone', price: 18, color: [0.42, 0.43, 0.45] },
@@ -13,6 +14,8 @@ export const MATS = [
   { name: 'Copper', price: 130, color: [0.13, 0.42, 0.34] },
   { name: 'Gold', price: 500, color: [0.95, 0.62, 0.12] },
 ];
+// Gravel and stone sell by themselves. Everything from here on is ore, and it waits until the player sells it
+export const ORE = 2;
 // power = tonnes per hit, chunk = tonnes that break loose when the crack is full
 export const TOOLS = [
   { name: 'Pickaxe', power: 0.8, every: 0.42, r: 1, reach: 5, chunk: 14 },
@@ -178,6 +181,16 @@ export const BLAST_FROM = 5,
   BLAST_LATE = 2;
 export const blastStep = (hill) => (hill <= BLAST_FROM ? 1 : hill <= BLAST_END ? BLAST_STEP : BLAST_LATE);
 export const DRIVE_ODDS = 0.05;
+// Prestige: after this hill the player may start again from hill 1, stronger for good. Nobody has to.
+// Skills, strikes and records stay. Money and upgrades start over. money and blast: how many times bigger each prestige makes them
+export const PRESTIGE = { hill: 15, money: 2, blast: 1.5 };
+// Help from the sky. It opens on a hill, stays for good, and can be used again when the timer is at 0.
+// share: how much of the whole hill it takes. at: seconds until it lands
+export const STRIKES = {
+  air: { name: 'Airstrike', hill: 5, wait: 45, share: 0.15, at: 3.2, does: 'Planes blow up 15% of the hill' },
+  nuke: { name: 'Atom bomb', hill: 10, wait: 180, share: 0.5, at: 4.6, does: 'One bomb takes half of the hill' },
+};
+export const nextStrike = (hill) => Object.keys(STRIKES).find((id) => STRIKES[id].hill > hill);
 const hash = (x, y) => {
   const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
   return s - Math.floor(s);
@@ -232,6 +245,8 @@ export class Sim {
       up: { ...Object.fromEntries(UPS.map((u) => [u.id, 0])), ...keep.up },
       skills: { ...newSkills(), ...keep.skills },
       stock: zeros(),
+      ore: keep.ore || zeros(), // tonnes that are not sold yet
+      sales: keep.sales || 0,
       cleared: false,
       picks: keep.picks || 0,
       offer: null,
@@ -240,7 +255,12 @@ export class Sim {
       found: {},
       drives: keep.drives || 0,
       best: 0,
+      wait: { air: 0, nuke: 0, ...keep.wait }, // seconds until each strike is ready
+      used: { air: 0, nuke: 0, ...keep.used },
+      prestige: keep.prestige || 0,
+      high: keep.high || 0, // the highest hill before the last prestige
     };
+    this.strikes = []; // on their way now
     this.s.sticks = this.maxSticks;
     this.finds = this.hide();
     this.crack = { x: 0, z: 0, v: 0 };
@@ -259,17 +279,33 @@ export class Sim {
     this.left = this.total;
     this.sync();
   }
-  // skills that were not picked yet come along too
-  next() {
+  // what is the player's for good. Skills that were not picked yet come along too
+  get mine() {
     const s = this.s;
-    return new Sim({
-      hill: this.hill + 1,
-      money: s.money,
-      up: s.up,
+    return {
       skills: s.skills,
       drives: s.drives,
       picks: -this.owed,
-    });
+      wait: this.waits,
+      used: s.used,
+      prestige: s.prestige,
+      high: this.high,
+      sales: s.sales,
+    };
+  }
+  next() {
+    const { money, up, ore } = this.s;
+    return new Sim({ ...this.mine, hill: this.hill + 1, money, up, ore });
+  }
+  // the highest hill ever
+  get high() {
+    return Math.max(this.hill, this.s.high);
+  }
+  get canPrestige() {
+    return this.hill > PRESTIGE.hill || (this.hill === PRESTIGE.hill && this.s.cleared);
+  }
+  prestige() {
+    return this.canPrestige ? new Sim({ ...this.mine, prestige: this.s.prestige + 1 }) : null;
   }
   hide() {
     const list = [
@@ -333,7 +369,7 @@ export class Sim {
     return BLAST_STEP ** Math.max(0, this.hill - late - BLAST_FROM) * BLAST_LATE ** late;
   }
   get blast() {
-    return 55 * 1.3 ** this.L('dyn') * this.boost;
+    return 55 * 1.3 ** this.L('dyn') * this.boost * PRESTIGE.blast ** this.s.prestige;
   }
   get maxSticks() {
     return 3 + this.K('stick');
@@ -475,7 +511,7 @@ export class Sim {
     return Math.exp(m.w) * (m.boomT > 0 ? m.boom : 1);
   }
   price(i) {
-    return MATS[i].price * 1.2 ** this.L('crush') * this.mult(i);
+    return MATS[i].price * 1.2 ** this.L('crush') * this.mult(i) * PRESTIGE.money ** this.s.prestige;
   }
   cash(v) {
     this.s.money += v;
@@ -483,13 +519,47 @@ export class Sim {
     this.sold += v;
     return v;
   }
+  // Pays for gravel and stone, and puts the ore away. mul: a smashed chunk gives more of both
   pay(a, mul = 1) {
     let v = 0;
     a.forEach((q, i) => {
-      v += q * this.price(i);
+      if (i < ORE) v += q * this.price(i);
+      else this.s.ore[i] += q * mul;
       this.s.stock[i] += q;
     });
     return this.cash(v * mul);
+  }
+  // What the market pays now. pct: 100 is the normal price. good: 100 or more, so it is time to sell
+  // value: of all the ore, green: of the ore with a good price, sell: is there any of that
+  quote() {
+    const rows = [];
+    let value = 0,
+      green = 0;
+    for (let i = ORE; i < MATS.length; i++) {
+      const pct = Math.round(this.mult(i) * 100),
+        t = this.s.ore[i],
+        v = t * this.price(i),
+        good = pct >= 100;
+      value += v;
+      if (good) green += v;
+      rows.push({ i, name: MATS[i].name, price: this.price(i), pct, good, t, v, boom: Math.max(0, this.mk[i].boomT) });
+    }
+    return { rows, value, green, sell: green >= 1 };
+  }
+  // Sells these ores, or all of them
+  sell(list = this.quote().rows.map((q) => q.i)) {
+    let v = 0;
+    for (const i of list) {
+      if (!(i >= ORE) || !this.s.ore[i]) continue;
+      v += this.s.ore[i] * this.price(i);
+      this.s.ore[i] = 0;
+    }
+    if (!v) return 0;
+    this.s.sales++;
+    this.s.money += v;
+    this.s.earned += v;
+    this.events.push({ t: 'sold', v });
+    return v;
   }
   // ---------- you ----------
   size(t) {
@@ -646,9 +716,152 @@ export class Sim {
     }
     return q;
   }
+  // ---------- airstrike and atom bomb ----------
+  has(id) {
+    return this.high >= STRIKES[id].hill;
+  }
+  // The timers to keep. A strike that has not landed yet can be called again
+  get waits() {
+    const w = { ...this.s.wait };
+    for (const o of this.strikes) if (o.id === 'nuke' || o.bombs.length === 12) w[o.id] = 0;
+    return w;
+  }
+  // the middle of the rock that is left
+  middle() {
+    let x = 0,
+      z = 0,
+      q = 0;
+    for (let k = 0; k < N * N; k++) {
+      const h = this.h[k];
+      if (!h) continue;
+      q += h;
+      x += h * ((k % N) * CELL - HALF);
+      z += h * (((k / N) | 0) * CELL - HALF);
+    }
+    return q ? { x: x / q, z: z / q } : { x: 0, z: 0 };
+  }
+  call(id) {
+    const s = this.s;
+    if (!this.has(id) || s.wait[id] > 0 || s.cleared) return false;
+    const { wait, at } = STRIKES[id],
+      { x, z } = this.middle(),
+      a = rnd() * 6.283,
+      o = { id, x, z, a, t: 0, bombs: [] };
+    s.wait[id] = wait;
+    s.used[id]++;
+    if (id === 'air') {
+      o.due = this.total * STRIKES.air.share;
+      // three planes with four bombs each
+      for (let i = 0; i < 12; i++) {
+        const side = ((i % 3) - 1) * 9,
+          on = (((i / 3) | 0) - 1.5) * 9,
+          b = { x: x + Math.cos(a) * on - Math.sin(a) * side, z: z + Math.sin(a) * on + Math.cos(a) * side };
+        if (this.height(b.x, b.z) < 1) Object.assign(b, this.pick(x, z, 40));
+        o.bombs.push({ ...b, at: at + on / 30 + (i % 3) * 0.09 });
+      }
+      o.bombs.sort((p, q) => p.at - q.at);
+    }
+    this.strikes.push(o);
+    this.events.push({ t: 'call', id, o });
+    return true;
+  }
+  fly(dt) {
+    const w = this.s.wait;
+    for (const id in STRIKES) w[id] = Math.max(0, w[id] - dt);
+    for (const o of [...this.strikes]) {
+      o.t += dt;
+      if (o.id === 'nuke') {
+        if (o.t < STRIKES.nuke.at) continue;
+        this.nuke(o);
+        this.strikes.splice(this.strikes.indexOf(o), 1);
+        continue;
+      }
+      while (o.bombs.length && o.t >= o.bombs[0].at) {
+        const b = o.bombs.shift();
+        this.bomb(o, b.x, b.z, o.due / (o.bombs.length + 1));
+      }
+      if (o.bombs.length) continue;
+      this.strikes.splice(this.strikes.indexOf(o), 1);
+      // what did not fit where the bombs fell
+      for (let i = 0; i < 12 && o.due > this.total * 0.002; i++) {
+        const b = this.pick(o.x, o.z, 40);
+        if (!b) break;
+        this.bomb(o, b.x, b.z, o.due);
+      }
+    }
+  }
+  bomb(o, x, z, t) {
+    const y = this.height(x, z),
+      r = this.size(t),
+      got = this.dig(x, z, Math.max(2, r * 1.6), t),
+      q = sum(got);
+    o.due -= q;
+    if (q < 0.01) return;
+    const v = this.pay(got.map((m) => m * 0.94));
+    for (let i = 0; i < 2; i++) {
+      const a = rnd() * 6.283,
+        w = 4 + rnd() * 6;
+      this.throwChunk(
+        got.map((m) => m * 0.03),
+        x,
+        y,
+        z,
+        Math.cos(a) * w,
+        8 + rnd() * 5,
+        Math.sin(a) * w,
+      );
+    }
+    this.events.push({ t: 'boom', x, y, z, r, m: got, v, main: true, air: true });
+  }
+  // One crater, as wide as it takes to get half of the hill
+  nuke({ x, z }) {
+    const want = Math.min(this.mass(), this.total * STRIKES.nuke.share) / this.cm,
+      far = (k) => Math.hypot((k % N) * CELL - HALF - x, ((k / N) | 0) * CELL - HALF - z),
+      gone = (d, R) => Math.max(0, Math.min(1, (R * 1.25 - d) / (R * 0.5))), // all of it in the middle, less at the edge
+      got = zeros(),
+      y = this.height(x, z);
+    let a = 0,
+      b = 120;
+    for (let n = 0; n < 18; n++) {
+      const R = (a + b) / 2;
+      let q = 0;
+      for (let k = 0; k < N * N; k++) if (this.h[k]) q += this.h[k] * gone(far(k), R);
+      if (q < want) a = R;
+      else b = R;
+    }
+    for (let k = 0; k < N * N; k++) {
+      if (!this.h[k]) continue;
+      const d = this.h[k] * gone(far(k), b);
+      if (!d) continue;
+      // half of it from the top layer and half from deeper, so the good rock pays too
+      got[this.mat(k, this.h[k])] += (d / 2) * this.cm;
+      got[this.mat(k, this.h[k] - d / 2)] += (d / 2) * this.cm;
+      this.h[k] -= d;
+      this.dirty[k] = 1;
+    }
+    this.anyDirty = true;
+    this.left = Math.max(0, this.left - sum(got));
+    const v = this.pay(got.map((m) => m * 0.95));
+    for (let i = 0; i < 10; i++) {
+      const c = (i / 10) * 6.283 + rnd() * 0.4,
+        w = 9 + rnd() * 9;
+      this.throwChunk(
+        got.map((m) => m * 0.005),
+        x + Math.cos(c) * b * 0.6,
+        y + 2,
+        z + Math.sin(c) * b * 0.6,
+        Math.cos(c) * w,
+        12 + rnd() * 8,
+        Math.sin(c) * w,
+      );
+    }
+    this.events.push({ t: 'nuke', x, y, z, r: b, m: got, v });
+  }
   // ---------- hidden things ----------
   worth(share) {
-    return this.total * share * 45 * 1.2 ** this.L('crush') * (1 + 0.5 * this.K('nose'));
+    return (
+      this.total * share * 45 * 1.2 ** this.L('crush') * (1 + 0.5 * this.K('nose')) * PRESTIGE.money ** this.s.prestige
+    );
   } // a share of what the whole hill is worth
   check() {
     for (const f of this.finds) {
@@ -804,6 +1017,7 @@ export class Sim {
           });
         }
     }
+    this.fly(dt);
     for (let i = this.queue.length - 1; i >= 0; i--) {
       const q = this.queue[i];
       if ((q.t -= dt) <= 0) {
@@ -869,10 +1083,10 @@ export class Sim {
     });
     if ((this.newsT -= dt) <= 0) {
       this.newsT = 60 + rnd() * 40;
-      const i = (rnd() * MATS.length) | 0;
+      const i = ORE + ((rnd() * (MATS.length - ORE)) | 0);
       this.mk[i].boom = 3;
-      this.mk[i].boomT = 30;
-      this.events.push({ t: 'news', text: `${MATS[i].name} shortage: 3x the price for 30 seconds` });
+      this.mk[i].boomT = 40; // long enough to run to the market
+      this.events.push({ t: 'news', text: `${MATS[i].name} shortage: 3x the price for 40 seconds` });
     }
   }
   roll(c, dt) {
@@ -922,14 +1136,20 @@ export class Sim {
     let b = '',
       u = new Uint8Array(q.buffer);
     for (let i = 0; i < u.length; i += 4096) b += String.fromCharCode(...u.subarray(i, i + 4096));
-    const w = [...this.chunks.map((c) => c.m), ...this.workers.filter((w) => w.load).map((w) => w.load)].reduce(
-      (a, m) => a + m.reduce((p, v, i) => p + v * this.price(i), 0),
-      0,
-    ); // rock still in the air is paid out
+    // rock still in the air is paid out, and its ore is put away
+    const ore = [...this.s.ore];
+    let w = 0;
+    for (const m of [...this.chunks.map((c) => c.m), ...this.workers.filter((w) => w.load).map((w) => w.load)])
+      m.forEach((q, i) => (i < ORE ? (w += q * this.price(i)) : (ore[i] += q)));
     return JSON.stringify({
       v: 2,
       hill: this.hill,
-      s: { ...this.s, money: this.s.money + w },
+      s: {
+        ...this.s,
+        money: this.s.money + w,
+        ore,
+        wait: this.waits,
+      },
       finds: this.finds,
       h: btoa(b),
     });

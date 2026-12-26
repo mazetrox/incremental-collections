@@ -1,6 +1,9 @@
 import * as THREE from 'three';
-import { Sim, HOPPER, HALF, FINDS } from './sim.js';
+import { Sim, HOPPER, HALF, FINDS, STRIKES, PRESTIGE, MARKET } from './sim.js';
 import { World, Actors, merged, box, cyl, paint, matColor } from './world.js';
+import { StrikeShow } from './strikes.js';
+import { Signs } from './signs.js';
+import { Market } from './market.js';
 import { UI, fmt } from './ui.js';
 import * as audio from './audio.js';
 import { Binds, same } from './binds.js';
@@ -8,9 +11,11 @@ import { music, muteMusic, musicState } from './music.js';
 import { graphics } from './graphics.js';
 import { volume, volumeState } from './volume.js';
 import { touch, touchControls } from './touch.js';
+import { withPrestige } from './shared/ranks.js';
+import { leaderboard } from './shared/leaderboard.js';
 
 const KEY = 'move-the-mountain-2',
-  VERSION = '0.11',
+  VERSION = '0.15',
   START = { x: -4, z: 37 },
   $ = (id) => document.getElementById(id),
   canvas = $('view'),
@@ -34,14 +39,17 @@ try {
 }
 const world = new World(canvas);
 let actors = new Actors(world.scene);
+const show = new StrikeShow(world),
+  signs = new Signs(world),
+  market = new Market(world);
 
 // ---------- player ----------
 const P = { x: START.x, y: 0, z: START.z, vy: 0, yaw: 0, pitch: 0.05, bob: 0, swing: 1, cool: 0, moving: false };
 const keys = new Set(),
   B = new Binds({
     store: 'mountain-buttons',
-    actions: ['Dig', 'Dynamite', 'Jump', 'Run'],
-    def: ['Mouse0', 'Mouse2', 'Space', 'ShiftLeft'],
+    actions: ['Dig', 'Dynamite', 'Jump', 'Run', 'Airstrike', 'Atom bomb', 'Sell ore'],
+    def: ['Mouse0', 'Mouse2', 'Space', 'ShiftLeft', 'KeyQ', 'KeyE', 'KeyF'],
     keys,
     list: $('binds'),
     note: $('bnote'),
@@ -191,13 +199,45 @@ function throwStick() {
   }
   P.swing = 0;
 }
+function strike(id) {
+  const q = STRIKES[id];
+  if (sim.call(id)) return save();
+  sfx.no();
+  if (sim.s.cleared) return;
+  ui.toast(sim.has(id) ? `${q.name} is ready in ${Math.ceil(sim.s.wait[id])} s` : `${q.name} opens at hill ${q.hill}`);
+}
+const atMarket = () => Math.hypot(P.x - MARKET.x, P.z - MARKET.z) < MARKET.r;
+function trade() {
+  if (sim.s.cleared) return;
+  if (!atMarket()) {
+    sfx.no();
+    return ui.toast('Go to the market to sell your ore');
+  }
+  keys.clear();
+  ui.openMarket();
+  document.exitPointerLock?.();
+}
+// the first time on a hill that opens one
+function news() {
+  const id = Object.keys(STRIKES).find((id) => sim.has(id) && !sim.s.used[id] && STRIKES[id].hill === sim.hill);
+  if (!id) return;
+  sfx.find();
+  ui.stamp(STRIKES[id].name + '!', STRIKES[id].does, true);
+}
+const calmly = matchMedia('(prefers-reduced-motion: reduce)');
 function events() {
   for (const e of sim.events) {
     const y = e.y ?? (e.x == null ? 0 : sim.height(e.x, e.z)),
       k = e.r ? Math.min(1, e.r / 5) : 0;
     if (e.t === 'chip') world.burst(e.x, y, e.z, e.m, e.big ? 14 : 3, e.big ? 1.5 : 0.6);
-    else if (e.t === 'news') ui.toast(e.text);
-    else if (e.t === 'crack') {
+    else if (e.t === 'news') {
+      sfx.find();
+      ui.toast(e.text);
+    } else if (e.t === 'sold') {
+      sfx.sold();
+      ui.float('+' + fmt(e.v), '#7dff9b', true);
+      save();
+    } else if (e.t === 'crack') {
       sfx.crack(k);
       world.burst(e.x, y, e.z, e.m, 34, 1 + e.r * 0.5);
       shake = Math.max(shake, 0.5 * near(e.x, e.z) + 0.1);
@@ -209,8 +249,23 @@ function events() {
       world.burst(e.x, e.y, e.z, e.m, e.mul > 1 ? 40 : 18, 0.9 + e.r * 0.4);
       if (e.mul > 1) {
         sfx.smash(k);
-        ui.float('+' + fmt(e.v) + (e.mul === 2 ? '  2x' : ''), '#ffc93c', true);
+        ui.float(e.v < 1 ? `Ore ${e.mul}x` : `+${fmt(e.v)}  ${e.mul}x`, '#ffc93c', true);
       } else if (e.v > 0) floatV += e.v;
+    } else if (e.t === 'call') {
+      show.call(e.o);
+      e.id === 'nuke' ? sfx.nukeCall(STRIKES.nuke.at) : sfx.planes(STRIKES.air.at);
+      ui.stamp(
+        e.id === 'nuke' ? 'Take cover!' : 'Airstrike!',
+        e.id === 'nuke' ? 'The atom bomb is falling' : 'Here come the planes',
+      );
+    } else if (e.t === 'nuke') {
+      sfx.nuke();
+      show.nuke(e);
+      pickT = Math.max(pickT, 6); // first a good look at the cloud
+      ui.flash(calmly.matches ? 0.35 : 1);
+      shake = calmly.matches ? 0.6 : 2.6;
+      if (P.vy <= 0) P.vy = 7;
+      ui.float('+' + fmt(e.v), '#ffc93c', true);
     } else if (e.t === 'boom') {
       sfx.boom(!e.main);
       // on heavy hills a blast digs less, so every dynamite level makes at least the fire bigger
@@ -281,6 +336,14 @@ function lock() {
     /* falls back to look-without-lock */
   }
 }
+// Who has never sold anything first sees where the market is, and then the hill. The mouse and thumbs work all the time
+let tour = null; // { t, turn: how much is left to turn }
+function showMarket() {
+  const a = Math.atan2(P.x - MARKET.x, P.z - MARKET.z);
+  tour = { t: 0, turn: P.yaw - a };
+  P.yaw = a;
+  P.pitch = 0.2;
+}
 function begin() {
   pickT = 1;
   audio.start();
@@ -296,6 +359,7 @@ const ui = new UI({
   play(fresh) {
     if (fresh) swap(new Sim());
     begin();
+    if (!sim.s.sales) showMarket();
   },
   resume: begin,
   closePanel() {
@@ -306,6 +370,19 @@ const ui = new UI({
     swap(sim.next());
     save();
     begin();
+    news();
+  },
+  prestige() {
+    const s = sim.prestige();
+    if (!s) return;
+    swap(s);
+    save();
+    begin();
+    pickT = 4; // first the big moment
+    sfx.rise();
+    ui.flash(calmly.matches ? 0.3 : 0.8);
+    ui.stamp('Prestige ' + sim.s.prestige, `All rock pays ${PRESTIGE.money ** sim.s.prestige}x as much`, true);
+    for (let i = 0; i < 4; i++) world.burst(P.x - 6 + i * 4, 1, P.z - 9, [0, 0, 0, 0, 0, 1], 60, 2.4);
   },
 });
 document.querySelectorAll('[data-all]').forEach(
@@ -315,6 +392,13 @@ document.querySelectorAll('[data-all]').forEach(
     }),
 ); // pausing has already saved
 document.querySelectorAll('[data-tickets]').forEach((b) => (b.onclick = () => (location.href = 'tickets.html')));
+leaderboard({
+  game: 'mountain',
+  title: 'Lapio Incremental',
+  buttons: document.querySelectorAll('[data-scores]'),
+  calm: () => ['start', 'pause', 'cleared'].some((id) => !$(id).hidden) && $('set').hidden,
+  best: () => ({ main: withPrestige(sim.s.prestige, sim.hill) }),
+});
 function pause() {
   if (!playing) return;
   playing = false;
@@ -346,6 +430,9 @@ touchControls({
     { name: 'Dig', code: 'Digit1' },
     { name: 'Dynamite', code: 'Digit2' },
     { name: 'Jump', code: 'Digit3' },
+    { el: $('air'), code: 'Digit5' },
+    { el: $('nuke'), code: 'Digit6' },
+    { el: $('sellb'), code: 'Digit7' },
   ],
   run: 'Digit4',
   menu: [
@@ -357,6 +444,9 @@ touchControls({
 });
 function press(c) {
   if (B.of(c) === 1 || (c === 'KeyG' && B.of(c) < 0)) throwStick();
+  if (B.of(c) === 4) strike('air');
+  if (B.of(c) === 5) strike('nuke');
+  if (B.of(c) === 6) trade();
   keys.add(c);
 } // G keeps throwing dynamite until you give it another job
 canvas.addEventListener('mousedown', (e) => {
@@ -415,7 +505,14 @@ addEventListener('keydown', (e) => {
     muteMusic(off);
     ui.toast(off ? 'Sound off' : 'Sound on');
   }
-  if (ui.panelOpen) return;
+  if (ui.panelOpen) {
+    // the button that opens the market closes it too
+    if (!$('mkt').hidden && B.of(same(e.code)) === 6) {
+      ui.closePanel();
+      lock();
+    }
+    return;
+  }
   if (e.code === 'Space') e.preventDefault();
   press(same(e.code));
 });
@@ -428,9 +525,11 @@ addEventListener('pagehide', () => {
 });
 
 function hint() {
+  if (tour) return 'This is the market. Bring your ore here and sell it when the price is green';
   const s = sim.s;
   if (s.cleared) return '';
   if (sim.left < sim.total * 0.03) return 'The rest is falling apart';
+  if (atMarket() && ui.q?.value >= 1) return touch.on ? 'Tap Sell to sell your ore' : `Sell your ore with ${B.name(6)}`;
   if (s.earned === 0) return `Walk up to the hill and hold ${B.name(0)}`;
   if (sim.hill === 1 && s.time < 90) {
     if (sim.chunks.some((c) => c.rest > 0.3)) return 'Hit the loose chunk before it crumbles: it pays double';
@@ -438,6 +537,17 @@ function hint() {
   }
   if (sim.hill === 1 && Object.values(s.up).every((v) => !v) && s.money >= 200)
     return touch.on ? 'Tap Shop to buy your first upgrade' : 'Press Tab to buy your first upgrade';
+  for (const [id, i] of [
+    ['nuke', 5],
+    ['air', 4],
+  ])
+    if (sim.has(id) && !s.used[id])
+      return touch.on
+        ? `Tap the ${STRIKES[id].name.toLowerCase()} button`
+        : `Call the ${STRIKES[id].name.toLowerCase()} with ${B.name(i)}`;
+  // worth the walk
+  if (ui.q?.sell && ui.q.green > Math.max(50, s.money * 0.4)) return 'Good prices! Take your ore to the market';
+  if (!s.sales && ui.q?.value > 100) return 'You have ore. Sell it at the market when the price is 100% or more';
   return '';
 }
 function movePlayer(dt) {
@@ -539,7 +649,7 @@ function step(dt) {
       );
       floatV = 0;
     }
-    if (sim.owed > 0 && !sim.s.cleared && active() && (pickT -= dt) < 0) {
+    if (sim.owed > 0 && !sim.s.cleared && !sim.strikes.length && active() && (pickT -= dt) < 0) {
       playing = false;
       keys.clear();
       document.exitPointerLock?.();
@@ -556,9 +666,28 @@ function step(dt) {
     terr = 0.07;
     world.updateTerrain(sim);
   }
+  const live = playing ? dt : 0;
   world.update(dt, sim, t);
+  show.update(live, sim);
+  signs.update(live, sim);
   actors.update(sim, t, dt);
   view(dt);
+  market.update(live, sim);
+  if (tour && (P.moving || B.on(0) || B.on(1))) tour.t = 99; // already at work: turn to the hill at once
+  if (tour && live && (tour.t += live) > 2.4) {
+    const d = tour.turn * Math.min(1, live * (tour.t > 99 ? 14 : 2.5));
+    P.yaw += d;
+    P.pitch *= Math.exp(-live * 2);
+    if (Math.abs((tour.turn -= d)) < 0.01) tour = null;
+  }
+  {
+    // which way the market is, seen from where the player looks
+    const x = MARKET.x - P.x,
+      z = MARKET.z - P.z,
+      s = Math.sin(P.yaw),
+      c = Math.cos(P.yaw);
+    ui.point(Math.atan2(x * c - z * s, -x * s - z * c), Math.hypot(x, z), atMarket());
+  }
   ui.setHint(hint());
   ui.update(dt);
 }
@@ -607,5 +736,7 @@ window.__mtm = {
   press: (v) => (v ? keys.add('Digit1') : keys.delete('Digit1')),
   B,
   throwStick,
+  strike,
+  trade,
   ui,
 }; // console access for testing

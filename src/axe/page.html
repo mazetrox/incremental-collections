@@ -163,6 +163,49 @@
           inset 0 0 0 3px var(--g),
           0 0 0 2px #140d09;
       }
+      #again,
+      #pagain {
+        background: #31533a;
+        box-shadow: inset 0 0 0 2px #8fd16a;
+        color: #e9f8df;
+        font-weight: 700;
+        font-size: 17px;
+        padding: 9px 16px;
+      }
+      #again:hover,
+      #pagain:hover {
+        background: #3f6b4a;
+      }
+      .badge {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 48px;
+        height: 48px;
+        background: center / 100% 100%;
+        image-rendering: pixelated;
+        color: #3b1f0e;
+        font-weight: 700;
+        font-size: 24px;
+        line-height: 1;
+      }
+      #bdg .badge {
+        width: 40px;
+        height: 40px;
+        font-size: 20px;
+      }
+      #bdg {
+        display: none;
+        position: absolute;
+        right: 8px;
+        bottom: 6px;
+      }
+      #me.has #bdg {
+        display: block;
+      }
+      #me.has .bar {
+        margin-right: 40px;
+      }
       #hint {
         position: absolute;
         left: 50%;
@@ -497,6 +540,53 @@
           opacity: 0;
         }
       }
+      .show #hud > :not(#crown) {
+        visibility: hidden;
+      }
+      #crown {
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        top: 20%;
+        display: grid;
+        justify-items: center;
+        text-align: center;
+        opacity: 0;
+        text-shadow:
+          0 3px 0 #140d09,
+          0 0 14px #140d09;
+      }
+      #crown .badge {
+        width: 144px;
+        height: 144px;
+        font-size: 64px;
+        text-shadow: none;
+        filter: drop-shadow(0 6px 0 #140d09);
+      }
+      #crown b {
+        font-size: 72px;
+        line-height: 1.1;
+        color: var(--g);
+      }
+      #crown > span:last-child {
+        font-size: 26px;
+        font-weight: 700;
+        text-wrap: balance;
+      }
+      #crown.go {
+        animation: ban 5.6s 0.35s cubic-bezier(0.2, 1, 0.3, 1);
+      }
+      #crown.go .badge {
+        animation: stamp 0.55s 0.35s cubic-bezier(0.3, 0, 0.7, 1) backwards;
+      }
+      @keyframes stamp {
+        0% {
+          transform: scale(3.4) rotate(-50deg);
+        }
+        75% {
+          transform: scale(0.9);
+        }
+      }
       .scr {
         position: fixed;
         inset: 0;
@@ -589,6 +679,53 @@
       #psk b {
         display: block;
         color: var(--g);
+      }
+      #pline,
+      #ptop {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      #ptop {
+        gap: 18px;
+        margin-bottom: 12px;
+      }
+      #ptop h1 {
+        margin: 0;
+      }
+      #ptop .badge {
+        width: 72px;
+        height: 72px;
+        font-size: 34px;
+      }
+      .both {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-bottom: 16px;
+      }
+      .both div {
+        background: var(--w2);
+        padding: 12px 16px;
+        font-size: 17px;
+      }
+      .both h2 {
+        margin: 0 0 4px;
+      }
+      .both ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .both .stay {
+        background: #31533a;
+      }
+      #pres p {
+        max-width: none;
+        text-wrap: balance;
+      }
+      #pres .row {
+        margin-top: 0;
       }
       #pick {
         background: #140d09b0;
@@ -796,6 +933,19 @@
         html.touch #market {
           max-height: calc(100vh / var(--fit, 1) - var(--low, 0px) - 100px);
         }
+        /* four forests fit above the Chop button */
+        html.touch [data-area='forest'] #side {
+          width: 262px;
+        }
+        html.touch #send {
+          order: -1;
+        }
+        html.touch #top {
+          order: -2;
+        }
+        html.touch .place {
+          padding: 4px 13px;
+        }
       }
       @media (orientation: portrait) {
         html.touch #side,
@@ -813,7 +963,7 @@
           white-space: normal;
         }
         html.touch #hint {
-          top: 310px;
+          top: 372px;
           max-width: calc(90vw / var(--fit, 1));
         }
         html.touch #market {
@@ -832,11 +982,13 @@
       <div id="me" class="box">
         <b id="cash"></b><span id="inc"></span><span id="lvt"></span>
         <div class="bar"><i id="xpb"></i></div>
+        <div id="bdg"></div>
       </div>
       <div id="order" class="box">
         <div><b id="on"></b><span id="op"></span></div>
         <div id="need"></div>
         <button id="del">Deliver</button>
+        <button id="again" hidden>Prestige</button>
       </div>
       <div id="hint" role="status"></div>
       <div id="side">
@@ -865,6 +1017,7 @@
         <div id="builds"></div>
       </div>
       <div id="banner"><b id="ba"></b><span id="bb"></span></div>
+      <div id="crown" role="status"></div>
     </div>
     <div id="menu" class="scr">
       <div class="pan">
@@ -875,7 +1028,8 @@
           cheap. Furniture does not.
         </p>
         <div class="row">
-          <button class="main" id="go"></button><button data-set>Settings</button><button data-all>All games</button
+          <button class="main" id="go"></button><button data-set>Settings</button
+          ><button data-scores>Leaderboard</button><button data-all>All games</button
           ><button data-tickets>Tickets</button>
         </div>
         <p class="only-touch">
@@ -901,12 +1055,44 @@
         <div class="ver"></div>
         <h1>Paused</h1>
         <p>Your game saves by itself.</p>
+        <p id="pline" hidden></p>
         <div class="row">
-          <button class="main" id="resume">Back to work</button><button data-set>Settings</button
-          ><button data-all>All games</button><button data-tickets>Tickets</button>
+          <button class="main" id="resume">Back to work</button><button id="pagain" hidden>Prestige</button
+          ><button data-set>Settings</button><button data-scores>Leaderboard</button><button data-all>All games</button
+          ><button data-tickets>Tickets</button>
         </div>
         <h2>Your skills</h2>
         <ul id="psk"></ul>
+      </div>
+    </div>
+    <div id="pres" class="scr" hidden>
+      <div class="pan">
+        <div id="ptop"></div>
+        <p id="pwhat"></p>
+        <div class="both">
+          <div>
+            <h2>Starts over</h2>
+            <ul>
+              <li>Money, goods and logs</li>
+              <li>Buildings</li>
+              <li>Axe, workers, train and bag</li>
+              <li>Forests</li>
+              <li>Orders, back to order 1</li>
+            </ul>
+          </div>
+          <div class="stay">
+            <h2>Stays</h2>
+            <ul>
+              <li>All your skills</li>
+              <li>Chopping level</li>
+              <li>Roads in town</li>
+              <li>Your place on the leaderboard</li>
+              <li>Settings</li>
+            </ul>
+          </div>
+        </div>
+        <p><b>Are you sure?</b> You can also just play on. The button waits for you.</p>
+        <div class="row"><button class="main" id="pyes"></button><button id="pno">Not now</button></div>
       </div>
     </div>
     <div id="set" class="scr" hidden>

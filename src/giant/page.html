@@ -710,6 +710,118 @@
         margin: 0;
       }
 
+      /* prestige is the only gold thing next to the hard drives */
+      #pb {
+        display: inline-block;
+        background: #ffc93c;
+        color: #2a1c00;
+        text-shadow: none;
+        font-weight: 700;
+        padding: 2px 9px;
+        margin-right: 10px;
+      }
+      #pb i {
+        font-style: normal;
+        margin-right: 5px;
+      }
+      #badge {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 0 0 14px;
+        font-size: 17px;
+      }
+      #badge b {
+        display: block;
+        font-size: 22px;
+        line-height: 1.1;
+      }
+      .seal {
+        width: 54px;
+        height: 54px;
+        flex: none;
+      }
+      .seal path {
+        fill: #ffc93c;
+        stroke: #2a1c00;
+        stroke-width: 1.5;
+      }
+      .seal text {
+        font:
+          700 19px Bahnschrift,
+          sans-serif;
+        fill: #2a1c00;
+      }
+      #offer {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin: 0 0 20px;
+        padding: 12px 14px;
+        background: #ffc93c;
+        color: #2a1c00;
+        font-size: 16px;
+        line-height: 1.3;
+      }
+      #offer span {
+        flex: 1;
+      }
+      #offer button,
+      #pryes {
+        margin: 0;
+        background: #2a1c00;
+        color: #ffc93c;
+        white-space: nowrap;
+      }
+      #offer button:hover,
+      #pryes:hover {
+        background: #4a3300;
+      }
+      #pres .sheet {
+        width: min(560px, calc(95vw / var(--fit, 1)));
+        border-top: 10px solid #ffc93c;
+      }
+      #pres ul {
+        margin: 0 0 16px;
+        padding-left: 20px;
+        font-size: 17px;
+        line-height: 1.4;
+      }
+      #pres .two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0 20px;
+      }
+      #pres .sheet p:last-of-type {
+        margin: 0;
+      }
+      .nd.up {
+        box-shadow: inset 0 -6px #ffc93c;
+      }
+      #flash {
+        position: fixed;
+        inset: 0;
+        background: #ffe9a8;
+        opacity: 0;
+        pointer-events: none;
+      }
+      #flash.go {
+        animation: fl 1.1s ease-out;
+      }
+      @keyframes fl {
+        0% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0;
+        }
+      }
+      html.touch #time {
+        top: 8px;
+      }
+      html.touch #combo {
+        top: calc(var(--u) * 54);
+      }
       html.touch #maps .lv {
         grid-template-columns: calc(var(--u) * 34) 1fr calc(var(--u) * 34);
       }
@@ -739,8 +851,19 @@
           right: 8%;
           bottom: calc(var(--u) * 210);
         }
+        html.touch #time {
+          left: 14px;
+          width: 40%;
+          top: calc(var(--u) * 64);
+        }
+        html.touch #pb {
+          display: table;
+        }
+        html.touch #combo {
+          top: calc(var(--u) * 108);
+        }
         html.touch #now {
-          top: calc(var(--u) * 112);
+          top: calc(var(--u) * 116);
         }
         html.touch .t-menu {
           top: calc(var(--u) * 62) !important;
@@ -766,7 +889,9 @@
       <div class="hud" id="num"></div>
       <div class="hud" id="sub"></div>
       <div class="hud" id="bar"><i></i></div>
-      <div class="hud" id="time"></div>
+      <div class="hud" id="time">
+        <span id="pb" hidden><i>Prestige</i><b></b></span><span></span>
+      </div>
       <div class="hud" id="now"></div>
       <div class="hud" id="way" hidden></div>
       <div class="hud" id="combo"></div>
@@ -805,12 +930,25 @@
       <div id="card">
         <div id="ver"></div>
         <h1 id="mt">Nyrkki Incremental</h1>
+        <div id="badge" hidden>
+          <svg class="seal" viewBox="0 0 40 40" aria-hidden="true">
+            <path
+              d="M20 1l5 4.500 6.600-1.200 1.900 6.400 6 3-2.500 6.300 2.500 6.300-6 3-1.900 6.400-6.600-1.200-5 4.500-5-4.500-6.600 1.200-1.900-6.400-6-3L3 20 .5 13.700l6-3 1.900-6.400L15 5.500z"
+            />
+            <text x="20" y="27" text-anchor="middle"></text></svg
+          ><span></span>
+        </div>
         <p id="mp">
-          You weigh 10 kg. Everything you smash becomes part of you. Pick a skill at every 10x, and get to 100,000
-          tonnes. Each finished run unlocks a harder level. Your skills stay with you on every map and in every new run.
+          You weigh 10 kg. Everything you smash becomes part of you. Pick a skill at every 10x, and reach the goal. Each
+          finished level opens a harder one, and they never end. Your skills stay with you on every map and in every new
+          run.
         </p>
         <p id="hd"></p>
         <button id="next" hidden></button><button id="go" hidden>Keep smashing</button>
+        <div id="offer" hidden>
+          <span>You finished level 10. Start again stronger, or just play on. It is up to you.</span>
+          <button id="presb"></button>
+        </div>
         <h2 id="pick">Pick a map</h2>
         <div id="maps">
           <div>
@@ -836,7 +974,8 @@
         </div>
         <div class="row">
           <button class="b" id="mtree">Skill tree</button><button class="b" id="mset">Settings</button
-          ><button class="b" id="mall">All games</button><button class="b" data-tickets>Tickets</button>
+          ><button class="b" id="mscore">Leaderboard</button><button class="b" id="mall">All games</button
+          ><button class="b" data-tickets>Tickets</button>
         </div>
         <p class="only-touch">
           <b>Left thumb:</b> walk. Push far out to sprint. <b>Right thumb:</b> look around, punch and jump. Hold Jump
@@ -866,6 +1005,27 @@
         <p id="tt"></p>
         <div id="tg"></div>
         <div class="row"><button id="tb">Back</button><button id="tr" class="b">Forget all skills</button></div>
+      </div>
+    </div>
+    <div id="flash"></div>
+    <div id="pres" class="over" hidden>
+      <div class="sheet">
+        <h1 id="prt"></h1>
+        <p>Are you sure? There is no way back, but you never have to do this.</p>
+        <h2>You get</h2>
+        <ul id="prnew"></ul>
+        <div class="two">
+          <div>
+            <h2>Stays</h2>
+            <ul id="prstay"></ul>
+          </div>
+          <div>
+            <h2>Starts over</h2>
+            <ul id="prgo"></ul>
+          </div>
+        </div>
+        <p id="prhard"></p>
+        <div class="row"><button id="pryes">Yes, prestige</button><button id="prno" class="b">Not now</button></div>
       </div>
     </div>
     <div id="set" class="over" hidden>

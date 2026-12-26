@@ -2,3 +2,5 @@ node_modules/
 dist/
 .claude/settings.local.json
 *.log
+# copies of the scores, only on your own computer
+counter/backups/

@@ -3,6 +3,8 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import counter from '../counter/worker.js';
+import { memory } from './counter-db.mjs';
 
 const PORT = 5178;
 const TYPE = {
@@ -48,9 +50,30 @@ for (const place of ['src', 'caves', 'virus', 'tickets.html']) {
 }
 build();
 
+// The leaderboards on this computer. They are only for trying things: they start empty every time and never reach the live ones
+const env = {
+  DB: memory().DB,
+  SALT: 'only for testing',
+  real: async (game) => [game + '.html', game + '/index.html'].some((f) => fs.existsSync(path.join(ROOT, f))),
+};
+async function scores(request, response) {
+  const parts = [];
+  for await (const part of request) parts.push(part);
+  const body = request.method === 'POST' ? Buffer.concat(parts) : undefined,
+    headers = { Origin: 'https://mazetrox.github.io', 'CF-Connecting-IP': '127.0.0.1' },
+    answer = await counter.fetch(
+      new Request('http://localhost' + request.url, { method: request.method, headers, body }),
+      env,
+    );
+  response.writeHead(answer.status, { 'content-type': 'application/json' });
+  response.end(await answer.text());
+}
+
 // only files inside dist/ are served
 http
   .createServer((request, response) => {
+    if (request.url.split('?')[0] === '/counter/')
+      return scores(request, response).catch((error) => response.writeHead(500).end(String(error)));
     let file = ROOT;
     try {
       file = path.join(ROOT, path.posix.normalize(decodeURIComponent(request.url.split(/[?#]/)[0])));
