@@ -39,98 +39,149 @@ const walker = (draw) => {
   return { down: four('down'), up: four('up'), right, left: right.map(flip) };
 };
 
-// ---------- the hero: straw hat, red shirt, blue dungarees ----------
+// ---------- the heroes ----------
+// sword: straw hat, red shirt, blue dungarees. bow: long red hair, green band and tunic, a quiver on the back
 export const HW = 20,
   HH = 28;
 const SKIN = ['#ffd0a0', '#e8a070'],
-  HAIR = ['#7a3d20', '#552516'],
   HAT = ['#ffe48a', '#f0bc4c', '#c78530'],
-  SHIRT = ['#e8483c', '#b02c38'],
-  BLUE = ['#4a78d0', '#345098', '#263a74'],
-  BOOT = ['#8a4c28', '#5c2e1c'];
-export const hero = walker((side, f) =>
-  outline(
-    mk(HW, HH, (x) => {
-      const up = f % 2,
-        y = up ? 0 : 1,
-        l = f === 1 ? 2 : 0,
-        r = f === 3 ? 2 : 0;
-      if (side === 'right') {
-        const a = f === 1 ? 2 : f === 3 ? -2 : 0;
+  BOOT = ['#8a4c28', '#5c2e1c'],
+  LOOK = {
+    sword: {
+      HAIR: ['#7a3d20', '#552516'],
+      SHIRT: ['#e8483c', '#b02c38'],
+      BLUE: ['#4a78d0', '#345098', '#263a74'],
+    },
+    bow: {
+      HAIR: ['#e0692c', '#a83c24', '#ff9a4c'],
+      SHIRT: ['#f6e6c4', '#d0b088'],
+      BLUE: ['#3fa65a', '#2a7a4a', '#5c3a2c'],
+      BAND: ['#3fa65a', '#2a7a4a'],
+    },
+  };
+const person = ({ HAIR, SHIRT, BLUE, BAND }) =>
+  walker((side, f) =>
+    outline(
+      mk(HW, HH, (x) => {
+        const up = f % 2,
+          y = up ? 0 : 1,
+          l = f === 1 ? 2 : 0,
+          r = f === 3 ? 2 : 0;
+        if (side === 'right') {
+          const a = f === 1 ? 2 : f === 3 ? -2 : 0;
+          // legs
+          B(x, BLUE[2], 8 - a, 20, 4, 4);
+          B(x, BOOT[1], 8 - a, 24, 5, 2);
+          B(x, BLUE[1], 8 + a, 20, 4, 4);
+          B(x, BOOT[0], 8 + a, 24, 5, 2);
+          // body
+          B(x, SHIRT[0], 7, y + 14, 6, 3);
+          B(x, BLUE[0], 7, y + 16, 6, 5);
+          B(x, BLUE[1], 7, y + 16, 2, 5);
+          B(x, SHIRT[1], 8 + a, y + 15, 3, 3);
+          B(x, SKIN[0], 8 + a, y + 18, 3, 2);
+          // head
+          B(x, SKIN[0], 6, y + 7, 9, 7);
+          B(x, SKIN[1], 7, y + 13, 8, 1);
+          B(x, HAIR[0], 5, y + 7, 5, 6);
+          B(x, HAIR[1], 5, y + 10, 2, 4);
+          B(x, SKIN[1], 9, y + 10, 2, 2);
+          B(x, '#2b1a30', 12, y + 9, 1, 3);
+          B(x, '#f09078', 11, y + 12, 2, 1);
+          if (BAND) {
+            // quiver, long hair and the green band
+            B(x, '#8a4c28', 4, y + 14, 3, 6);
+            B(x, '#fff', 3, y + 12, 1, 2);
+            B(x, '#e8483c', 5, y + 12, 1, 2);
+            B(x, HAIR[0], 5, y + 2, 9, 6);
+            B(x, HAIR[0], 6, y + 1, 7, 1);
+            B(x, HAIR[2], 8, y + 2, 4, 1);
+            B(x, HAIR[0], 3, y + 5, 5, 9);
+            B(x, HAIR[1], 3, y + 11, 3, 6);
+            B(x, HAIR[1], 6, y + 11, 2, 2);
+            B(x, BAND[0], 5, y + 5, 10, 2);
+            B(x, BAND[1], 5, y + 6, 4, 1);
+            return;
+          }
+          // hat
+          B(x, HAT[1], 2, y + 6, 15, 2);
+          B(x, HAT[0], 4, y + 6, 12, 1);
+          B(x, HAT[1], 5, y + 1, 9, 5);
+          B(x, HAT[0], 7, y + 1, 6, 3);
+          B(x, SHIRT[0], 5, y + 4, 9, 2);
+          return;
+        }
+        const back = side === 'up';
         // legs
-        B(x, BLUE[2], 8 - a, 20, 4, 4);
-        B(x, BOOT[1], 8 - a, 24, 5, 2);
-        B(x, BLUE[1], 8 + a, 20, 4, 4);
-        B(x, BOOT[0], 8 + a, 24, 5, 2);
+        B(x, BLUE[1], 6, 20 - l, 4, 4);
+        B(x, BOOT[0], 6, 24 - l, 4, 2);
+        B(x, BLUE[2], 10, 20 - r, 4, 4);
+        B(x, BOOT[1], 10, 24 - r, 4, 2);
+        // arms
+        B(x, SHIRT[0], 4, y + 14, 2, 3);
+        B(x, SKIN[0], 4, y + 17 - l, 2, 3);
+        B(x, SHIRT[1], 14, y + 14, 2, 3);
+        B(x, SKIN[1], 14, y + 17 - r, 2, 3);
         // body
-        B(x, SHIRT[0], 7, y + 14, 6, 3);
-        B(x, BLUE[0], 7, y + 16, 6, 5);
-        B(x, BLUE[1], 7, y + 16, 2, 5);
-        B(x, SHIRT[1], 8 + a, y + 15, 3, 3);
-        B(x, SKIN[0], 8 + a, y + 18, 3, 2);
+        B(x, SHIRT[0], 6, y + 14, 8, 3);
+        B(x, BLUE[0], 6, y + 16, 8, 5);
+        B(x, BLUE[1], 12, y + 16, 2, 5);
+        B(x, BLUE[0], 7, y + 14, 1, 2);
+        B(x, BLUE[0], 12, y + 14, 1, 2);
+        if (!back) {
+          B(x, HAT[0], 7, y + 16);
+          B(x, HAT[0], 12, y + 16);
+          B(x, BLUE[1], 9, y + 18, 2, 2);
+        }
         // head
-        B(x, SKIN[0], 6, y + 7, 9, 7);
-        B(x, SKIN[1], 7, y + 13, 8, 1);
-        B(x, HAIR[0], 5, y + 7, 5, 6);
-        B(x, HAIR[1], 5, y + 10, 2, 4);
-        B(x, SKIN[1], 9, y + 10, 2, 2);
-        B(x, '#2b1a30', 12, y + 9, 1, 3);
-        B(x, '#f09078', 11, y + 12, 2, 1);
+        B(x, back ? HAIR[0] : SKIN[0], 5, y + 7, 10, 7);
+        if (back) B(x, HAIR[1], 5, y + 11, 10, 3);
+        else {
+          B(x, SKIN[1], 5, y + 13, 10, 1);
+          B(x, HAIR[0], 4, y + 7, 2, 5);
+          B(x, HAIR[1], 14, y + 7, 2, 5);
+          B(x, HAIR[0], 6, y + 7, 5, 1);
+          B(x, '#2b1a30', 7, y + 9, 1, 3);
+          B(x, '#2b1a30', 12, y + 9, 1, 3);
+          B(x, '#f09078', 6, y + 12, 2, 1);
+          B(x, '#f09078', 12, y + 12, 2, 1);
+          B(x, '#a85040', 9, y + 12, 2, 1);
+        }
+        if (BAND) {
+          B(x, HAIR[0], 5, y + 2, 10, 6);
+          B(x, HAIR[0], 6, y + 1, 8, 1);
+          B(x, HAIR[2], 7, y + 2, 4, 1);
+          if (back) {
+            // the hair falls over the back, next to the quiver
+            B(x, HAIR[0], 4, y + 5, 12, 9);
+            B(x, HAIR[1], 13, y + 6, 3, 8);
+            B(x, HAIR[1], 6, y + 14, 6, 3);
+            B(x, '#8a4c28', 11, y + 13, 4, 7);
+            B(x, '#fff', 11, y + 11, 1, 2);
+            B(x, '#e8483c', 13, y + 11, 1, 2);
+          } else {
+            B(x, HAIR[0], 3, y + 5, 3, 11);
+            B(x, HAIR[1], 14, y + 5, 3, 11);
+            B(x, HAIR[0], 6, y + 7, 3, 1);
+            B(x, HAIR[0], 12, y + 7, 2, 1);
+          }
+          B(x, BAND[0], 4, y + 5, 12, 2);
+          B(x, BAND[1], 12, y + 5, 4, 2);
+          return;
+        }
         // hat
-        B(x, HAT[1], 2, y + 6, 15, 2);
-        B(x, HAT[0], 4, y + 6, 12, 1);
-        B(x, HAT[1], 5, y + 1, 9, 5);
-        B(x, HAT[0], 7, y + 1, 6, 3);
-        B(x, SHIRT[0], 5, y + 4, 9, 2);
-        return;
-      }
-      const back = side === 'up';
-      // legs
-      B(x, BLUE[1], 6, 20 - l, 4, 4);
-      B(x, BOOT[0], 6, 24 - l, 4, 2);
-      B(x, BLUE[2], 10, 20 - r, 4, 4);
-      B(x, BOOT[1], 10, 24 - r, 4, 2);
-      // arms
-      B(x, SHIRT[0], 4, y + 14, 2, 3);
-      B(x, SKIN[0], 4, y + 17 - l, 2, 3);
-      B(x, SHIRT[1], 14, y + 14, 2, 3);
-      B(x, SKIN[1], 14, y + 17 - r, 2, 3);
-      // body
-      B(x, SHIRT[0], 6, y + 14, 8, 3);
-      B(x, BLUE[0], 6, y + 16, 8, 5);
-      B(x, BLUE[1], 12, y + 16, 2, 5);
-      B(x, BLUE[0], 7, y + 14, 1, 2);
-      B(x, BLUE[0], 12, y + 14, 1, 2);
-      if (!back) {
-        B(x, HAT[0], 7, y + 16);
-        B(x, HAT[0], 12, y + 16);
-        B(x, BLUE[1], 9, y + 18, 2, 2);
-      }
-      // head
-      B(x, back ? HAIR[0] : SKIN[0], 5, y + 7, 10, 7);
-      if (back) B(x, HAIR[1], 5, y + 11, 10, 3);
-      else {
-        B(x, SKIN[1], 5, y + 13, 10, 1);
-        B(x, HAIR[0], 4, y + 7, 2, 5);
-        B(x, HAIR[1], 14, y + 7, 2, 5);
-        B(x, HAIR[0], 6, y + 7, 5, 1);
-        B(x, '#2b1a30', 7, y + 9, 1, 3);
-        B(x, '#2b1a30', 12, y + 9, 1, 3);
-        B(x, '#f09078', 6, y + 12, 2, 1);
-        B(x, '#f09078', 12, y + 12, 2, 1);
-        B(x, '#a85040', 9, y + 12, 2, 1);
-      }
-      // hat
-      B(x, HAT[1], 1, y + 6, 18, 2);
-      B(x, HAT[0], 3, y + 6, 13, 1);
-      B(x, HAT[1], 5, y + 1, 10, 5);
-      B(x, HAT[0], 6, y + 1, 6, 3);
-      B(x, HAT[2], 13, y + 2, 2, 3);
-      B(x, SHIRT[0], 5, y + 4, 10, 2);
-      B(x, SHIRT[1], 12, y + 4, 3, 2);
-    }),
-  ),
-);
+        B(x, HAT[1], 1, y + 6, 18, 2);
+        B(x, HAT[0], 3, y + 6, 13, 1);
+        B(x, HAT[1], 5, y + 1, 10, 5);
+        B(x, HAT[0], 6, y + 1, 6, 3);
+        B(x, HAT[2], 13, y + 2, 2, 3);
+        B(x, SHIRT[0], 5, y + 4, 10, 2);
+        B(x, SHIRT[1], 12, y + 4, 3, 2);
+      }),
+    ),
+  );
+
+export const heroes = { sword: person(LOOK.sword), bow: person(LOOK.bow) };
 
 // ---------- the goblin: big ears, big grin, arms out for a hug ----------
 export const GOW = 24,
@@ -219,10 +270,98 @@ const looks = [
     ['#c8843c', '#8c5428'],
   ],
 ];
+// purple ones come late and need more than one hit
+looks.push([
+  ['#a08ad8', '#6c56a8', '#443474'],
+  ['#5c5868', '#3c3848'],
+]);
 export const goblins = looks.map(([skin, cloth]) => ({
   walk: goblinIn(skin, cloth, false),
   hug: goblinIn(skin, cloth, true),
 }));
+
+// ---------- the boss: the same goblin, twice as big and red ----------
+// makes a picture twice as big and rounds the steps, so it does not look like blocks
+const double = (c) => {
+  const { width: w, height: h } = c,
+    d = new Uint32Array(c.getContext('2d').getImageData(0, 0, w, h).data.buffer),
+    at = (i, j) => (i < 0 || j < 0 || i >= w || j >= h ? 0 : d[i + j * w]);
+  return mk(w * 2, h * 2, (x) => {
+    const im = x.createImageData(w * 2, h * 2),
+      o = new Uint32Array(im.data.buffer);
+    for (let j = 0; j < h; j++)
+      for (let i = 0; i < w; i++) {
+        const p = at(i, j),
+          up = at(i, j - 1),
+          down = at(i, j + 1),
+          left = at(i - 1, j),
+          right = at(i + 1, j),
+          k = i * 2 + j * 2 * w * 2;
+        o[k] = left === up && left !== down && up !== right ? up : p;
+        o[k + 1] = up === right && up !== left && right !== down ? right : p;
+        o[k + w * 2] = down === left && down !== right && left !== up ? left : p;
+        o[k + w * 2 + 1] = right === down && right !== up && down !== left ? down : p;
+      }
+    x.putImageData(im, 0, 0);
+  });
+};
+// the same three times as big, for the purple giant
+const triple = (c) => {
+  const { width: w, height: h } = c,
+    d = new Uint32Array(c.getContext('2d').getImageData(0, 0, w, h).data.buffer),
+    at = (i, j) => (i < 0 || j < 0 || i >= w || j >= h ? 0 : d[i + j * w]);
+  return mk(w * 3, h * 3, (x) => {
+    const im = x.createImageData(w * 3, h * 3),
+      o = new Uint32Array(im.data.buffer);
+    for (let j = 0; j < h; j++)
+      for (let i = 0; i < w; i++) {
+        const p = at(i, j),
+          [up, down, left, right] = [at(i, j - 1), at(i, j + 1), at(i - 1, j), at(i + 1, j)],
+          [ul, ur, dl, dr] = [at(i - 1, j - 1), at(i + 1, j - 1), at(i - 1, j + 1), at(i + 1, j + 1)],
+          a = left === up && left !== down && up !== right,
+          b = up === right && up !== left && right !== down,
+          e = down === left && down !== right && left !== up,
+          f = right === down && right !== up && down !== left,
+          put = (m, n, v) => (o[i * 3 + m + (j * 3 + n) * w * 3] = v);
+        put(0, 0, a ? up : p);
+        put(1, 0, (a && p !== ur) || (b && p !== ul) ? up : p);
+        put(2, 0, b ? right : p);
+        put(0, 1, (a && p !== dl) || (e && p !== ul) ? left : p);
+        put(1, 1, p);
+        put(2, 1, (b && p !== dr) || (f && p !== ur) ? right : p);
+        put(0, 2, e ? left : p);
+        put(1, 2, (e && p !== dr) || (f && p !== dl) ? down : p);
+        put(2, 2, f ? down : p);
+      }
+    x.putImageData(im, 0, 0);
+  });
+};
+const all = (o, fn) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.map(fn)]));
+const white = (c) =>
+  mk(c.width, c.height, (x) => {
+    x.drawImage(c, 0, 0);
+    x.globalCompositeOperation = 'source-atop';
+    B(x, 'rgba(255,255,255,.75)', 0, 0, c.width, c.height);
+  });
+const bossOf = (skin, cloth, bigger) => {
+  const walk = all(goblinIn(skin, cloth, false), bigger);
+  return { walk, hug: all(goblinIn(skin, cloth, true), bigger), hurt: all(walk, white) };
+};
+export const boss = {
+  red: bossOf(['#f0583c', '#b82c34', '#78182c'], ['#5c4048', '#3c2834'], double),
+  purple: bossOf(['#b04ce0', '#7a2cb0', '#481a78'], ['#e8b83c', '#a8742c'], triple),
+};
+export const axe = outline(
+  mk(20, 20, (x) => {
+    for (let i = 0; i < 13; i++) B(x, i % 4 ? '#a8602f' : '#c8844a', 4 + i, 16 - i, 2, 2);
+    B(x, '#86a0c4', 9, 3, 6, 8);
+    B(x, '#c4d8ec', 7, 2, 5, 6);
+    B(x, '#c4d8ec', 6, 4, 3, 6);
+    B(x, '#f4fbff', 5, 4, 2, 7);
+    B(x, '#f4fbff', 7, 2, 4, 2);
+    B(x, '#a8602f', 13, 6, 3, 2);
+  }),
+);
 
 // ---------- small things ----------
 export const sword = outline(
@@ -234,6 +373,30 @@ export const sword = outline(
     B(x, '#f4fbff', 9, 3, 18, 1);
     B(x, '#c4d8ec', 9, 4, 19, 1);
     B(x, '#86a0c4', 9, 5, 18, 1);
+  }),
+);
+// the bow points to the right; f 1: the string is pulled
+export const bow = [0, 1].map((f) =>
+  outline(
+    mk(16, 25, (x) => {
+      const q = f ? 3 : 8;
+      for (let j = 2; j < 23; j++) {
+        const k = 1 - Math.abs(j - 12) / 10;
+        B(x, '#fff6dc', 8 - (8 - q) * k, j);
+        B(x, j < 12 ? '#c8844a' : '#94552f', 8 + 5 * Math.sqrt(Math.max(0, k)), j, 2, 1);
+      }
+      B(x, '#5c341f', 12, 10, 3, 5);
+    }),
+  ),
+);
+export const arrow = outline(
+  mk(19, 7, (x) => {
+    B(x, '#c8844a', 3, 3, 11, 1);
+    B(x, '#f4fbff', 13, 2, 2, 3);
+    B(x, '#f4fbff', 15, 3, 2, 1);
+    B(x, '#e8483c', 2, 2, 3, 1);
+    B(x, '#e8483c', 2, 4, 3, 1);
+    B(x, '#fff', 3, 3, 2, 1);
   }),
 );
 const HEART = ['.XX...XX.', 'XXXX.XXXX', 'XXXXXXXXX', 'XXXXXXXXX', '.XXXXXXX.', '..XXXXX..', '...XXX...', '....X....'];
@@ -251,6 +414,111 @@ const heartOf = (a, b, shine) =>
   );
 export const heart = heartOf('#f43c48', '#bc2440', '#ffc0b8'),
   heartGrey = heartOf('#8c8890', '#6c6872', '#aaa6ae');
+// two frames, so the gems twinkle
+export const gem = [0, 1].map((f) =>
+  outline(
+    mk(9, 11, (x) => {
+      B(x, '#2f8fe0', 3, 1, 3, 9);
+      B(x, '#2f8fe0', 2, 3, 5, 5);
+      B(x, '#1c5cb0', 5, 4, 2, 4);
+      B(x, '#1c5cb0', 4, 8, 2, 2);
+      B(x, '#8fe0ff', 3, 2, 2, 4);
+      B(x, '#fff', f ? 4 : 3, f ? 4 : 2, 1, 2);
+    }),
+    '#1a2450',
+  ),
+);
+// the pictures on the upgrade cards
+const icon = (draw) => outline(mk(20, 20, draw));
+const arc = (x, c, r, from, to, w = 2) => {
+  for (let a = from; a < to; a += 0.05) B(x, c, 10 + Math.cos(a) * r, 10 + Math.sin(a) * r, w, w);
+};
+const steel = (x, a, b, n) => {
+  for (let i = 0; i < n; i++) {
+    B(x, '#c4d8ec', a + i, b - i, 2, 2);
+    B(x, '#f4fbff', a + i, b - i);
+  }
+  for (let i = -2; i < 3; i++) B(x, '#ffd45c', a + i, b + i, 2, 2);
+  B(x, '#7a4428', a - 2, b + 1, 2, 2);
+  B(x, '#7a4428', a - 3, b + 2, 2, 2);
+};
+const turned = (c, a, x, y) => (q) => {
+  q.translate(x, y);
+  q.rotate(a);
+  q.drawImage(c, -c.width / 2, -c.height / 2);
+};
+// these skills look different for the archer
+export const bowIcons = {
+  fast: mk(26, 20, (x) => {
+    x.drawImage(arrow, 7, 7);
+    for (const [i, j, w] of [
+      [3, 4, 9],
+      [0, 10, 6],
+      [3, 16, 9],
+    ])
+      B(x, '#fff', i, j, w, 1);
+  }),
+  reach: mk(20, 26, (x) => {
+    x.drawImage(bow[1], 2, 0);
+    x.drawImage(arrow, 1, 9);
+  }),
+  wide: mk(22, 22, (x) => {
+    for (const [a, b] of [
+      [-0.5, 5],
+      [0, 11],
+      [0.5, 17],
+    ]) {
+      x.save();
+      turned(arrow, a, 11, b)(x);
+      x.restore();
+    }
+  }),
+};
+export const icons = {
+  reach: icon((x) => steel(x, 5, 13, 12)),
+  fast: icon((x) => {
+    steel(x, 9, 12, 8);
+    for (const [a, b, w] of [
+      [1, 4, 8],
+      [2, 8, 6],
+      [1, 12, 4],
+    ])
+      B(x, '#fff', a, b, w, 1);
+  }),
+  wide: icon((x) => {
+    arc(x, '#9ccdf4', 7, -2.6, 1.6, 2);
+    arc(x, '#fff', 8, -1.6, 1.6, 1);
+    B(x, '#ffd45c', 8, 9, 4, 4);
+  }),
+  boots: icon((x) => {
+    B(x, '#a8602f', 5, 3, 6, 11);
+    B(x, '#c8844a', 5, 3, 3, 11);
+    B(x, '#a8602f', 5, 11, 11, 4);
+    B(x, '#ffd996', 4, 2, 8, 3);
+    B(x, '#5c2e1c', 4, 15, 13, 2);
+  }),
+  magnet: icon((x) => {
+    arc(x, '#e8483c', 5, 0, 3.2, 4);
+    B(x, '#e8483c', 5, 5, 4, 6);
+    B(x, '#b02c38', 15, 5, 4, 6);
+    B(x, '#f4fbff', 5, 2, 4, 4);
+    B(x, '#c4d8ec', 15, 2, 4, 4);
+  }),
+  heart: icon((x) => {
+    x.drawImage(heart, 3, 4);
+    B(x, '#fff', 14, 2, 2, 6);
+    B(x, '#fff', 12, 4, 6, 2);
+  }),
+  tough: icon((x) => {
+    B(x, '#e8483c', 5, 4, 10, 13);
+    B(x, '#e8483c', 2, 4, 16, 5);
+    B(x, '#b02c38', 12, 4, 3, 13);
+    B(x, '#b02c38', 15, 6, 3, 3);
+    B(x, '#ffd0a0', 8, 3, 4, 3);
+    B(x, '#ffd45c', 9, 8, 1, 1);
+    B(x, '#ffd45c', 9, 12, 1, 1);
+  }),
+};
 const scarecrow = outline(
   mk(28, 40, (x) => {
     B(x, '#7a4a2a', 13, 14, 3, 24);

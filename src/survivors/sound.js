@@ -46,9 +46,15 @@ function tone(from, to, dur, v, type = 'triangle', at = 0) {
   o.type = type;
   play(o, o.frequency, from, to, dur, v, at);
 }
+let climb = 0;
 export const sfx = {
   swing: () => {
     if (ok('swing', 60)) noise(900, 3200, 0.14, 0.35);
+  },
+  shoot: () => {
+    if (!ok('shoot', 60)) return;
+    tone(340, 150, 0.09, 0.22);
+    noise(2600, 1100, 0.12, 0.2);
   },
   kill: () => {
     if (!ok('kill', 45)) return;
@@ -64,8 +70,43 @@ export const sfx = {
     tone(260, 70, 0.3, 0.5, 'square');
     noise(700, 120, 0.25, 0.5);
   },
-  won: () => {
-    if (ok('won', 500)) [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.35, 0.25, 'triangle', i * 0.11));
+  gem: () => {
+    if (!ok('gem', 35)) return;
+    // gems right after each other climb a little tune
+    const t = performance.now();
+    climb = t - (last.climb ?? -1e9) < 500 ? Math.min(12, climb + 1) : 0;
+    last.climb = t;
+    const f = 620 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28][climb] / 12);
+    tone(f, f * 1.02, 0.1, 0.12);
+  },
+  level: () => {
+    if (ok('level', 200)) [523, 784, 1047].forEach((f, i) => tone(f, f, 0.28, 0.22, 'triangle', i * 0.08));
+  },
+  pick: () => {
+    if (ok('pick', 60)) tone(520, 1040, 0.16, 0.25);
+  },
+  boss: () => {
+    if (!ok('boss', 500)) return;
+    tone(150, 48, 0.9, 0.5, 'sawtooth');
+    tone(110, 40, 1.1, 0.5, 'square', 0.15);
+    noise(300, 90, 1, 0.5);
+  },
+  throw: () => {
+    if (!ok('throw', 80)) return;
+    for (let i = 0; i < 3; i++) noise(500, 1300, 0.12, 0.3, i * 0.12);
+  },
+  clang: () => {
+    if (!ok('clang', 60)) return;
+    tone(880, 640, 0.08, 0.14, 'square');
+    noise(3000, 1500, 0.05, 0.25);
+  },
+  down: () => {
+    if (!ok('down', 300)) return;
+    noise(500, 60, 0.7, 0.7);
+    [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.35, 0.22, 'triangle', 0.15 + i * 0.1));
+  },
+  heal: () => {
+    if (ok('heal', 100)) [659, 880].forEach((f, i) => tone(f, f * 1.02, 0.2, 0.22, 'sine', i * 0.09));
   },
   lost: () => {
     if (ok('lost', 500)) [392, 330, 262, 196].forEach((f, i) => tone(f, f * 0.97, 0.4, 0.25, 'triangle', i * 0.17));

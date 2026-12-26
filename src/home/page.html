@@ -271,7 +271,8 @@
         <div class="txt">
           <h2>Jone's Survivors</h2>
           <p>
-            Goblins climb out of your farm and want a hug. Keep walking, let the sword swing and survive one minute.
+            Goblins climb out of your farm and want a hug. Pick the sword or the bow, beat the axe boss and stay alive
+            as long as you can.
           </p>
           <p class="save"></p>
           <span class="go">Play</span>
@@ -318,7 +319,12 @@
             : '',
         );
         const j = read('jones-survivors');
-        put('survivors', j?.runs ? `Best ${j.best} goblins, survived ${j.wins} time${j.wins === 1 ? '' : 's'}` : '');
+        put(
+          'survivors',
+          j?.runs
+            ? `${j.time ? `Best time ${Math.floor(j.time / 60)}:${String(Math.floor(j.time % 60)).padStart(2, '0')}, b` : 'B'}est ${j.best} goblins`
+            : '',
+        );
         const c = read('deepMine_v2');
         put(
           'caves',

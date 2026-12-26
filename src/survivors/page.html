@@ -95,6 +95,99 @@
           transform: rotate(-14deg);
         }
       }
+      #boss {
+        left: 50%;
+        transform: translateX(-50%);
+        top: 92px !important;
+        width: min(380px, calc(100vw - 40px));
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 12px;
+        align-items: center;
+      }
+      #boss div {
+        height: 14px;
+        background: var(--dark);
+        padding: 3px;
+      }
+      #boss i {
+        display: block;
+        height: 100%;
+        background: #e8402c;
+      }
+      #level {
+        left: 50%;
+        transform: translateX(-50%);
+        top: auto !important;
+        bottom: 19px;
+        width: min(460px, calc(100vw - 40px));
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        gap: 12px;
+        align-items: center;
+      }
+      #bar {
+        height: 14px;
+        background: var(--dark);
+        padding: 3px;
+      }
+      #fill {
+        height: 100%;
+        background: #3aa0ec;
+      }
+      #pick {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        overflow: auto;
+        padding: 24px;
+        background: rgba(48, 20, 24, 0.45);
+      }
+      #choose {
+        margin: auto;
+        width: min(720px, 100%);
+        padding: 24px 28px 28px;
+        text-align: center;
+      }
+      #choose h2 {
+        margin: 0 0 4px;
+        font-size: 34px;
+        line-height: 1.1;
+      }
+      #offer {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: 1fr;
+        gap: 18px;
+      }
+      #offer button {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 16px 12px;
+        line-height: 1.25;
+      }
+      #offer img {
+        width: 80px;
+        margin: 0 auto 10px;
+      }
+      #offer b,
+      #offer span,
+      #offer small {
+        margin-top: auto;
+        display: block;
+      }
+      #offer b {
+        font-size: 21px;
+      }
+      #offer span {
+        font-weight: 400;
+        margin: 4px 0 8px;
+      }
+      #offer small {
+        margin-top: auto;
+        font-size: 14px;
+      }
       #say {
         position: absolute;
         left: 0;
@@ -165,6 +258,41 @@
       #go:hover {
         background: #347834;
       }
+      #heroes {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        margin: 0 3px 20px;
+        padding: 0;
+        border: 0;
+      }
+      #heroes button {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 2px 14px;
+        align-items: center;
+        text-align: left;
+        padding: 10px 14px;
+      }
+      #heroes img {
+        grid-row: 1 / 3;
+        height: 84px;
+      }
+      #heroes b {
+        font-size: 21px;
+        align-self: end;
+      }
+      #heroes span {
+        font-weight: 400;
+        line-height: 1.25;
+        align-self: start;
+      }
+      #heroes [aria-pressed='true'] {
+        background: #fff3cf;
+        box-shadow:
+          0 0 0 3px #fff3cf,
+          0 0 0 7px #3d8a3c;
+      }
       dl {
         display: grid;
         grid-template-columns: auto 1fr;
@@ -230,11 +358,29 @@
           min-width: 70px;
           top: 62px !important;
         }
+        #boss {
+          top: 112px !important;
+        }
         #hearts {
           right: 12px;
         }
         #hearts img {
           width: 26px;
+        }
+        #heroes button {
+          padding: 8px;
+          gap: 2px 8px;
+        }
+        #heroes img {
+          height: 56px;
+        }
+        #offer {
+          grid-auto-flow: row;
+          gap: 12px;
+        }
+        #offer img {
+          width: 40px;
+          margin-bottom: 4px;
         }
       }
     </style>
@@ -244,14 +390,31 @@
     <div id="hud">
       <div id="kills" class="sign"></div>
       <div id="time" class="sign"></div>
+      <div id="boss" class="sign" hidden>
+        <span id="bosses"></span>
+        <div><i id="bossfill"></i></div>
+      </div>
       <div id="hearts" class="sign" role="img"></div>
+      <div id="level" class="sign">
+        <span id="lv"></span>
+        <div id="bar"><div id="fill"></div></div>
+        <span id="xp"></span>
+      </div>
       <div role="status"><div id="say" hidden></div></div>
+    </div>
+    <div id="pick" hidden>
+      <div id="choose" class="sign" role="dialog" aria-labelledby="up">
+        <h2 id="up"></h2>
+        <p>Pick one upgrade for this round. Click it or press its number.</p>
+        <div id="offer"></div>
+      </div>
     </div>
     <div id="cover">
       <div id="card" class="sign">
         <span class="ver"></span>
         <h1 id="title"></h1>
         <p id="text"></p>
+        <div id="heroes" role="group" aria-label="Choose your hero"></div>
         <div class="row">
           <button type="button" id="go"></button>
           <button type="button" id="again">Start again</button>
@@ -260,8 +423,10 @@
         <dl>
           <dt>W A S D</dt>
           <dd>Walk. The arrow keys work too.</dd>
-          <dt>Sword</dt>
-          <dd>Swings by itself at the closest goblin.</dd>
+          <dt>Weapon</dt>
+          <dd>Attacks the closest goblin by itself.</dd>
+          <dt>Gems</dt>
+          <dd>Walk close to pick them up. Enough gems give you a level and an upgrade.</dd>
           <dt>Esc</dt>
           <dd>Pause</dd>
         </dl>
