@@ -1,6 +1,6 @@
 // Checks every game that has a game.json, and the shared parts they use. Run: node tools/new-game-checks.mjs
 import fs from 'node:fs';
-import { newGames } from './games.mjs';
+import { newGames, TYPES, VIEWS } from './games.mjs';
 import { fill, Save } from '../src/shared/save.js';
 import { Perks } from '../src/shared/perks.js';
 
@@ -100,6 +100,14 @@ const quiet = (f) => {
   ok('perks: a perk that no longer exists stays in the save', later.save().levels.gone === 3);
 }
 
+// ---------- the filter on the start page ----------
+const goodTypes = (list) => list?.length > 0 && list.every((t) => TYPES.includes(t));
+for (const [, id, rest] of fs.readFileSync('src/home/page.html', 'utf8').matchAll(/<a id="(\w+)"([^>]*)>/g)) {
+  const types = rest.match(/data-types="([^"]*)"/)?.[1].split(',');
+  ok(`start page: ${id} has types from the list in tools/games.mjs`, goodTypes(types));
+  ok(`start page: ${id} has a view`, VIEWS.includes(rest.match(/data-view="([^"]*)"/)?.[1]));
+}
+
 // ---------- each game ----------
 const PARTS = {
   audio: ['general', 'manual'],
@@ -114,6 +122,8 @@ for (const game of newGames()) {
   const say = (what, v) => ok(`${folder} ${what}`, v);
   say('id in game.json is the name of the folder', folder === `src/${id}/`);
   say('has a name and a line about it', !!game.name && !!game.about && !game.about.startsWith('Write what'));
+  say(`types: ask the person, and pick from ${TYPES.join(', ')}`, goodTypes(game.types));
+  say(`view: ask the person, and pick from ${VIEWS.join(', ')}`, VIEWS.includes(game.view));
   say('has a version like 0.01', /^\d+\.\d\d$/.test(game.version));
   say('has a colour like #ffd24a', /^#[0-9a-f]{6}$/i.test(game.colour));
   for (const [part, words] of Object.entries(PARTS)) {

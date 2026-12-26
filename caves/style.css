@@ -615,7 +615,7 @@ main {
   #mine-window { width: 100%; aspect-ratio: 4/3; }
   #world-label { width: 100%; }
   #mine-stats { width: 100%; }
-  .header-content { flex-direction: column; gap: 0.3rem; }
+  .header-content { flex-wrap: wrap; justify-content: center; gap: 0.3rem 0.5rem; }
   h1 { font-size: 1.1rem; }
   #resources { width: 100%; justify-content: center; }
   .resource { flex: 1; justify-content: center; }
@@ -624,6 +624,10 @@ main {
   .mineral-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
 }
 
+/* room for the music button in the corner, so that it covers nothing at the end of the page */
+@media (pointer: coarse) { main { padding-bottom: 70px; } }
+
 /* ---------- Back to the collection ---------- */
-.all-games { color: var(--text-primary); text-decoration: none; font-weight: 600; padding: 0.45rem 0.9rem; border: 1px solid var(--border-light); border-radius: 6px; background: var(--bg-card); margin-right: auto; }
+.all-games { color: var(--text-primary); text-decoration: none; font-weight: 600; padding: 0.45rem 0.9rem; border: 1px solid var(--border-light); border-radius: 6px; background: var(--bg-card); }
+.all-games + #resources { margin-left: auto; }
 .all-games:hover { background: var(--bg-card-hover); }

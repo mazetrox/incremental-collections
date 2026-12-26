@@ -21,6 +21,7 @@ import { bot } from './bot.js';
 import { sfx, start as soundOn, setVolume } from './sound.js';
 import { music } from '../music.js';
 import { volume, volumeState } from '../volume.js';
+import { touch, touchControls } from '../touch.js';
 import { ACTIONS, allowed, first, nameOf, put, read } from './keys.js';
 import { GOALS, SINCE, isOpen, readDone } from './unlock.js';
 import { addRound, readRounds } from './scores.js';
@@ -116,6 +117,14 @@ function size() {
 }
 addEventListener('resize', size);
 size();
+const zoomed = () => Math.min(OUT, Math.floor(save.zoom));
+function zoom(to) {
+  if (to === save.zoom) return;
+  save.zoom = to;
+  size();
+  draw();
+  store();
+}
 let rolled = 0;
 addEventListener(
   'wheel',
@@ -126,13 +135,9 @@ addEventListener(
     const step = e.deltaMode ? e.deltaY * 40 : e.deltaY;
     rolled = (rolled > 0 === step > 0 ? rolled : 0) + step;
     if (Math.abs(rolled) < 60) return;
-    const to = clamp(Math.min(OUT, Math.floor(save.zoom)) + Math.sign(rolled), 0, OUT);
+    const to = clamp(zoomed() + Math.sign(rolled), 0, OUT);
     rolled = 0;
-    if (to === save.zoom) return;
-    save.zoom = to;
-    size();
-    draw();
-    store();
+    zoom(to);
   },
   { passive: true },
 );
@@ -187,11 +192,12 @@ function hud() {
   }
   const wait = Math.ceil(g.power),
     pet = g.sprout,
-    sign = [g.who, wait, binds.power.name, pet?.hp].join(' ');
+    key = touch.on ? 'Ready' : binds.power.name,
+    sign = [g.who, wait, key, pet?.hp].join(' ');
   if (powerSign !== sign) {
     powerSign = sign;
     if ($('powerpic').src !== POWERPIC[g.who]) $('powerpic').src = POWERPIC[g.who];
-    set($('powerkey'), pet ? `${pet.hp} hp` : wait ? String(wait) : binds.power.name);
+    set($('powerkey'), pet ? `${pet.hp} hp` : wait ? String(wait) : key);
     $('power').classList.toggle('wait', wait > 0);
     $('power').style.setProperty('--part', (wait / POWER.wait) * 100 + '%');
   }
@@ -287,6 +293,7 @@ const showHero = () => {
     })
     .join('');
   for (const b of $('heroes').children) b.setAttribute('aria-pressed', b.dataset.hero === who);
+  set($('phonespecial'), `${POWERS[who].name}: ${POWERS[who].about}`);
   set(
     $('special'),
     `${POWERS[who].name}. ${POWERS[who].about}${who === 'plant' ? '' : ` Then wait ${POWER.wait} seconds.`}`,
@@ -548,7 +555,7 @@ function offer() {
   $('offer').innerHTML = g.offer
     .map((k, i) => {
       const s = skill(k, g.who);
-      return `<button type="button" data-skill="${k}"><img src="${ICON[g.who][k]}" alt=""><b>${s.name}</b><span>${s.about}</span><small>${i + 1} · Has ${g.skills[k]} of ${s.max}</small></button>`;
+      return `<button type="button" data-skill="${k}"><img src="${ICON[g.who][k]}" alt=""><b>${s.name}</b><span>${s.about}</span><small><span class="no-touch">${i + 1} · </span>Has ${g.skills[k]} of ${s.max}</small></button>`;
     })
     .join('');
   $('pick').hidden = false;
@@ -1380,8 +1387,8 @@ function blade() {
 // ---------- the loop ----------
 const on = (...c) => c.some((k) => keys.has(k)),
   walk = () => ({
-    mx: on(binds.right.code, 'ArrowRight') - on(binds.left.code, 'ArrowLeft'),
-    my: on(binds.down.code, 'ArrowDown') - on(binds.up.code, 'ArrowUp'),
+    mx: touch.x || on(binds.right.code, 'ArrowRight') - on(binds.left.code, 'ArrowLeft'),
+    my: touch.y || on(binds.down.code, 'ArrowDown') - on(binds.up.code, 'ArrowUp'),
   });
 // the angle from the hero to the mouse; undefined when the game aims
 let mouse = null,
@@ -1407,7 +1414,7 @@ function pointer() {
   return [mouse.x * k + cam.x - W / 2 - g.p.x, mouse.y * k + cam.y - H / 2 - g.p.y];
 }
 function aimed() {
-  if (!save.mouse || !mouse) return undefined;
+  if (!save.mouse || !mouse || touch.on) return undefined;
   const [x, y] = pointer();
   // the leaves land on the ground, everything else flies as high as the hero's hands
   return Math.atan2(g.who === 'staff' || g.who === 'plant' ? y : y + 8, x);
@@ -1483,7 +1490,14 @@ function tick(dt) {
 }
 
 // ---------- buttons ----------
-const DO = { play, resume, menu, back, home: () => (location.href = 'index.html') };
+const DO = {
+  play,
+  resume,
+  menu,
+  back,
+  home: () => (location.href = 'index.html'),
+  tickets: () => (location.href = 'tickets.html'),
+};
 $('card').addEventListener('click', (e) => {
   const b = e.target.closest('[data-go], [data-do], [data-list]');
   if (!b) return;
@@ -1513,6 +1527,20 @@ $('mouse').onchange = () => {
 };
 aiming();
 music({ game: 'survivors', track: 'drums', el: $('music') });
+// on a phone: a stick to walk, a button for the dodge, and the sign of the special attack is a button too
+touchControls({
+  canvas,
+  playing: () => mode === 'play',
+  buttons: [
+    { name: 'Dodge', code: 'TouchDodge' },
+    { el: $('power'), code: 'TouchPower' },
+  ],
+  menu: [
+    { name: 'Menu', code: 'Escape' },
+    { name: 'Zoom', code: 'TouchZoom' },
+  ],
+  menuAt: 'left:14px;top:58px',
+});
 const plain = (e) => !e.ctrlKey && !e.metaKey && !e.altKey,
   isWalk = (e) =>
     plain(e) && (/^Arrow/.test(e.code) || ['up', 'left', 'down', 'right'].some((k) => binds[k].code === e.code));
@@ -1538,10 +1566,11 @@ addEventListener('keydown', (e) => {
       e.preventDefault();
       if (!e.repeat) pause();
     } else if (isWalk(e)) e.preventDefault();
-    else if (e.code === binds.dodge.code) {
+    else if (e.code === 'TouchZoom') zoom((zoomed() + 1) % (OUT + 1));
+    else if (e.code === binds.dodge.code || e.code === 'TouchDodge') {
       e.preventDefault();
       if (!e.repeat) jump = true;
-    } else if (e.code === binds.power.code) {
+    } else if (e.code === binds.power.code || e.code === 'TouchPower') {
       e.preventDefault();
       if (!e.repeat) special = true;
     }

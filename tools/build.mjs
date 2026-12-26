@@ -2,7 +2,7 @@
 // Never edit files in dist/ by hand and never add them to git: GitHub builds them itself.
 import { build } from 'esbuild';
 import fs from 'node:fs';
-import { newGames } from './games.mjs';
+import { newGames, TYPES, VIEWS } from './games.mjs';
 import { ink } from '../src/shared/ink.js';
 
 const OUT = 'dist/';
@@ -48,12 +48,12 @@ async function newGame({ id, name, folder, hidden }) {
     page.replace(/\/\*(NAME|STYLE|GAME)\*\//g, (_, part) => parts[part]),
   );
 }
-function card({ id, name, about, colour, folder }) {
+function card({ id, name, about, colour, folder, types, view }) {
   const file = folder + 'picture.jpg';
   const picture = fs.existsSync(file)
     ? `<i style="background-image: url(data:image/jpeg;base64,${fs.readFileSync(file).toString('base64')})"></i>`
     : '';
-  return `<a id="game-${id}" data-game="${id}" href="${id}.html"><div class="pic" style="background: ${colour}">${picture}</div>
+  return `<a id="game-${id}" data-game="${id}" data-types="${types.join()}" data-view="${view}" href="${id}.html"><div class="pic" style="background: ${colour}">${picture}</div>
         <div class="txt" style="background: ${colour}; color: ${ink(colour)}">
           <h2>${safe(name)}</h2>
           <p>${safe(about)}</p>
@@ -70,8 +70,33 @@ function home() {
   const cards = NEW.filter((g) => !g.hidden).map(card);
   fs.writeFileSync(
     OUT + 'index.html',
-    page.replace('<!--NEW GAMES-->', () => cards.join('\n')),
+    page
+      .replace('<!--NEW GAMES-->', () => cards.join('\n'))
+      .replace("'TYPES'", () => JSON.stringify(TYPES))
+      .replace("'VIEWS'", () => JSON.stringify(VIEWS)),
   );
+}
+
+// every page tells the visitor counter that somebody came, and which game was opened. The start page shows the numbers. See counter/README.md
+function visitors() {
+  const { url } = JSON.parse(fs.readFileSync('counter/address.json', 'utf8'));
+  if (!url) return;
+  // only on the live site, so that our own testing is not counted
+  const script = (address, then = '') =>
+    `<script>if(location.hostname==='mazetrox.github.io')fetch(${JSON.stringify(address)})${then}.catch(()=>{})</script>`;
+  const pages = fs.readdirSync(OUT).filter((f) => f.endsWith('.html'));
+  for (const file of [...pages, 'caves/index.html', 'virus/index.html']) {
+    const page = fs.readFileSync(OUT + file, 'utf8'),
+      end = page.lastIndexOf('</body>'),
+      name = file.replace(/(\/index)?\.html$/, ''),
+      // the start page and the tickets are not games
+      code =
+        name === 'index'
+          ? script(url, '.then((r)=>r.json()).then(showVisitors)')
+          : script(name === 'tickets' ? url : url + '?game=' + name);
+    if (end < 0) throw new Error(file + ' has no </body>');
+    fs.writeFileSync(OUT + file, page.slice(0, end) + code + page.slice(end));
+  }
 }
 
 await Promise.all([...Object.entries(GAMES).map(game), ...NEW.map(newGame)]);
@@ -79,6 +104,7 @@ await build({ ...options, entryPoints: ['src/music-corner.js'], outfile: OUT + '
 home();
 fs.copyFileSync('tickets.html', OUT + 'tickets.html');
 for (const folder of ['caves', 'virus']) fs.cpSync(folder, OUT + folder, { recursive: true });
+visitors();
 for (const file of fs.readdirSync(OUT, { withFileTypes: true }).filter((f) => f.isFile())) {
   console.log(file.name, Math.ceil(fs.statSync(OUT + file.name).size / 1024) + ' KB');
 }

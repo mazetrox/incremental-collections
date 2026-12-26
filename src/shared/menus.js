@@ -3,6 +3,7 @@
 import { Binds, same } from '../binds.js';
 import { graphics } from '../graphics.js';
 import { music, muteMusic, musicState } from '../music.js';
+import { touch, touchControls } from '../touch.js';
 import { volume, volumeState } from '../volume.js';
 import { ink } from './ink.js';
 
@@ -13,6 +14,7 @@ const $ = (id) => document.getElementById(id);
 // o.actions: [{ name, button, help }], in the order of the number keys
 // o.help: [[keys, what they do]] for anything else worth telling
 // o.walks: true if the player walks with W A S D or the arrow keys
+// o.look(dx, dy): for first person games on a phone, a finger moved on the right side
 // o.sound: from makeSound(). o.test(): plays one sound, to try the volume
 // o.perks(): the Perks the player has now
 // o.frame(dt, playing): called for every picture, dt in seconds
@@ -74,7 +76,7 @@ export function menus(o) {
     $('erase').textContent = 'Erase my save';
     $('savetext').value = '';
     $('savenote').textContent =
-      'Export gives you a text. Paste it here on another computer and press Import to continue there.';
+      'Export gives you a text. Paste it here on another device and press Import to continue there.';
     $('settings').hidden = !v;
     buttons?.close();
     if (v) $('back').focus({ preventScroll: true });
@@ -93,7 +95,7 @@ export function menus(o) {
     $('cards').innerHTML = list
       .map((q, i) => {
         const now = o.perks().level(q.id);
-        return `<button data-pick="${q.id}"><b>${q.name}</b><i>${now ? `Level ${now} to ${now + 1}` : 'New'}</i><span>${q.text(now + 1)}</span><kbd>Press ${i + 1}</kbd></button>`;
+        return `<button data-pick="${q.id}"><b>${q.name}</b><i>${now ? `Level ${now} to ${now + 1}` : 'New'}</i><span>${q.text(now + 1)}</span><kbd class="no-touch">Press ${i + 1}</kbd></button>`;
       })
       .join('');
   }
@@ -110,6 +112,7 @@ export function menus(o) {
 
   // ---------- settings ----------
   for (const part of ['graphics', 'audio', 'buttons', 'saving']) $('s-' + part).hidden = !general(part);
+  $('s-buttons').classList.add('no-touch');
   $('myperks').hidden = !general('perks');
   let buttons = null;
   if (general('buttons'))
@@ -138,6 +141,11 @@ export function menus(o) {
   }
   if (general('graphics')) graphics({ game: game.id, el: $('graphics'), ...o.graphics });
   o.extra?.($('extra'));
+  $('help').insertAdjacentHTML(
+    'beforebegin',
+    `<p class="only-touch">${o.walks ? '<b>Left thumb:</b> walk. <b>Right thumb:</b> the buttons on the screen.' : 'Tap the screen to play.'}</p>`,
+  );
+  $('help').classList.add('no-touch');
   $('help').innerHTML =
     (o.walks ? `<dt data-walk>W A S D</dt><dd>Walk</dd>` : '') +
     (buttons ? o.actions.map((a, i) => `<dt data-btn="${i}" data-num></dt><dd>${a.help}</dd>`).join('') : '') +
@@ -188,6 +196,7 @@ export function menus(o) {
   $('back').onclick = () => openSettings(false);
   document.querySelectorAll('[data-settings]').forEach((b) => (b.onclick = () => openSettings(true)));
   document.querySelectorAll('[data-home]').forEach((b) => (b.onclick = () => (location.href = 'index.html')));
+  document.querySelectorAll('[data-tickets]').forEach((b) => (b.onclick = () => (location.href = 'tickets.html')));
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Escape' && !e.repeat) {
@@ -234,6 +243,21 @@ export function menus(o) {
   addEventListener('contextmenu', (e) => {
     if (e.target === canvas) e.preventDefault();
   });
+  // phones: a stick to walk with and a button on the screen for each action. A game without walking gets taps as the mouse
+  if (o.walks)
+    touchControls({
+      canvas,
+      playing: () => at === 'play' && !settings,
+      buttons: buttons ? o.actions.map((a, i) => ({ name: a.name, code: 'Digit' + (i + 1) })) : [],
+      menu: [{ name: 'Menu', code: 'Escape' }],
+      menuAt: 'top:14px;right:14px',
+      look: o.look,
+      point(x, y) {
+        mouse.x = x;
+        mouse.y = y;
+      },
+      changed: () => buttons?.draw(),
+    });
   addEventListener('blur', () => keys.clear());
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pause();
@@ -275,6 +299,7 @@ export function menus(o) {
     on: (i) => !!buttons?.on(i),
     // which way the player wants to walk, at most 1 long
     walk() {
+      if (touch.x || touch.y) return { x: touch.x, y: touch.y };
       const x = down('ArrowRight', 'KeyD') - down('ArrowLeft', 'KeyA'),
         // the player may have given W another job
         y = down('ArrowDown', 'KeyS') - down('ArrowUp', buttons?.noW ? '' : 'KeyW'),

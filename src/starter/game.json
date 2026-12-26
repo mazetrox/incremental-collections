@@ -2,6 +2,8 @@
   "id": "starter",
   "name": "Developer starter",
   "about": "For developers: the example that new games are copied from. It is not on the live site.",
+  "types": ["Incremental"],
+  "view": "2D",
   "version": "0.01",
   "colour": "#5fd0b5",
   "music": "lofi",

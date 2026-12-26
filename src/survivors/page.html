@@ -99,7 +99,7 @@
         left: 50%;
         transform: translateX(-50%);
         top: 92px !important;
-        width: min(380px, calc(100vw - 40px));
+        width: min(380px, calc(calc(100vw / var(--fit, 1)) - 40px));
         display: grid;
         grid-template-columns: auto 1fr;
         gap: 12px;
@@ -120,7 +120,7 @@
         transform: translateX(-50%);
         top: auto !important;
         bottom: 19px;
-        width: min(460px, calc(100vw - 40px));
+        width: min(460px, calc(calc(100vw / var(--fit, 1)) - 40px));
         display: grid;
         grid-template-columns: auto 1fr auto;
         gap: 12px;
@@ -418,7 +418,7 @@
       }
       #heroes {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 14px;
         margin: 0 3px 20px;
         padding: 0;
@@ -597,6 +597,33 @@
           margin-bottom: 4px;
         }
       }
+
+      /* phones: the special attack is a button next to the dodge, and upright both are above the level */
+      html.touch #power {
+        left: auto;
+        right: calc(var(--u) * 98);
+        bottom: calc(var(--u) * 24) !important;
+        pointer-events: auto;
+        touch-action: none;
+      }
+      html.touch #heroes button {
+        padding: 6px 10px;
+        gap: 0 10px;
+      }
+      html.touch #heroes img {
+        height: 60px;
+      }
+      html.touch #power.down {
+        background: #fff3cf;
+      }
+      @media (orientation: portrait) {
+        html.touch #t-pads > button {
+          bottom: calc(var(--u) * 72) !important;
+        }
+        html.touch #power {
+          bottom: calc(var(--u) * 78) !important;
+        }
+      }
     </style>
   </head>
   <body>
@@ -625,7 +652,7 @@
     <div id="pick" hidden>
       <div id="choose" class="sign" role="dialog" aria-labelledby="up">
         <h2 id="up"></h2>
-        <p>Pick one upgrade for this round. Click it or press its number.</p>
+        <p>Pick one upgrade for this round. <span class="no-touch">Click it or press its number.</span></p>
         <div id="offer"></div>
       </div>
     </div>
@@ -641,6 +668,7 @@
             <button type="button" data-go="scores">Leaderboards</button>
             <button type="button" data-go="settings">Settings</button>
             <button type="button" data-do="home">All games</button>
+            <button type="button" data-do="tickets">Tickets</button>
           </div>
         </section>
         <section data-page="start" hidden>
@@ -650,7 +678,13 @@
             <button type="button" class="green" data-do="play">Play</button>
             <button type="button" data-do="back">Back</button>
           </div>
-          <dl>
+          <p class="only-touch">
+            Put a finger anywhere and slide to walk. Your weapon attacks by itself. Tap Dodge to dodge the way you walk,
+            and tap the picture next to it for the special attack.
+          </p>
+          <p class="only-touch" id="phonespecial"></p>
+          <p class="only-touch">Walk close to gems to pick them up. Achievements unlock new heroes.</p>
+          <dl class="no-touch">
             <dt data-keys="up left down right"></dt>
             <dd>Walk. The arrow keys work too.</dd>
             <dt data-keys="dodge"></dt>
@@ -690,15 +724,15 @@
         </section>
         <section data-page="settings" hidden>
           <h1>Settings</h1>
-          <label class="tick"
+          <label class="tick no-touch"
             ><input id="mouse" type="checkbox" /><span
               >Aim and attack with the mouse<small
                 >Point with the mouse and hold the left button to attack.</small
               ></span
             ></label
           >
-          <h2>Keys</h2>
-          <div class="row"><button type="button" data-go="keys">Keyboard Bindings</button></div>
+          <h2 class="no-touch">Keys</h2>
+          <div class="row no-touch"><button type="button" data-go="keys">Keyboard Bindings</button></div>
           <h2>Music</h2>
           <div id="music"></div>
           <h2>Volume</h2>

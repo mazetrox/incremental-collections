@@ -13,7 +13,16 @@ Find out these things. Skip what the person has already told you, and ask the re
 
 - What does the player do, and what grows?
 - The name of the game
-- 2D or 3D
+
+Then these two **must** be asked with the question tool, both in one go. Skip one only if the person has already said it. Never guess them:
+
+1. **"What type of game is it?"** (more than one can be picked): Incremental, Idle, Roguelike, Action. Say in the question that Builder, Strategy or something else can be written under Other.
+2. **"2D, 2.5D or 3D?"**
+   - 2D: flat, like Kirves
+   - 2.5D: 3D graphics seen from above or the side, like Kite-kuningas
+   - 3D: the player moves and looks around in a 3D world, like Nyrkki
+
+Let the type steer the rest of the plan. Idle: it keeps earning while the player is away. Roguelike: every run is different, but picked skills still stay for good. A type that is not in `TYPES` in `tools/games.mjs` is added there.
 
 If the idea is thin, suggest two or three different directions and let them pick.
 
@@ -26,7 +35,7 @@ Use the question tool (AskUserQuestion). First ask one question:
 - **General for everything (Recommended)**: same volume, buttons, skills, saving and menus as the starter game
 - **Choose part by part**
 
-If they choose part by part, ask about each part below, with General first and marked as recommended. The tool takes at most four questions at a time, so ask in two rounds. Leave out graphics for a 2D game and set it to `none`.
+If they choose part by part, ask about each part below, with General first and marked as recommended. The tool takes at most four questions at a time, so ask in two rounds. Leave out graphics for a game without three.js and set it to `none`.
 
 | Part       | General                                                              | Manual                                                        |
 | ---------- | -------------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -39,7 +48,7 @@ If they choose part by part, ask about each part below, with General first and m
 
 For each part they want manual, ask how it should work. Their answer goes into `game.json`.
 
-These hold for manual parts too, so do not ask about them: skills are never reset, old saves keep working, and there is a way to turn the sound down.
+These hold for manual parts too, so do not ask about them: skills are never reset, old saves keep working, there is a way to turn the sound down, and the game works on a phone.
 
 ## 3. Show the plan
 
@@ -49,7 +58,7 @@ In a few lines: the idea, what the first version has, and the choices. Keep the 
 
 1. `git switch main`, `git pull`, `git switch -c <folder>`
 2. `npm run new-game -- <folder> "<Name>" "#colour"` copies the starter and adds the game to the ticket lists. Pick a colour that no other game uses. The folder name can never change after release, because saves use it.
-3. In `src/<folder>/game.json` write `about`, `choices`, and under `manual` one line for each manual part: how it works and why. Example: `"manual": { "perks": "A skill tree, because the order of skills is the whole game" }`
+3. In `src/<folder>/game.json` write `about`, `types`, `view`, `choices`, and under `manual` one line for each manual part: how it works and why. Example: `"manual": { "perks": "A skill tree, because the order of skills is the whole game" }`
 4. Write the rules in `core.js`, then `main.js`, then `checks.js`. Replace the crystals of the starter completely. The new game should have its own look, sounds and skills, not a recoloured starter.
 
 What the checks need from `core.js`:
@@ -66,6 +75,7 @@ If a part is manual, leave its shared code out of the game. `menus()` hides the 
 
 1. `npm run format` and `npm test`. Fix what fails. Never change a check just to make it pass.
 2. `npm start`, and play it in the browser: start, pause, settings, pick a skill, reload the page and see that everything is still there.
-3. Save a picture of the game as `src/<folder>/picture.jpg`, about 1000 x 560 and under 200 KB, for the start page.
-4. Add the game to the "Who edits what" table in `CONTRIBUTING.md`.
-5. Tell the person it is ready to try, and what is not in it yet. Push only when they ask.
+3. Try it on a pretend phone: add the game to `TESTS` in `tools/phone.mjs`, run `node tools/phone.mjs <folder>` and then with `up` at the end, and look at the pictures. With `walks: true` the shared menus bring a stick and a button for each action. A game with its own menus uses `src/touch.js` itself.
+4. Save a picture of the game as `src/<folder>/picture.jpg`, about 1000 x 560 and under 200 KB, for the start page.
+5. Add the game to the "Who edits what" table in `CONTRIBUTING.md`.
+6. Tell the person it is ready to try, and what is not in it yet. Push only when they ask.

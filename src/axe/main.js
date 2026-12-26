@@ -5,8 +5,9 @@ import { sfx, start as soundOn, setVolume } from './sound.js';
 import { Binds, same } from '../binds.js';
 import { music, musicState } from '../music.js';
 import { volume, volumeState } from '../volume.js';
+import { touch, touchControls, touchAsMouse } from '../touch.js';
 const KEY = 'kirves-incremental',
-  VERSION = '0.02',
+  VERSION = '0.04',
   $ = (id) => document.getElementById(id),
   { TILE, TW, TH, GX, GY, TRAIL } = art,
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
@@ -69,13 +70,22 @@ let S = 3,
   buf,
   bx;
 const cam = { x: 0, y: 0 };
+let thin = false;
 function size() {
-  S = Math.max(
-    2,
-    playing && area === 'town'
-      ? Math.floor(Math.min((innerWidth - 320) / 392, (innerHeight - 250) / 190))
-      : Math.round(Math.min(innerWidth / 430, innerHeight / 240)),
-  );
+  // an upright phone is narrow: the whole town has to fit, as it does not scroll
+  const town = playing && area === 'town',
+    z = touch.fit;
+  thin = town && innerWidth < 784 * z;
+  S = thin
+    ? innerWidth / 392
+    : town && z < 1
+      ? Math.floor(Math.min((innerWidth - 320 * z) / 392, (innerHeight - 180 * z) / 190) * 4) / 4
+      : Math.max(
+          2,
+          town
+            ? Math.floor(Math.min((innerWidth - 320) / 392, (innerHeight - 250) / 190))
+            : Math.round(Math.min(innerWidth / 430, innerHeight / 240)),
+        );
   W = Math.ceil(innerWidth / S);
   H = Math.ceil(innerHeight / S);
   canvas.width = W * S;
@@ -392,8 +402,8 @@ const cell = (big, b = { x: view.x + mouse.x / S - GX, y: view.y + mouse.y / S -
   y: Math.floor(b.y / TILE - (big ? 0.5 : 0)),
 });
 function town(dt) {
-  const X = Math.round(GX + (GW * TILE) / 2 - (innerWidth - 310) / S / 2),
-    Y = Math.round(GY - 16 - (innerHeight > 800 ? 150 : 128) / S);
+  const X = Math.round(GX + (GW * TILE) / 2 - (innerWidth - (thin ? 0 : 310 * touch.fit)) / S / 2),
+    Y = Math.round(GY - 16 - ((thin ? 370 : innerHeight > 800 ? 150 : 128) * touch.fit) / S);
   view.x = X;
   view.y = Y;
   bx.fillStyle = '#40703e';
@@ -574,7 +584,7 @@ function labels(dt) {
         p.bag >= g.bagCap ? '#ff9a7a' : '#fff',
       );
     const [ax, ay] = at(DROP.x, DROP.y);
-    if (p.bag >= g.bagCap * 0.5 && (ay < 60 || ax < 20 || ax > innerWidth - 280)) {
+    if (p.bag >= g.bagCap * 0.5 && (ay < 60 || ax < 20 || ax > innerWidth - 280 * touch.fit)) {
       const [px, py] = at(p.x, p.y - 12),
         a = Math.atan2(ay - py, ax - px),
         d = (34 + Math.sin(clock * 6) * 3) * S;
@@ -629,14 +639,27 @@ function draw(dt) {
 }
 
 // ---------- the loop ----------
+// on a phone the axe finds the closest tree by itself
+function nearTree() {
+  let best = null,
+    d = 75;
+  for (const q of g.trees) {
+    const l = Math.hypot(q.x - g.p.x, q.y - g.p.y);
+    if (l < d && g.up(q)) {
+      d = l;
+      best = q;
+    }
+  }
+  return best || { x: g.p.x + g.p.dir * 24, y: g.p.y };
+}
 function input() {
   if (auto) return auto.play(g, 1 / 60);
   if (area !== 'forest') return {};
   const k = (c) => (keys.has(c) ? 1 : 0),
-    c = view.c || g.p;
+    c = (touch.on && nearTree()) || view.c || g.p;
   return {
-    mx: clamp(k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'), -1, 1),
-    my: clamp(k('KeyS') + k('ArrowDown') - (keyB.noW ? 0 : k('KeyW')) - k('ArrowUp'), -1, 1),
+    mx: touch.x || clamp(k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'), -1, 1),
+    my: touch.y || clamp(k('KeyS') + k('ArrowDown') - (keyB.noW ? 0 : k('KeyW')) - k('ArrowUp'), -1, 1),
     run: keyB.on(1),
     chop: keyB.on(0),
     ax: c.x,
@@ -765,9 +788,20 @@ function hint() {
   if (g.ready) return 'Your order is ready. Press Deliver';
   if (tool)
     return tool.t === 'road'
-      ? 'Hold the button and drag to draw road. Right click stops'
-      : 'Click a free place. Next to a road it works 25% faster. Right click stops';
-  if (!g.felled) return f ? `Walk to a tree, point at it and hold ${c}` : 'Press Tab to go to the forest';
+      ? touch.on
+        ? 'Drag to draw road. Tap a road to remove it'
+        : 'Hold the button and drag to draw road. Right click stops'
+      : touch.on
+        ? 'Tap a free place. Next to a road it works 25% faster'
+        : 'Click a free place. Next to a road it works 25% faster. Right click stops';
+  if (!g.felled)
+    return f
+      ? touch.on
+        ? 'Walk to a tree and hold Chop'
+        : `Walk to a tree, point at it and hold ${c}`
+      : touch.on
+        ? 'Tap Forest to go chopping'
+        : 'Press Tab to go to the forest';
   if (f && g.p.bag >= g.bagCap) return 'Your bag is full. Carry the logs to the platform by the train';
   if (g.order === 0)
     return f
@@ -776,14 +810,14 @@ function hint() {
         : g.p.bag
           ? 'Carry the logs to the platform by the train'
           : g.pile + g.train.load > 0
-            ? `The train takes them to town. Press ${keyB.name(2)} to send it now`
+            ? `The train takes them to town. ${touch.on ? 'Tap' : 'Press'} ${keyB.name(2)} to send it now`
             : ''
       : '';
   const n = Object.keys(BUILDS).find((t) => g.can(t) && !has(t));
   if (n)
     return g.money >= g.buildCost(n)
       ? f
-        ? `You can build a ${BUILDS[n].name}. Press Tab to go to town`
+        ? `You can build a ${BUILDS[n].name}. ${touch.on ? 'Tap Town' : 'Press Tab'} to go to town`
         : `Pick the ${BUILDS[n].name} below and place it`
       : `Next: a ${BUILDS[n].name} for ${money(g.buildCost(n))}. ${has('shop') ? 'Chop, make and sell' : 'Sell logs in town to get money'}`;
   if (f && !g.ups.crew && g.money >= g.upCost('crew')) return 'You can hire a worker. They chop while you are in town';
@@ -798,6 +832,7 @@ function hud() {
   set($('lvt'), `Chopping level ${g.lv}`);
   $('xpb').style.width = Math.min(1, g.xp / g.xpNeed) * 100 + '%';
   $('low').hidden = !!tool;
+  $('stop').hidden = !tool || !touch.on;
   const N = Object.entries(g.need),
     key = g.order + ':' + N.length;
   if ($('need').dataset.k !== key) {
@@ -839,7 +874,10 @@ function hud() {
       b.classList.toggle('here', i === g.forest);
       b.classList.toggle('can', i > g.open && g.money >= F.cost);
     });
-    set($('send'), g.train.at === 'forest' ? `Send train (${keyB.name(2)})` : 'Train is away');
+    set(
+      $('send'),
+      g.train.at === 'forest' ? (touch.on ? 'Send train' : `Send train (${keyB.name(2)})`) : 'Train is away',
+    );
     $('send').disabled = g.train.at !== 'forest' || g.pile + g.train.load <= 0;
   } else {
     for (const k in buB) {
@@ -886,11 +924,14 @@ function hud() {
     set($('cu'), `Double it for ${money(c)}`);
     $('cu').disabled = g.money < c;
     const e = $('card'),
-      x = (GX + b.x * TILE + 52 - view.x) * S,
-      y = (GY + b.y * TILE - 10 - view.y) * S,
+      z = touch.fit,
+      x = ((GX + b.x * TILE + 52 - view.x) * S) / z,
+      y = ((GY + b.y * TILE - 10 - view.y) * S) / z,
       w = e.offsetWidth;
-    e.style.left = (x + w > innerWidth - 320 ? Math.max(8, x - w - 56 * S) : x) + 'px';
-    e.style.top = clamp(y, 70, innerHeight - e.offsetHeight - 130) + 'px';
+    e.style.left = (x + w > innerWidth / z - 320 ? Math.max(8, x - w - (56 * S) / z) : x) + 'px';
+    e.style.top =
+      clamp(y, touch.on ? 12 : 70, innerHeight / z - e.offsetHeight - (touch.on ? $('low').offsetHeight + 24 : 130)) +
+      'px';
   }
 }
 let offer = [],
@@ -1010,6 +1051,13 @@ document.querySelectorAll('[data-all]').forEach(
       location.href = 'index.html';
     }),
 );
+document.querySelectorAll('[data-tickets]').forEach(
+  (b) =>
+    (b.onclick = () => {
+      store();
+      location.href = 'tickets.html';
+    }),
+);
 $('wipe').onclick = () => {
   if (!erase) {
     erase = 1;
@@ -1019,6 +1067,10 @@ $('wipe').onclick = () => {
   begun = false;
   localStorage.removeItem(KEY);
   location.reload();
+};
+$('stop').onclick = () => {
+  tool = card = null;
+  hud();
 };
 $('swap').onclick = () => go(area === 'forest' ? 'town' : 'forest');
 $('esc').onclick = pause;
@@ -1071,7 +1123,8 @@ function press(c) {
   }
   keys.add(c);
 }
-let from = null;
+let from = null,
+  tapped = null; // a finger went down on this piece of road
 function build() {
   if (!tool) return;
   if (tool.t === 'road') {
@@ -1104,6 +1157,22 @@ function build() {
   }
   hud();
 }
+touchControls({
+  canvas,
+  playing: () => playing && !open(),
+  stick: () => area === 'forest',
+  buttons: [{ name: 'Chop', code: 'Digit1' }],
+  run: 'Digit2',
+  height: 600,
+  lift: 58,
+  changed() {
+    keyB.draw();
+    size();
+  },
+});
+// how high the strip at the bottom is, so that the rest can stay above it
+new ResizeObserver(() => $('hud').style.setProperty('--low', $('low').offsetHeight + 'px')).observe($('low'));
+touchAsMouse(canvas, () => playing && !open() && area === 'town');
 canvas.addEventListener('mousedown', (e) => {
   if (!playing || open()) return;
   if (e.button === 1) e.preventDefault();
@@ -1125,6 +1194,10 @@ canvas.addEventListener('mousedown', (e) => {
   if (e.button) return;
   mouse.down = true;
   from = null;
+  if (touch.on && tool?.t === 'road') {
+    const c = cell(false);
+    tapped = g.hasRoad(c.x, c.y) ? c : null;
+  }
   if (tool) return build();
   const x = (view.x + e.clientX / S - GX) / TILE,
     y = (view.y + e.clientY / S - GY) / TILE;
@@ -1139,6 +1212,11 @@ addEventListener('mousemove', (e) => {
   if (mouse.down && tool?.t === 'road' && area === 'town') build();
 });
 addEventListener('mouseup', (e) => {
+  if (tapped && tool?.t === 'road') {
+    const c = cell(false);
+    if (c.x === tapped.x && c.y === tapped.y && g.unroad(c.x, c.y)) sfx.no();
+  }
+  tapped = null;
   mouse.down = false;
   keys.delete('Mouse' + e.button);
 });

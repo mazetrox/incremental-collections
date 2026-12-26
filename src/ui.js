@@ -1,4 +1,5 @@
-import { MATS, UPS, SKILLS, FINDS } from './sim.js';
+import { touch } from './touch.js';
+import { MATS, UPS, SKILLS, FINDS, ENDLESS, blastStep } from './sim.js';
 import { sfx, start as startAudio } from './audio.js';
 const $ = (id) => document.getElementById(id),
   set = (e, t) => {
@@ -114,6 +115,7 @@ export class UI {
   showCleared() {
     const m = this.h.sim(),
       t = Math.round(m.s.time);
+    const step = blastStep(m.hill + 1);
     set($('ct'), `Hill ${m.hill} is gone`);
     set(
       $('cstats'),
@@ -121,7 +123,7 @@ export class UI {
     );
     set(
       $('cnext'),
-      `Hill ${m.hill + 1} is heavier and full of new things to find. You keep your money, upgrades and skills.`,
+      `Hill ${m.hill + 1} is heavier and full of new things to find. You keep your money, upgrades and skills.${step > 1 ? ` Your dynamite gets ${step}x stronger there.` : ''}`,
     );
     set($('onward'), 'Go to hill ' + (m.hill + 1));
     this.over('cleared');
@@ -140,7 +142,7 @@ export class UI {
         b.dataset.pick = id;
         b.append(el('b', '', q.name), el('i', '', n ? `Level ${n} to ${n + 1}` : 'New'), el('span', '', q.d(n + 1)));
         if (k.length) b.append(el('span', '', 'Opens ' + k.map((k) => k.name).join(' and ')));
-        b.append(el('small', '', 'Press ' + (i + 1)));
+        b.append(el('small', 'no-touch', 'Press ' + (i + 1)));
         b.onclick = () => this.pick(id);
         return b;
       }),
@@ -205,7 +207,7 @@ export class UI {
     set(ms, fmt(m.income) + ' per second');
     set(tb, `Hill ${m.hill}: ${fmtT(m.left)} left`);
     bar.firstChild.style.transform = `scaleX(${pct})`;
-    const nx = m.s.picks * 10 + 5;
+    const nx = Math.max(5, m.s.picks * 10 + 5);
     set(
       tp,
       (Math.floor((1 - pct) * 1000) / 10).toFixed(1) +
@@ -218,7 +220,11 @@ export class UI {
     set(D.children[0], '\u25cf'.repeat(s.sticks) + '\u25cb'.repeat(Math.max(0, m.maxSticks - s.sticks)));
     set(
       D.children[1],
-      s.sticks ? this.h.btn(1) + ': dynamite' : `Dynamite in ${Math.ceil((1 - s.charge) * m.stickTime)} s`,
+      s.sticks
+        ? touch.on
+          ? 'Dynamite'
+          : this.h.btn(1) + ': dynamite'
+        : `Dynamite in ${Math.ceil((1 - s.charge) * m.stickTime)} s`,
     );
     if (!this.panelOpen) return;
     set($('pmoney'), fmt(s.money));
@@ -240,7 +246,7 @@ export class UI {
       };
       $('skills').replaceChildren(
         ...(own.length
-          ? own.map((q) => li(`${q.name}, level ${m.K(q.id)} of ${q.max}`, q.d(m.K(q.id))))
+          ? own.map((q) => li(`${q.name}, level ${m.K(q.id)}${q.max < ENDLESS ? ' of ' + q.max : ''}`, q.d(m.K(q.id))))
           : [li('None yet', 'You get one at 5% of the hill, then at every 10% more')]),
       );
       const F = Object.keys(FINDS).filter((k) => s.found[k]);

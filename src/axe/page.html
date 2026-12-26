@@ -169,7 +169,7 @@
         top: 92px;
         transform: translateX(-50%);
         width: max-content;
-        max-width: min(560px, 52vw);
+        max-width: min(560px, calc(52vw / var(--fit, 1)));
         text-align: center;
         font-size: 20px;
         font-weight: 700;
@@ -252,7 +252,7 @@
       }
       #market {
         padding: 12px 14px;
-        max-height: calc(100vh - 230px);
+        max-height: calc(calc(100vh / var(--fit, 1)) - 230px);
         overflow: auto;
         pointer-events: auto;
       }
@@ -314,6 +314,17 @@
       .good .auto[aria-pressed='true'] {
         background: #31533a;
         color: #d8efcb;
+      }
+      #stop {
+        position: absolute;
+        left: 50%;
+        bottom: 18px;
+        transform: translateX(-50%);
+        background: var(--g);
+        color: #2a1c08;
+        font-weight: 700;
+        font-size: 19px;
+        padding: 14px 24px;
       }
       #low {
         position: absolute;
@@ -591,7 +602,7 @@
         display: grid;
         grid-template-columns: repeat(3, 1fr);
         gap: 14px;
-        width: min(820px, 95vw);
+        width: min(820px, calc(95vw / var(--fit, 1)));
       }
       #cards button {
         background: var(--w);
@@ -734,6 +745,85 @@
           }
         }
       }
+
+      html.touch #swap::after {
+        content: 'Go to town';
+      }
+      html.touch [data-area='town'] #swap::after {
+        content: 'Go to forest';
+      }
+      html.touch #low > div {
+        justify-content: safe center;
+        overflow-x: auto;
+        pointer-events: auto;
+        padding: 2px;
+      }
+      html.touch .it {
+        flex: 0 0 auto;
+        min-width: 116px;
+        min-height: 0;
+        padding: 6px 10px 6px 42px;
+        touch-action: pan-x;
+      }
+      html.touch .it b {
+        white-space: nowrap;
+      }
+      html.touch .place span,
+      html.touch .it span,
+      html.touch .good b,
+      html.touch #mnote {
+        font-size: max(13px, calc(var(--u) * 10));
+      }
+      html.touch #builds .it {
+        flex-basis: auto;
+        max-width: calc(var(--u) * 158);
+        padding: 6px 10px 6px 42px;
+      }
+      html.touch #builds .it img {
+        position: absolute;
+        width: 28px;
+        height: 34px;
+        margin: 0;
+      }
+      html.touch .good button {
+        min-width: calc(var(--u) * 44);
+      }
+      html.touch #cash {
+        font-size: 25px;
+        white-space: nowrap;
+      }
+      @media (orientation: landscape) {
+        html.touch #market {
+          max-height: calc(100vh / var(--fit, 1) - var(--low, 0px) - 100px);
+        }
+      }
+      @media (orientation: portrait) {
+        html.touch #side,
+        html.touch [data-area='town'] #side {
+          width: 236px;
+        }
+        html.touch #order {
+          left: 14px;
+          top: 150px;
+          transform: none;
+          padding: 8px 10px;
+          gap: 8px;
+          flex-wrap: wrap;
+          width: 226px;
+          white-space: normal;
+        }
+        html.touch #hint {
+          top: 310px;
+          max-width: calc(90vw / var(--fit, 1));
+        }
+        html.touch #market {
+          max-height: calc(100vh / var(--fit, 1) - var(--low, 0px) - 320px);
+        }
+        html.touch [data-area='town'] #hint {
+          top: auto;
+          bottom: calc(var(--low, 0px) + 84px);
+        }
+      }
     </style>
   </head>
   <body data-area="forest">
@@ -769,6 +859,7 @@
           ><button id="cx">Close</button>
         </div>
       </div>
+      <button id="stop" hidden>Stop building</button>
       <div id="low">
         <div id="ups"></div>
         <div id="builds"></div>
@@ -784,9 +875,14 @@
           cheap. Furniture does not.
         </p>
         <div class="row">
-          <button class="main" id="go"></button><button data-set>Settings</button><button data-all>All games</button>
+          <button class="main" id="go"></button><button data-set>Settings</button><button data-all>All games</button
+          ><button data-tickets>Tickets</button>
         </div>
-        <dl>
+        <p class="only-touch">
+          <b>Left thumb:</b> walk. Push far out to run. <b>Right thumb:</b> hold Chop. The axe finds the closest tree.
+          In town, tap to build.
+        </p>
+        <dl class="no-touch">
           <dt data-walk></dt>
           <dd>Walk</dd>
           <dt>Hold <span data-btn="0" data-num></span></dt>
@@ -807,7 +903,7 @@
         <p>Your game saves by itself.</p>
         <div class="row">
           <button class="main" id="resume">Back to work</button><button data-set>Settings</button
-          ><button data-all>All games</button>
+          ><button data-all>All games</button><button data-tickets>Tickets</button>
         </div>
         <h2>Your skills</h2>
         <ul id="psk"></ul>
@@ -822,7 +918,7 @@
         <div id="volume"></div>
         <h2>Music</h2>
         <div id="music"></div>
-        <h2>Buttons</h2>
+        <h2 class="no-touch">Buttons</h2>
         <p id="bnote"></p>
         <div id="binds"></div>
         <div class="row">

@@ -202,15 +202,93 @@
           margin: 0 28px 18px;
         }
       }
+
+      #visitors {
+        margin: 0 28px;
+        color: #b8c4ca;
+      }
+      @media (max-width: 860px) {
+        #visitors {
+          margin: 0 28px 18px;
+        }
+      }
+      #filter {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 36px;
+        padding: 0 28px 18px;
+      }
+      #filter div {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+      #filter span {
+        color: #b8c4ca;
+        margin-right: 6px;
+      }
+      #filter button {
+        font: inherit;
+        font-weight: 700;
+        color: #fff;
+        background: #33424a;
+        border: 0;
+        padding: 8px 14px;
+        min-height: 40px;
+        cursor: pointer;
+      }
+      #filter button:hover {
+        background: #465962;
+      }
+      #filter button[aria-pressed='true'] {
+        background: #f3f1ea;
+        color: #1a2226;
+      }
+      #filter button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      #filter button:focus-visible {
+        outline: 3px solid #ff8a4d;
+        outline-offset: 2px;
+      }
+      .kind {
+        font-size: 16px;
+        margin-bottom: 10px;
+      }
+      .players:not([hidden]) {
+        display: block;
+        font-weight: 700;
+      }
+      main a[hidden] {
+        display: none;
+      }
+      main.some {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+      }
+      main.some a,
+      main.some #survivors {
+        grid-column: auto;
+        flex-direction: column;
+      }
+      main.some #survivors .pic {
+        flex: 1;
+      }
+      main.some #survivors .txt {
+        flex: none;
+      }
     </style>
   </head>
   <body>
     <header>
       <h1>Incremental Collections <span>By MaZe &amp; Jone991</span></h1>
       <a class="tix" href="tickets.html">Tickets: bugs and ideas</a>
+      <p id="visitors" hidden></p>
     </header>
+    <nav id="filter" aria-label="Filter the games"></nav>
     <main>
-      <a id="punch" href="giant.html"
+      <a id="punch" data-types="Incremental,Action" data-view="3D" href="giant.html"
         ><div class="pic"><i style="background-image: url(/*PUNCH*/)"></i></div>
         <div class="txt">
           <h2>Nyrkki Incremental</h2>
@@ -219,7 +297,7 @@
           <span class="go">Play</span>
         </div></a
       >
-      <a id="dig" href="mountain.html"
+      <a id="dig" data-types="Incremental" data-view="3D" href="mountain.html"
         ><div class="pic"><i style="background-image: url(/*DIG*/)"></i></div>
         <div class="txt">
           <h2>Lapio Incremental</h2>
@@ -228,7 +306,7 @@
           <span class="go">Play</span>
         </div></a
       >
-      <a id="kite" href="kite.html"
+      <a id="kite" data-types="Incremental,Action" data-view="2.5D" href="kite.html"
         ><div class="pic"><i style="background-image: url(/*KITE*/)"></i></div>
         <div class="txt">
           <h2>Kite-kuningas Incremental</h2>
@@ -237,7 +315,7 @@
           <span class="go">Play</span>
         </div></a
       >
-      <a id="axe" href="axe.html"
+      <a id="axe" data-types="Incremental,Builder" data-view="2D" href="axe.html"
         ><div class="pic"><i style="background-image: url(/*AXE*/)"></i></div>
         <div class="txt">
           <h2>Kirves Incremental</h2>
@@ -246,7 +324,7 @@
           <span class="go">Play</span>
         </div></a
       >
-      <a id="caves" href="caves/index.html"
+      <a id="caves" data-types="Incremental,Idle" data-view="2D" href="caves/index.html"
         ><div class="pic"><i style="background-image: url(caves/pictures/2.png)"></i></div>
         <div class="txt">
           <h2>The Caves</h2>
@@ -255,7 +333,7 @@
           <span class="go">Play</span>
         </div></a
       >
-      <a id="virus" href="virus/index.html"
+      <a id="virus" data-types="Strategy" data-view="2D" href="virus/index.html"
         ><div class="pic"><i style="background-image: url(/*VIRUS*/)"></i></div>
         <div class="txt">
           <h2>Virus Wars</h2>
@@ -266,7 +344,7 @@
           <span class="go">Play</span>
         </div></a
       >
-      <a id="survivors" href="survivors.html"
+      <a id="survivors" data-types="Roguelike,Action" data-view="2D" href="survivors.html"
         ><div class="pic"><i style="background-image: url(/*SURVIVORS*/)"></i></div>
         <div class="txt">
           <h2>Jone's Survivors</h2>
@@ -281,6 +359,64 @@
       <!--NEW GAMES-->
     </main>
     <script>
+      // the filter: one type and one view at a time. What no game has is not offered
+      const picked = { types: '', view: '' };
+      const cards = [...document.querySelectorAll('main a')];
+      const fits = (a, f) =>
+        (!f.types || a.dataset.types.split(',').includes(f.types)) && (!f.view || a.dataset.view === f.view);
+      const rows = [
+        ['types', 'Type', 'TYPES'],
+        ['view', 'View', 'VIEWS'],
+      ].map(([part, title, list]) => {
+        const row = document.createElement('div');
+        row.setAttribute('role', 'group');
+        row.setAttribute('aria-label', title);
+        row.append(Object.assign(document.createElement('span'), { textContent: title }));
+        for (const v of ['', ...list]) {
+          if (!cards.some((a) => fits(a, { [part]: v }))) continue;
+          const b = Object.assign(document.createElement('button'), {
+            type: 'button',
+            textContent: v || 'All',
+            value: v,
+          });
+          b.onclick = () => {
+            picked[part] = v;
+            filter();
+          };
+          row.append(b);
+        }
+        document.getElementById('filter').append(row);
+        return [part, row];
+      });
+      function filter() {
+        for (const a of cards) a.hidden = !fits(a, picked);
+        document.querySelector('main').classList.toggle('some', !!(picked.types || picked.view));
+        for (const [part, row] of rows)
+          for (const b of row.querySelectorAll('button')) {
+            b.setAttribute('aria-pressed', picked[part] === b.value);
+            b.disabled = !cards.some((a) => fits(a, { ...picked, [part]: b.value }));
+          }
+      }
+      for (const a of cards) {
+        const kind = document.createElement('p');
+        kind.className = 'kind';
+        kind.textContent = a.dataset.types.split(',').join(', ') + ', ' + a.dataset.view;
+        kind.append(Object.assign(document.createElement('span'), { className: 'players', hidden: true }));
+        a.querySelector('h2').after(kind);
+      }
+      filter();
+      // the visitor counter calls this with its answer, see counter/README.md
+      function showVisitors({ visitors, players = {} }) {
+        const all = document.getElementById('visitors');
+        all.textContent = 'Unique visitors: ' + (visitors || 0).toLocaleString('en');
+        all.hidden = !visitors;
+        for (const a of cards) {
+          const n = players[a.getAttribute('href').replace(/(\/index)?\.html$/, '')] || 0,
+            e = a.querySelector('.players');
+          e.textContent = n.toLocaleString('en') + (n === 1 ? ' player' : ' players');
+          e.hidden = !n;
+        }
+      }
       const read = (k) => {
           try {
             return JSON.parse(localStorage.getItem(k));
