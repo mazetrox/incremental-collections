@@ -8,9 +8,14 @@ export const RUN = 11, // walking speed
   RADIUS = 0.6,
   TALL = 2,
   MOST = 220; // zombies at the same time
+const HIGH = 3, // metres: standing higher than this is standing on a roof
+  HIDE = 4, // seconds on roofs before the radar finds the hero
+  GRIP = 3, // seconds one side of the wall around the city holds, until the hero has stood on something again
+  HOLD = 6; // the same for one building. A tired wall can still be caught, but it only goes down
 const GRAVITY = 30,
   GRAB = 0.35, // how far from a wall the hero still catches it
-  JUMP = 12.5;
+  JUMP = 12.5,
+  FALL = 11; // the fastest way down along a tired wall
 
 export const PERKS = [
   { id: 'power', name: 'Hot bullets', max: 8, text: (n) => `Bullets do ${40 * n}% more damage` },
@@ -57,6 +62,10 @@ export class Game {
       ground: true,
       wall: null, // { nx, nz, tx, tz, top, box, t, far } while sliding. n: away from the wall. t: along it
       last: null, // the wall that was left a moment ago
+      used: {}, // seconds on each wall since the hero stood on something, so that no wall carries for ever
+      seen: 0, // seconds on roofs, up to HIDE. It goes down again on the ground
+      exposed: false, // the radar sees the hero, and a lot more zombies come, faster
+      up: 0, // how high the hero last stood
       air: 0, // air jumps used
       hp: this.health,
       safe: 2, // seconds before a bite can hurt again
@@ -66,6 +75,7 @@ export class Game {
       kick: 0, // seconds after a wall jump when the hero mostly flies straight
       late: 0, // time since the hero stood on something: a late jump still counts
     };
+    this.alarm = 0; // seconds since the radar found the hero
     this.want = 0; // a jump that was pressed a moment too early
     this.zombies = [];
     this.bullets = [];
@@ -101,9 +111,13 @@ export class Game {
   get reload() {
     return 0.42 / (1 + 0.25 * this.perks.level('rate'));
   }
+  // 0 to 1: how angry the horde is after the radar found the hero. They get faster for about 12 seconds
+  get rush() {
+    return this.p.exposed ? clamp((this.alarm - 2) / 10, 0, 1) : 0;
+  }
   // how many zombies there should be now
   get crowd() {
-    return Math.min(MOST, 14 + this.time * 0.75);
+    return Math.min(MOST, 14 + this.time * 0.75 + (this.p.exposed ? 30 + this.alarm * 12 : 0));
   }
 
   // ---------- the hero ----------
@@ -113,9 +127,11 @@ export class Game {
       const w = p.wall;
       p.vx += w.nx * 11;
       p.vz += w.nz * 11;
-      p.vy = JUMP;
+      // jumping from the same wall again and again does not climb it
+      const tired = w.again || this.tired(w);
+      p.vy = JUMP * (tired && (w.box.kind === 'edge' || this.tired(w)) ? 0.6 : 1);
       this.leave();
-      p.air = 0;
+      if (!tired) p.air = 0;
       p.kick = 0.5;
       this.events.push({ type: 'walljump', x: p.x, y: p.y, z: p.z, nx: w.nx, nz: w.nz });
     } else if (p.ground || p.late < 0.12) {
@@ -136,16 +152,25 @@ export class Game {
       w = p.wall;
     if (!w) return;
     p.wall = null;
-    p.last = { box: w.box, nx: w.nx, nz: w.nz, t: 0.25 };
+    p.last = { box: w.box, nx: w.nx, nz: w.nz, t: 0.25, slid: w.t };
     this.longest = Math.max(this.longest, Math.round(w.far));
     this.events.push({ type: 'leave', far: w.far });
+  }
+  // has this wall held the hero for too long?
+  tired({ box, key }) {
+    return this.p.used[key] > (box.kind === 'edge' ? GRIP : HOLD);
   }
   // the hero hit the side of a building in the air: slide along it
   attach(box, nx, nz) {
     const p = this.p,
       again = p.last && p.last.box === box && p.last.nx === nx && p.last.nz === nz;
     if (again && p.last.t > 0) return;
-    if (box.h - p.y < 0.4) return;
+    if (box.h - p.y < 0.4 || box.kind === 'block') return;
+    // one side of the city is one wall, however many towers it is made of
+    const edge = box.kind === 'edge',
+      key = edge ? `edge${nx},${nz}` : `${box.x},${box.z}`,
+      same = edge ? key in p.used : again,
+      t = !same ? 0 : edge ? p.used[key] : p.last.slid;
     let tx = -nz,
       tz = nx,
       along = p.vx * tx + p.vz * tz;
@@ -156,11 +181,16 @@ export class Game {
       tz = -tz;
       along = -along;
     }
+    // no use catching it with a block right ahead
+    if (edge && inside(this.city, p.x + tx * 2, p.z + tz * 2, 0.3, p.y)) return;
+    // every catch counts a little, and more on the same wall as before, so hops do not last for ever
+    p.used[key] = (p.used[key] || 0) + (p.last?.box === box ? 1 : 0.3);
+    const tired = this.tired({ box, key });
     const v = Math.max(9, along);
     p.vx = tx * v;
     p.vz = tz * v;
-    p.vy = clamp(p.vy, again ? -3 : 1.5, again ? 2 : 6);
-    p.wall = { nx, nz, tx, tz, box, t: 0, far: 0 };
+    p.vy = tired ? clamp(p.vy, -FALL, -6) : same ? clamp(p.vy, -6, 0) : clamp(p.vy, 1.5, 6);
+    p.wall = { nx, nz, tx, tz, box, key, t, far: 0, again: same || tired };
     p.dash = 0;
     this.events.push({ type: 'wall', x: p.x, y: p.y, z: p.z, nx, nz });
   }
@@ -170,6 +200,7 @@ export class Game {
       const w = p.wall,
         slick = this.perks.level('slide');
       w.t += dt;
+      p.used[w.key] += dt;
       let v = p.vx * w.tx + p.vz * w.tz;
       // a fast start is kept, and a slow one grows
       if (v < this.wallTop) v = Math.min(this.wallTop, v + 15 * dt);
@@ -178,7 +209,9 @@ export class Game {
       w.far += v * dt;
       this.slid += v * dt;
       // it climbs a little first, and then slowly comes down
-      const drop = w.t < 0.9 + 0.2 * slick ? 0 : -3.5 + 0.5 * slick;
+      const hold = 0.9 + 0.2 * slick,
+        late = this.tired(w) ? FALL : w.box.kind === 'edge' ? 4 * (w.t - hold) : 0,
+        drop = w.t < hold && !this.tired(w) ? 0 : Math.max(-FALL, -3.5 + 0.5 * slick - late);
       p.vy += (drop - p.vy) * Math.min(1, 3.5 * dt);
       if (wish.x * w.nx + wish.z * w.nz > 0.75) {
         p.vx += w.nx * 5;
@@ -233,7 +266,12 @@ export class Game {
       if (nx) p.x += nx * ox;
       else p.z += nz * oz;
       const into = p.vx * nx + p.vz * nz;
-      if (into < 0 && p.wall && p.wall.box !== b) this.leave();
+      if (into < 0 && p.wall && p.wall.box !== b) {
+        const bump = b.kind === 'block';
+        if (bump) this.events.push({ type: 'bump', x: p.x, y: p.y, z: p.z, hard: -into });
+        this.leave();
+        if (bump) p.last.t = 0.6;
+      }
       if (!p.wall && into < 0) {
         if (!p.ground && p.y > 0.3) this.attach(b, nx, nz);
         if (!p.wall) {
@@ -244,7 +282,13 @@ export class Game {
     }
     // is the wall still there?
     if (p.wall) {
-      const { box: b, nx, nz } = p.wall,
+      const w = p.wall,
+        beside = (b) => (w.nx ? Math.abs(p.z - b.z) <= b.d / 2 : Math.abs(p.x - b.x) <= b.w / 2);
+      // from one tower to the next around the city
+      if (w.box.kind === 'edge' && !beside(w.box))
+        w.box =
+          boxes.find((b) => b.kind === 'edge' && beside(b) && (w.nx ? b.x === w.box.x : b.z === w.box.z)) || w.box;
+      const { box: b, nx, nz } = w,
         off = nx ? Math.abs(p.z - b.z) > b.d / 2 + 0.2 : Math.abs(p.x - b.x) > b.w / 2 + 0.2;
       if (p.y > b.h - 0.4) {
         // over the top edge, with a small hop onto the roof
@@ -254,7 +298,7 @@ export class Game {
         this.leave();
       } else if (off) {
         p.vy = Math.max(p.vy, 4);
-        p.air = 0;
+        if (!p.wall.again) p.air = 0;
         this.leave();
       } else {
         // right against it
@@ -272,11 +316,30 @@ export class Game {
       p.ground = true;
       p.air = 0;
       p.late = 0;
-      p.last = null;
       this.leave();
+      p.last = null;
+      p.used = {};
+      p.up = floor;
     } else if (p.y > floor + 0.05) p.ground = false;
     p.x = clamp(p.x, -EDGE, EDGE);
     p.z = clamp(p.z, -EDGE, EDGE);
+  }
+
+  // ---------- the radar ----------
+  // standing on a roof is fine for a moment, but not a place to stay
+  radar(dt) {
+    const { p } = this,
+      roof = p.up > HIGH && !p.wall && p.y > p.up - 1; // jumping up there counts, falling off does not
+    p.seen = clamp(p.seen + (roof ? dt : -2 * dt), 0, HIDE);
+    if (p.exposed) this.alarm += dt;
+    if (!p.exposed && p.seen >= HIDE) {
+      p.exposed = true;
+      this.alarm = 0;
+      this.events.push({ type: 'exposed', x: p.x, y: p.y, z: p.z });
+    } else if (p.exposed && p.seen <= 0) {
+      p.exposed = false;
+      this.events.push({ type: 'hidden' });
+    }
   }
 
   // ---------- zombies ----------
@@ -284,7 +347,7 @@ export class Game {
     const { p } = this;
     for (let i = 0; i < 12; i++) {
       const a = this.rand() * 7,
-        d = 26 + this.rand() * 24,
+        d = p.exposed ? 18 + this.rand() * 16 : 26 + this.rand() * 24,
         x = p.x + Math.cos(a) * d,
         z = p.z + Math.sin(a) * d;
       if (Math.abs(x) > EDGE - 2 || Math.abs(z) > EDGE - 2 || inside(this.city, x, z, 1)) continue;
@@ -370,7 +433,7 @@ export class Game {
     return { x: bx / l, z: bz / l };
   }
   horde(dt) {
-    const { p } = this,
+    const { p, rush } = this,
       grid = new Map(),
       key = (x, z) => Math.floor(x / 1.4) * 1000 + Math.floor(z / 1.4);
     if ((this.flowIn -= dt) <= 0) {
@@ -391,11 +454,12 @@ export class Game {
         d = Math.hypot(dx, dz) || 1,
         high = p.y - e.y;
       // close by, or right under the hero: straight at them. Otherwise around the buildings
-      const near = d < 7 || (d < 18 && (high > 2 || e.y > 1)),
+      // One that is already up on something does not give up on a hero the radar has found
+      const near = d < 7 || (d < (p.exposed && e.y > 1 ? 50 : 18) && (high > 2 || e.y > 1)),
         go = near ? { x: dx / d, z: dz / d } : this.way(e.x, e.z),
         k = Math.min(1, 5 * dt);
       // they stop at arm's length, so the hero can be seen in a crowd
-      const pace = d < 1.7 ? (d < 1.4 ? -2 : 0) : e.pace;
+      const pace = d < 1.7 ? (d < 1.4 ? -2 : 0) : e.pace * (1 + 0.7 * rush);
       e.vx += (go.x * pace - e.vx) * k;
       e.vz += (go.z * pace - e.vz) * k;
       // room around each one
@@ -428,7 +492,7 @@ export class Game {
         // roofs are not safe for long
         if (near && high > (held ? 0.2 : 1.5)) {
           e.climb = true;
-          e.vy = 3.2;
+          e.vy = 3.2 + 8 * rush;
           if (e.y + 0.4 > b.h - 0.3) {
             e.y = b.h;
             e.x -= ox < oz ? Math.sign(bx) * 0.9 : 0;
@@ -605,14 +669,22 @@ export class Game {
     this.move(dt, wish);
     if (this.speed > 1) p.face = Math.atan2(-p.vx, -p.vz);
 
+    this.radar(dt);
     if ((this.spawnIn -= dt) <= 0) {
-      this.spawnIn = 0.12;
+      this.spawnIn = p.exposed ? 0.04 : 0.12;
       if (this.zombies.length < this.crowd) this.spawn();
     }
     this.horde(dt);
     this.shoot(dt);
     // the ones that were left far behind come back closer
     this.zombies = this.zombies.filter((e) => e.hp > 0 && Math.hypot(e.x - p.x, e.z - p.z) < 75);
+    // too many after an alarm: they give up one by one, far away and out of sight
+    if (this.zombies.length > this.crowd + 1) {
+      const i = Math.floor(this.rand() * this.zombies.length),
+        e = this.zombies[i];
+      if (Math.hypot(e.x - p.x, e.z - p.z) > 40 && !sees(this.city, p.x, p.y + 3, p.z, e.x, e.y + 1.5, e.z))
+        this.zombies.splice(i, 1);
+    }
     this.collect(dt);
     if (p.hp <= 0) {
       const { time, runKills } = this;

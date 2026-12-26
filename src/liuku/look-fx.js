@@ -460,6 +460,39 @@ export function effects(scene) {
         o.vy = rnd(0.2, 1.2);
       }
     },
+    // against a block that stands out from the wall around the city
+    bump(e, p) {
+      const k = clamp((e.hard - 5) / 25, 0.4, 1.2);
+      // which side of which block it was
+      let x = e.x - Math.sin(p.face) * RADIUS,
+        z = e.z - Math.cos(p.face) * RADIUS,
+        best = 2;
+      for (const b of city?.boxes ?? []) {
+        if (b.kind !== 'block') continue;
+        const bx = clamp(e.x, b.x - b.w / 2, b.x + b.w / 2),
+          bz = clamp(e.z, b.z - b.d / 2, b.z + b.d / 2),
+          d = Math.hypot(e.x - bx, e.z - bz);
+        if (d < best) [best, x, z] = [d, bx, bz];
+      }
+      const l = Math.hypot(e.x - x, e.z - z) || 1,
+        nx = (e.x - x) / l,
+        nz = (e.z - z) / l,
+        y = e.y + 1.1;
+      x += nx * 0.08;
+      z += nz * 0.08;
+      puff(STAR, x, y, z, YELLOW, 0.2, 1.2 * k, 2.6 * k);
+      ring(x, y, z, nx, 0, nz, ORANGE, 0.4, 0.4, 3.4 * k, 1);
+      burst(34 * k, x, y, z, 9 + 9 * k, ORANGE, 0.6, nx, nz);
+      burst(14 * k, x, y, z, 7 + 6 * k, YELLOW, 0.45, nx, nz);
+      for (let i = some(13 * k); i > 0; i--) {
+        const o = puff(GLOW, x, y + rnd(-1, 0.9), z, DUST, rnd(0.5, 0.95), 0.35, 1.5 * k, 0.45, 0.6),
+          v = rnd(1, 4) * k,
+          s = rnd(-3.5, 3.5) * k;
+        o.vx = nx * v - nz * s;
+        o.vz = nz * v + nx * s;
+        o.vy = rnd(-0.6, 1.6);
+      }
+    },
     dash(e, p) {
       const v = Math.hypot(p.vx, p.vz) || 1,
         dx = p.vx / v,

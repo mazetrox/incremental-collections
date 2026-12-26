@@ -5,7 +5,8 @@ export function sounds(sound) {
   let time = 0,
     row = 0, // crystals picked quickly one after another
     lastGem = -9,
-    quick = false;
+    quick = false,
+    beep = 0; // seconds to the next beep of the radar
   const { ready, tone, noise } = sound,
     vary = (f, by = 0.06) => f * (1 + (Math.random() * 2 - 1) * by),
     SCALE = [0, 3, 5, 7, 10];
@@ -39,6 +40,38 @@ export function sounds(sound) {
       const k = Math.min(1, e.hard / 24);
       tone({ from: vary(120), to: 42, time: 0.1 + 0.1 * k, volume: 0.12 + 0.3 * k });
       noise({ from: 500 + 900 * k, time: 0.12, volume: 0.08 + 0.14 * k });
+    },
+    // against a block that stands out from the wall. hard: about 15 to 35 m/s
+    bump(e) {
+      if (!ready('bump', 150)) return;
+      const k = Math.min(1, Math.max(0, (e.hard - 9) / 24));
+      tone({ from: vary(130), to: 34, time: 0.24 + 0.16 * k, volume: 0.26 + 0.26 * k });
+      noise({ from: 1100 + 900 * k, to: 90, time: 0.16 + 0.1 * k, volume: 0.16 + 0.16 * k });
+      // the metal rings after it, a little out of tune
+      [1, 1.52, 2.34].forEach((f, i) =>
+        tone({
+          from: vary(196, 0.03) * f,
+          time: (0.5 - 0.1 * i) * (0.6 + 0.6 * k),
+          volume: (0.09 - 0.02 * i) * (0.5 + 0.7 * k),
+          type: 'triangle',
+        }),
+      );
+    },
+    exposed() {
+      if (!ready('exposed', 2000)) return;
+      // three slow calls of a siren
+      for (let i = 0; i < 3; i++) {
+        tone({ from: 370, to: 587, time: 0.5, volume: 0.17, type: 'triangle', wait: i * 0.56 });
+        tone({ from: 372, to: 591, time: 0.42, volume: 0.045, type: 'sawtooth', wait: i * 0.56 });
+      }
+      tone({ from: 98, to: 49, time: 0.9, volume: 0.3 });
+      beep = 3.2;
+    },
+    hidden() {
+      if (!ready('hidden', 400)) return;
+      tone({ from: 587, to: 392, time: 0.22, volume: 0.12, type: 'triangle' });
+      tone({ from: 294, time: 0.4, volume: 0.13, type: 'triangle', wait: 0.18 });
+      noise({ from: 2400, to: 300, time: 0.4, volume: 0.06, type: 'bandpass' });
     },
     dash() {
       if (!ready('dash', 100)) return;
@@ -121,6 +154,11 @@ export function sounds(sound) {
         const f = vary(500 + speed * 75, 0.12);
         noise({ from: f, to: f * 0.85, time: 0.15, volume: 0.05 + Math.min(0.06, speed * 0.0022), type: 'bandpass' });
         noise({ from: f * 3.2, to: f * 2.6, time: 0.09, volume: 0.035, type: 'bandpass' });
+      }
+      if (!p.exposed) beep = 3.2;
+      else if ((beep -= dt) <= 0) {
+        beep = 2.4;
+        if (ready('beep', 500)) tone({ from: 880, to: 860, time: 0.3, volume: 0.05 });
       }
       if (speed >= FAST && !quick) {
         quick = true;

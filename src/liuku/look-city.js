@@ -16,7 +16,10 @@ const RED = '#ff2348',
   SHOP = 4,
   ROOF = 5,
   DECK = 6,
-  METAL = 7;
+  METAL = 7,
+  // the blocks on the outer wall: metal too, with warning marks from the shader
+  WARN = 8, // the two sides that face along the wall
+  VENT = 9; // the side towards the city
 
 const colours = new Map();
 const lin = (c) => {
@@ -718,7 +721,10 @@ const wallMaterial = (U, map) =>
       common: `uniform float uTime; uniform highp sampler2DArray uWall;
         varying vec4 vLoc; flat varying vec4 vLook; flat varying vec3 vNeon; vec3 shine;
         ${NOISE}
-        float line(float d, float w) { float a = max(fwidth(d), 0.004); return (1.0 - smoothstep(w - a * 0.5, w + a, d)) * min(1.0, 0.45 + w / a); }`,
+        float line(float d, float w) { float a = max(fwidth(d), 0.004); return (1.0 - smoothstep(w - a * 0.5, w + a, d)) * min(1.0, 0.45 + w / a); }
+        // half on, half off, with smooth edges
+        float bars(float c) { return clamp((0.25 - abs(fract(c) - 0.5)) / max(fwidth(c), 0.004) + 0.5, 0.0, 1.0); }
+        float inside(float d) { return clamp(0.5 - d / max(fwidth(d), 0.004), 0.0, 1.0); }`,
       map_fragment: `
         vec2 m = vLoc.xy, S = vLoc.zw, at = m;
         float layer = vLook.x, seed = floor(vLook.y * 997.0 + 0.5) / 997.0, slide = vLook.w, cover = 0.0;
@@ -786,6 +792,40 @@ const wallMaterial = (U, map) =>
             shine = mix(shine, guide * 0.95, on);
             cover = max(cover, on);
           }
+        }
+        // the blocks on the outer wall: something to jump over
+        if (!roof && layer > 7.5) {
+          vec3 red = vec3(1.0, 0.02, 0.07), white = vec3(0.8, 0.9, 1.0);
+          float x = m.x - S.x * 0.5, mid = S.x * 0.5 - 0.42;
+          vec3 tape = mix(red * 0.85, white * 0.8, bars((m.x + m.y) / 1.1));
+          float frame, on = 0.0;
+          vec3 mark = white;
+          if (layer < 8.5) {
+            // stripes all around, a warning sign at the top, and arrows that run upwards
+            frame = 1.0 - inside(max(abs(x) - mid, over < m.y ? 1.15 - over : 0.4 - m.y));
+            float up = over - 1.35, tri = max(up - 1.5, abs(x) * 1.75 - up);
+            float hole = max(abs(x) - 0.1, abs(up - 0.86) - 0.26), dot_ = max(abs(x), abs(up - 1.3)) - 0.1;
+            float board = inside(max(tri, 0.0 - up)), sign_ = board * (1.0 - max(inside(hole), inside(dot_)));
+            float v = (m.y - abs(x) * -0.75) / 1.5 - uTime * 0.8;
+            float arrow = bars(v) * inside(abs(x) - mid + 0.12) * inside(3.05 - over);
+            on = max(sign_, arrow);
+            mark = mix(red * 1.25, white, board);
+          } else {
+            // the housing of a machine: tape at the top and at the bottom, and a grille between them
+            frame = 1.0 - inside(max(0.95 - over, 0.6 - m.y));
+            float slot = bars(m.y / 0.42) * inside(abs(x) - S.x * 0.5 + 0.55) * inside(1.35 - over) * inside(1.0 - m.y);
+            diffuseColor.rgb *= 1.0 - 0.8 * slot;
+            on = slot * 0.5;
+            mark = red * (0.35 + 0.25 * sin(uTime * 5.0 + seed * 20.0));
+          }
+          diffuseColor.rgb *= layer < 8.5 ? 0.3 : 0.75;
+          shine = mix(shine * 0.6, mark, on);
+          shine = mix(shine, tape, frame);
+          cover = max(on, frame);
+          // the lit edges
+          float edge_ = max(line(side, 0.07), line(over, 0.14));
+          shine = mix(shine, red * 1.3, edge_);
+          cover = max(cover, edge_);
         }
         diffuseColor.rgb *= 1.0 - cover;`,
       emissivemap_fragment: `totalEmissiveRadiance += shine + diffuseColor.rgb * vec3(0.1, 0.13, 0.26);`,
@@ -1224,7 +1264,7 @@ export function cityLook(scene) {
     const room = (b, n) => {
       let best = 99;
       for (const o of city.boxes) {
-        if (o === b) continue;
+        if (o === b || o.kind === 'block') continue;
         const across = n[0] ? Math.abs(o.z - b.z) < (o.d + b.d) / 2 - 1 : Math.abs(o.x - b.x) < (o.w + b.w) / 2 - 1;
         if (!across) continue;
         const gap = n[0] ? (o.x - b.x) * n[0] - (o.w + b.w) / 2 : (o.z - b.z) * n[2] - (o.d + b.d) / 2;
@@ -1233,7 +1273,50 @@ export function cityLook(scene) {
       return best;
     };
 
+    // a machine on the outer wall. Its sides are exactly where the hero hits it, only the light on the top edge stands out
+    const block = (b) => {
+      const nx = b.w < b.d ? -Math.sign(b.x) : 0,
+        nz = nx ? 0 : -Math.sign(b.z);
+      for (const side of SIDES.slice(0, 4)) {
+        const [x, , z] = side.n;
+        // this side is against the wall
+        if (x * nx + z * nz < 0) continue;
+        const front = x * nx + z * nz > 0;
+        face(
+          [b.x + (x * b.w) / 2, 0, b.z + (z * b.d) / 2],
+          side,
+          x ? b.d : b.w,
+          b.h,
+          [front ? VENT : WARN, b.seed, 0, 0],
+          RED,
+        );
+      }
+      face([b.x, b.h, b.z + b.d / 2], SIDES[4], b.w, b.d, [METAL, b.seed, 1, 0], RED);
+      const w = b.w / 2,
+        d = b.d / 2;
+      for (const s of [-1, 1]) {
+        if (s * nz >= 0) lump(b.x, b.h - 0.08, b.z + s * d, b.w + 0.2, 0.26, 0.2, RED, 1.6);
+        if (s * nx >= 0) lump(b.x + s * w, b.h - 0.08, b.z, 0.2, 0.26, b.d - 0.2, RED, 1.6);
+        // lamps at the back
+        lump(
+          b.x - nx * (w - 0.25) + (nz ? s * (w - 0.4) : 0),
+          b.h + 0.22,
+          b.z - nz * (d - 0.25) + (nx ? s * (d - 0.4) : 0),
+          0.3,
+          0.44,
+          0.3,
+          RED,
+          2.2,
+        );
+      }
+      spot(b.x + nx * 2, b.z + nz * 2, 6, 'rgba(255,30,60,.5)');
+    };
+
     for (const b of city.boxes) {
+      if (b.kind === 'block') {
+        block(b);
+        continue;
+      }
       const r = dice(b.seed),
         { kind, h } = b,
         low = kind === 'low',
@@ -1270,6 +1353,16 @@ export function cityLook(scene) {
           continue;
         }
         if (edge && Math.abs(nx ? b.x : b.z) < EDGE) continue;
+        // the blocks on this wall. Nothing is put behind them
+        let over = 0;
+        if (edge)
+          for (const o of city.boxes) {
+            const s = (o.x - f.x) * side.r[0] + (o.z - f.z) * side.r[2],
+              away = Math.abs((o.x - f.x) * nx + (o.z - f.z) * nz);
+            if (o.kind !== 'block' || away > 2 || Math.abs(s) > wide / 2 + 2) continue;
+            used.push([s, o.h / 2, 3, o.h]);
+            over = Math.max(over, o.h);
+          }
 
         if (alley) {
           // between the light strips
@@ -1296,8 +1389,11 @@ export function cityLook(scene) {
           if (h > 8.6 && r() < 0.6) big(f, r.in(-1, 1), 6.7, 4.6, 2.77, r.of(ads.list.wide), r.of([RED, CYAN]));
         } else if (edge) {
           const w = r.in(13, 19);
-          big(f, r.in(-8, 8), r.in(17, 27), w, w * 0.603, r.of(ads.list.wide), r.of([RED, CYAN]));
-          if (r() < 0.6) big(f, r() < 0.5 ? -15 : 15, r.in(10, 14), 6, 8.57, r.of(ads.list.tall), r.of([RED, CYAN]));
+          const y = Math.max(r.in(17, 27), over + w * 0.31 + 1);
+          big(f, r.in(-8, 8), y, w, w * 0.603, r.of(ads.list.wide), r.of([RED, CYAN]));
+          const s = r() < 0.5 ? -15 : 15,
+            y2 = r.in(10, 14);
+          if (r() < 0.7 && fits(s, y2, 6, 8.57)) big(f, s, y2, 6, 8.57, r.of(ads.list.tall), r.of([RED, CYAN]));
         } else if (r() < 0.8) {
           const t = r(),
             at = wide > 20 ? r.in(-7, 7) : 0;
