@@ -422,10 +422,38 @@ const I = {
       for (let i = -1; i < 3; i++) B(x, (i + j) % 2 ? '#aeaab2' : '#9d99a3', i * 7 + (j % 2) * 3, j * 4, 6, 3);
   },
 };
+// a slice of a log, the badge for prestige. The number goes on top of it
+const slice = mk(24, 24, (x) => {
+  for (let j = 0; j < 24; j++)
+    for (let i = 0; i < 24; i++) {
+      const a = Math.atan2(j - 11.5, i - 11.5),
+        l = Math.hypot(i - 11.5, j - 11.5) + 0.35 * Math.sin(a * 9),
+        lit = i + j < 21;
+      if (l > 11.6) continue;
+      const c =
+        l > 10.7
+          ? '#3b241b'
+          : l > 8.9
+            ? lit
+              ? '#a5683c'
+              : '#6d4329'
+            : l > 8
+              ? '#ffe9b8'
+              : l > 6.4 && l < 7.2
+                ? '#d79f58'
+                : l > 4 && l < 4.7
+                  ? '#e2b26d'
+                  : lit
+                    ? '#ffdc97'
+                    : '#f5c97c';
+      B(x, c, i, j);
+    }
+});
 export const icon = {};
 for (const k in I) icon[k] = mk(16, 16, I[k]);
 export const url = {};
 for (const k in icon) url[k] = icon[k].toDataURL();
+url.slice = slice.toDataURL();
 // ---------- buildings, 48 wide on 48 of ground ----------
 function shed(x, roof, open = true) {
   x.fillStyle = 'rgba(12,20,16,.34)';

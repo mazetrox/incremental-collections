@@ -127,6 +127,15 @@ export const sfx = {
   level: () => {
     if (ok('level', 200)) [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.25, 0.2, 'triangle', i * 0.08));
   },
+  prestige: () => {
+    if (!ok('prestige', 900)) return;
+    tone(70, 32, 1.4, 0.7);
+    [196, 262, 330, 392, 523, 659, 784, 1047].forEach((f, i) => {
+      tone(f, f, 0.5, 0.2, 'triangle', 0.5 + i * 0.11);
+      tone(f / 2, f / 2, 0.5, 0.14, 'sine', 0.5 + i * 0.11);
+    });
+    for (const f of [523, 659, 784, 1047]) tone(f, f, 1.8, 0.11, 'triangle', 1.45);
+  },
   order: () => {
     if (ok('order', 200))
       [392, 523, 659, 784, 1047].forEach((f, i) => {

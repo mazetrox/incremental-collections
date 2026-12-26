@@ -1,5 +1,6 @@
 // Checks the rules of Kirves Incremental. Run: node tools/axe-checks.mjs
-import { Core, BUILDS, GOODS, UPS, SKILLS, FORESTS, ROAD, GW, orderAt, fmt, DROP } from '../src/axe/core.js';
+import { possible, withPrestige } from '../src/shared/ranks.js';
+import { Core, PRESTIGE, BUILDS, GOODS, UPS, SKILLS, FORESTS, ROAD, GW, orderAt, fmt, DROP } from '../src/axe/core.js';
 import { Bot } from '../src/axe/bot.js';
 let n = 0,
   bad = 0;
@@ -174,6 +175,109 @@ for (const o of [
     console.log(e.message);
   }
   ok('a broken save still opens', g && g.money === 0 && g.lv === 1 && g.builds.length <= 1 && FORESTS[g.forest]);
+}
+{
+  // a save from version 0.05, past order 12 and with something in every place
+  const old = {
+    money: 5e5,
+    earned: 9e6,
+    xp: 77,
+    lv: 31,
+    picks: 2,
+    order: 13,
+    forest: 2,
+    open: 2,
+    felled: 4321,
+    played: 5000,
+    goods: { log: 10, plank: 20, coal: 30, chair: 4, table: 5, bed: 6, sauna: 7 },
+    ups: { axe: 23, bag: 17, crew: 17, crewAxe: 16, wagon: 13, engine: 8 },
+    skills: { sharp: 5, wide: 4, domino: 3, gold: 2, crew: 1 },
+    auto: { log: true, chair: false },
+    pile: 99,
+    roads: [32, 33, 34, 50],
+    builds: [
+      { t: 'saw', x: 0, y: 0, l: 9 },
+      { t: 'sauna', x: 4, y: 0, l: 2 },
+    ],
+    opt: { shake: false },
+    at: 1,
+  };
+  const g = new Core(JSON.parse(JSON.stringify(old)), 20),
+    s = g.save();
+  for (const k of ['money', 'earned', 'xp', 'lv', 'picks', 'order', 'forest', 'open', 'felled', 'played', 'pile'])
+    ok('old save keeps ' + k, s[k] === old[k]);
+  for (const k of ['goods', 'ups', 'skills', 'auto'])
+    ok(
+      'old save keeps ' + k,
+      Object.entries(old[k]).every(([a, b]) => s[k][a] === b),
+    );
+  ok('old save keeps the town', JSON.stringify([s.builds, s.roads]) === JSON.stringify([old.builds, old.roads]));
+  ok('old save has no prestige and no bonus', g.prestige === 0 && g.more === 1 && g.logs() === 42);
+  ok('prestige is offered past order 12', g.canPrestige);
+  g.p.bag = 50;
+  g.train.load = 20;
+  run(g, 3);
+  const before = g.save();
+  ok('prestige works', g.again() && g.prestige === 1);
+  ok('no second one right away', !g.canPrestige && !g.again() && g.prestige === 1);
+  const a = g.save();
+  for (const k of ['skills', 'auto', 'roads'])
+    ok('prestige keeps ' + k, JSON.stringify(a[k]) === JSON.stringify(before[k]));
+  for (const k of ['xp', 'lv', 'picks', 'earned', 'felled', 'played']) ok('prestige keeps ' + k, a[k] === before[k]);
+  ok(
+    'the town starts over',
+    !a.money && !a.pile && !a.order && !a.forest && !a.open && !a.builds.length && !g.crew.length && !g.train.load,
+  );
+  ok(
+    'goods and upgrades start over',
+    [...Object.values(a.goods), ...Object.values(a.ups)].every((v) => v === 0),
+  );
+  ok(
+    'a prestige save comes back the same',
+    JSON.stringify(new Core(JSON.parse(JSON.stringify(a))).save()) === JSON.stringify(a),
+  );
+  ok('leaderboard: before', possible('axe', withPrestige(0, 13)));
+  ok('leaderboard: right after', possible('axe', withPrestige(1, 0)) && withPrestige(1, 0) > withPrestige(0, 100));
+  run(g, 20);
+  ok('no logs from the old round arrive', g.goods.log === 0);
+}
+for (const [n, k] of [
+  [0, 1],
+  [1, 1.5],
+  [2, 2.25],
+  [5, 7.59375],
+]) {
+  const g = new Core({ prestige: n, ups: { crew: 1 } }, 21),
+    q = g.trees[0];
+  g.fell(q, 'you');
+  const v = g.events.find((e) => e.t === 'fell').v;
+  ok(`prestige ${n} gives ${k} times the logs`, near(v, 2 * k));
+  g.crew = [{ crew: true, carry: 0 }];
+  g.fell(g.trees[1], g.crew[0]);
+  ok('workers get the bonus too', near(g.events.at(-1).v, 2 * k));
+  ok('bag and train grow with it', g.bagCap === Math.round(12 * k) && g.trainCap === Math.round(30 * k));
+}
+{
+  const g = new Core({ order: PRESTIGE.after - 1, goods: { sauna: 100, bed: 1e4, table: 1e4 } }, 22);
+  ok('not offered before order 12', !g.canPrestige && !g.again() && g.prestige === 0);
+  g.deliver();
+  ok('offered after order 12', g.canPrestige);
+  ok('orders go on without it', g.deliver() > 0 && g.order === 13 && g.canPrestige && g.prestige === 0);
+  for (const p of [-1, 'x', NaN, null]) ok('a broken prestige is none', new Core({ prestige: p }).prestige === 0);
+}
+{
+  const b = new Bot(0.6),
+    g = new Core({}, 23),
+    at = [];
+  b.again = true;
+  for (let i = 0; i < 30 * 60 * 150 && at.length < 3; i++) {
+    const n = g.prestige;
+    g.step(1 / 30, b.play(g, 1 / 30));
+    g.events.length = 0;
+    if (g.prestige > n) at.push(g.t);
+  }
+  ok('the second round is clearly faster', at[1] - at[0] < at[0] * 0.75);
+  ok('and the third again', at[2] - at[1] < at[1] - at[0]);
 }
 for (const q of SKILLS)
   for (let l = 1; l <= Math.min(5, q.max); l++) ok(q.id + ' text', !/undefined|NaN/.test(q.text(l)));

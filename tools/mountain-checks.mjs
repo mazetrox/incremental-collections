@@ -13,6 +13,8 @@ import {
   blastStep,
   STRIKES,
   nextStrike,
+  PRESTIGE,
+  ORE,
 } from '../src/sim.js';
 let bad = 0;
 const ok = (n, v, x = '') => {
@@ -250,6 +252,93 @@ ok('no boots, no chunk', !stomped(mk()) && !grows(mk()) && !golden(mk()) && !fus
       .slice(0, 8)
       .map((v) => v.toFixed(0) + ' t')
       .join(' '),
+  );
+}
+// ---------- the ore market ----------
+{
+  const m = mk();
+  m.mk.forEach((q) => Object.assign(q, { w: 0, boom: 1, boomT: 0 }));
+  const v = m.pay([1, 1, 1, 1, 1, 1], 2);
+  ok('gravel and stone are paid at once', near(v, (10 + 18) * 2) && near(m.s.money, v));
+  ok('ore waits, and a smashed chunk gives double', m.s.ore.join() === '0,0,2,2,2,2');
+  let q = m.quote();
+  ok('it is worth its price', near(q.value, 2 * (35 + 70 + 130 + 500)) && q.rows.length === 4 && q.sell);
+  m.mk[5].w = -0.2;
+  m.mk[4].w = 0.2;
+  q = m.quote();
+  ok(
+    '100% and more is good, less is not',
+    !q.rows[3].good && q.rows[2].good && q.rows[0].pct === 100 && q.rows[0].good,
+  );
+  const green = q.green,
+    before = m.s.money;
+  m.sell(q.rows.filter((r) => r.good).map((r) => r.i));
+  ok('selling the green ones leaves the rest', near(m.s.money - before, green) && m.s.ore.join() === '0,0,0,0,0,2');
+  ok('then there is nothing good to sell', !m.quote().sell && m.quote().value > 0);
+  m.sell([0, 1, 9, -1]);
+  ok('only ore can be sold', m.s.ore[5] === 2);
+  ok('unsold ore comes to the next hill', m.next().s.ore[5] === 2);
+  m.throwChunk([0, 0, 0, 3, 0, 0], 0, 40, 0, 0, 0, 0);
+  const r = Sim.load(m.save());
+  ok('the save has the ore, also what is in the air', r.s.ore[5] === 2 && near(r.s.ore[3], 3));
+  ok('selling everything empties it', m.sell() > 0 && m.quote().value === 0 && m.sell() === 0);
+  const d = JSON.parse(m.save());
+  delete d.s.ore;
+  delete d.s.sales;
+  d.s.stock = [9, 9, 9, 9, 9, 9];
+  const old = Sim.load(JSON.stringify(d));
+  ok('an old save has no ore: it was sold already', old.quote().value === 0 && old.s.ore.length === 6);
+  let up = 0,
+    n = 0;
+  const w = mk();
+  for (let i = 0; i < 24000; i++) {
+    w.tick(0.05);
+    w.events.length = 0;
+    if (i % 100) continue;
+    for (let k = ORE; k < 6; k++) {
+      n++;
+      up += w.mult(k) >= 1;
+    }
+  }
+  ok('each price is green about half of the time', up / n > 0.35 && up / n < 0.7, ((up / n) * 100).toFixed(0) + '%');
+}
+// ---------- prestige ----------
+{
+  const m = new Sim({ hill: 15, skills: { big: 4, stick: 2 }, up: { tool: 2, dyn: 9 }, money: 5000, drives: 2 });
+  ok('no prestige before hill 15 is gone', !m.canPrestige && !m.prestige());
+  m.left = 0;
+  m.s.cleared = true;
+  ok('hill 15 is gone: now it is offered', m.canPrestige && !new Sim({ hill: 14 }).canPrestige);
+  ok('and on every later hill too', new Sim({ hill: 40 }).canPrestige && m.next().canPrestige);
+  const owed = m.owed,
+    p = m.prestige();
+  ok('it starts from hill 1 without money and upgrades', p.hill === 1 && !p.s.money && !T(Object.values(p.s.up)));
+  ok(
+    'skills, picks, strikes and hard drives stay',
+    p.K('big') === 4 && p.K('stick') === 2 && p.owed === owed && p.s.drives === 2 && p.has('air') && p.has('nuke'),
+  );
+  const f = new Sim({ skills: m.s.skills }),
+    i = 5;
+  p.mk = f.mk;
+  ok(
+    'money and dynamite are stronger',
+    near(p.price(i), f.price(i) * PRESTIGE.money) && near(p.blast, f.blast * PRESTIGE.blast),
+  );
+  ok('the strikes work on hill 1 now', p.call('air') && p.call('nuke'));
+  const n = p.next();
+  ok('the next hill remembers it', n.s.prestige === 1 && n.high === 15 && n.hill === 2);
+  const r = Sim.load(n.save());
+  ok(
+    'and the save too',
+    r.s.prestige === 1 && r.high === 15 && r.has('nuke') && near(r.price(i) / r.mult(i), n.price(i) / n.mult(i)),
+  );
+  const q = JSON.parse(new Sim({ hill: 20, skills: { big: 3 } }).save());
+  delete q.s.prestige;
+  delete q.s.high;
+  const old = Sim.load(JSON.stringify(q));
+  ok(
+    'a save from before prestige can use it',
+    old.s.prestige === 0 && old.canPrestige && old.prestige().K('big') === 3,
   );
 }
 // ---------- airstrike and atom bomb ----------

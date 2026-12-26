@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { startLevel } from './graphics.js';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { N, CELL, HALF, MATS, HOPPER, DOCK, noise } from './sim.js';
+import { N, CELL, HALF, MATS, HOPPER, DOCK, ORE, noise } from './sim.js';
 
 const C = new THREE.Color(),
   C2 = new THREE.Color();
@@ -324,19 +324,6 @@ export class World {
       2.2,
       49,
     ).rotation.x = -0.16;
-    // site office
-    add(
-      mesh([
-        [box(7, 2.8, 2.6), 0xb9bcb6, 0, 1.6],
-        [box(7.3, 0.15, 3), G, 0, 3.1],
-        [box(1, 2, 0.06), 0x3f5666, -2, 1.25, -1.32],
-        [box(2.4, 1, 0.06), 0x20303a, 1, 1.9, -1.32],
-      ]),
-      -17,
-      0,
-      50,
-      -0.35,
-    );
     // truck dock
     add(
       mesh([
@@ -825,7 +812,7 @@ export class World {
         if (d.life <= 0) d.visible = false;
       }
     this.piles.forEach((p, i) => {
-      const v = sim.s.stock[i],
+      const v = i < ORE ? sim.s.stock[i] : sim.s.ore[i], // ore lies here until it is sold
         s = v > 0.01 ? Math.min(4.6, 0.5 + Math.log10(1 + v) * 1.15) : 0.01;
       p.scale.lerp(this.sv.set(s, s, s), Math.min(1, dt * 4));
       p.position.y = 0.3 * p.scale.y;
