@@ -462,6 +462,104 @@ html #t-turn button {
 .h-hint:empty {
   display: none;
 }
+/* the radar: in the place of the hints, which wait */
+.busy .h-hint {
+  display: none;
+}
+.h-alert {
+  position: absolute;
+  top: 82px;
+  left: 0;
+  right: 0;
+  display: grid;
+  justify-items: center;
+}
+.h-alert .h-box {
+  --fill: #070e30eb;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 5px 20px 6px;
+  white-space: nowrap;
+  line-height: 1.15;
+}
+.h-alert b {
+  display: block;
+  font-size: 20px;
+}
+.h-alert canvas {
+  display: none;
+  width: 38px;
+  height: 38px;
+}
+.h-alert .h-bar {
+  height: 5px;
+  margin-top: 4px;
+}
+.h-alert .h-bar i {
+  background: #7fd0ff;
+}
+.h-alert :is([data-now='big'], [data-now='small'], [data-now='leaving']) {
+  --line: #ff7088;
+  --fill: #7a0c2af2;
+}
+.h-alert :is([data-now='big'], [data-now='small'], [data-now='leaving']) canvas {
+  display: block;
+}
+.h-alert :is([data-now='small'], [data-now='leaving']) {
+  padding-block: 3px;
+  padding-left: 14px;
+}
+.h-alert :is([data-now='small'], [data-now='leaving']) .h-bar i {
+  background: #ffc2cc;
+}
+.h-alert :is([data-now='big'], [data-now='gone']) .h-bar {
+  display: none;
+}
+.h-alert [data-now='gone'] b {
+  color: #a5dcff;
+}
+.h-alert [data-now='big'] {
+  --c: 18px;
+  --l: 3px;
+  --fill:
+    repeating-linear-gradient(-45deg, #ff335538 0 12px, #0000 12px 24px) 0 0 / 100% 7px no-repeat,
+    repeating-linear-gradient(-45deg, #ff335538 0 12px, #0000 12px 24px) 0 100% / 100% 7px no-repeat,
+    linear-gradient(100deg, #070d28f5 12%, #8a0d2ff5 62%);
+  gap: 18px;
+  padding: 9px 30px 9px 20px;
+}
+.h-alert [data-now='big'] canvas {
+  width: 94px;
+  height: 94px;
+}
+.h-alert [data-now='big'] b {
+  font-size: 50px;
+  line-height: 1;
+  text-transform: uppercase;
+  text-shadow: 0 0 18px #ff3355;
+}
+.h-alert [data-now='big'] span {
+  display: block;
+  margin-top: 5px;
+  font-size: 20px;
+  font-weight: 700;
+}
+/* red light across the screen behind the big warning */
+.h-alert:has([data-now='big']:not([hidden]))::before {
+  content: '';
+  position: absolute;
+  inset: 8px -260px;
+  background: linear-gradient(90deg, #ff335500, #ff3355b0 40% 60%, #ff335500);
+  animation: h-alarm 0.8s ease-in-out infinite alternate;
+}
+@keyframes h-alarm {
+  from {
+    opacity: 0.35;
+  }
+}
 .h-kills {
   --line: var(--red);
   right: 14px;
@@ -739,6 +837,20 @@ html.touch #cards b::before {
   html.touch #pick.live > div {
     width: min(740px, calc(100vw / var(--fit) - var(--u) * 308));
   }
+  /* lower, so that it stays above the hero */
+  html.touch .h-alert [data-now='big'] {
+    padding-block: 7px;
+  }
+  html.touch .h-alert [data-now='big'] canvas {
+    width: 66px;
+    height: 66px;
+  }
+  html.touch .h-alert [data-now='big'] b {
+    font-size: 40px;
+  }
+  html.touch .h-alert [data-now='big'] span {
+    margin-top: 2px;
+  }
 }
 @media (orientation: portrait) {
   /* above the stick, and the low speed meter fits between the stick and the round buttons */
@@ -783,6 +895,15 @@ html.touch #cards b::before {
     width: 572px;
     max-width: none;
   }
+  html.touch .h-alert {
+    top: 128px;
+    left: -248px;
+    right: auto;
+    width: 572px;
+  }
+  html.touch .h-alert::before {
+    inset-inline: 0;
+  }
   html.touch .h-kills {
     right: 14px;
     top: calc(var(--u) * 58);
@@ -796,7 +917,8 @@ html.touch #cards b::before {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .h-edge.low::after {
-    animation: none;
+  .h-edge.low::after,
+  .h-alert::before {
+    animation: none !important;
   }
 }

@@ -1,11 +1,12 @@
 // Checks of this game's own rules. npm test runs them. ok(what, true or false)
-import { FAST, FRESH, Game, RADIUS, RUN } from './core.js';
-import { buildCity, EDGE, floorAt, inside } from './city.js';
+import { FAST, FRESH, Game, MOST, RADIUS, RUN } from './core.js';
+import { buildCity, EDGE, floorAt, inside, PITCH } from './city.js';
 
 const DT = 1 / 60;
 // the same city and the same luck every time
 const luck = (seed) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const near = (a, b, d) => Math.abs(a - b) < d;
+const clamp = (v) => Math.max(-EDGE, Math.min(EDGE, v));
 
 export default function checks(ok) {
   const make = (seed = 5, saved) => new Game(saved && structuredClone(saved), luck(seed));
@@ -143,6 +144,163 @@ export default function checks(ok) {
     g.nextRun();
     ok('a new run keeps every skill', JSON.stringify(levels) === JSON.stringify(g.perks.save().levels));
     if (process.env.SAY) console.log({ runs, worst, most, kills: g.kills, lv: g.lv, slid: g.slid | 0 });
+  }
+  // ---------- no wall carries for ever ----------
+  const SKILLED = { ...FRESH, perks: { levels: { slide: 5, jump: 2 } } },
+    quiet = (seed, saved) => {
+      const g = make(seed, saved);
+      g.spawn = () => {};
+      return g;
+    };
+  for (const [who, saved] of [
+    ['no skills', FRESH],
+    ['all skills', SKILLED],
+  ]) {
+    // seconds in the air for a player who tries to stay up at the outer wall
+    const air = (input) => {
+      const g = quiet(5, saved),
+        { p } = g;
+      Object.assign(p, { x: EDGE - RADIUS - 0.3, y: 12, z: 80, vx: 3, vz: -15, ground: false });
+      let t = 0;
+      for (; t < 40 && !p.ground; t += DT) g.step(DT, { walk: { x: 0.8, y: -0.6 }, ...input(Math.round(t / DT), g) });
+      return t;
+    };
+    const tries = [
+      air(() => ({})),
+      air((i) => ({ walk: { x: i % 20 < 10 ? 1 : -1, y: 0 } })),
+      air((i) => ({ jump: i % 20 === 0, dash: i % 7 === 0 })),
+      air((i, { p }) => ({ jump: p.vy < -3, dash: p.vy < -3 })),
+      air((i, { p }) => ({ jump: p.wall ? p.vy < -1 : p.vy < -8, dash: p.vy < -6 })),
+    ];
+    ok(
+      `the outer wall always lets go (${who}, ${tries.map((t) => t.toFixed(1)).join(', ')} s)`,
+      Math.max(...tries) < 14,
+    );
+    // the same on one very long building
+    const g = quiet(5, saved),
+      { p } = g,
+      b = { kind: 'tower', x: 0, z: 0, w: 20, d: 1e4, h: 1e3, seed: 0 };
+    Object.assign(g.city, { boxes: [b], near: () => [b] });
+    let t = 0;
+    Object.assign(p, { x: 10.7, y: 12, vx: -3, vz: -15, ground: false });
+    for (; t < 60 && !p.ground; t += DT) {
+      p.z = 0;
+      const jump = p.wall ? p.vy < 0.5 : p.vy < -4;
+      g.step(DT, { walk: { x: -0.95, y: -0.3 }, jump, dash: !p.wall && p.vy < 0 });
+    }
+    ok(`and so does one building (${who}, ${t.toFixed(1)} s)`, t < 45);
+  }
+  // ---------- the blocks on the outer wall ----------
+  {
+    const { boxes } = buildCity(luck(5)),
+      blocks = boxes.filter((b) => b.kind === 'block'),
+      low = blocks.find((b) => b.h < 4.8 && b.w < 3 && b.x > 0),
+      // the hero next to a block, or sliding towards it
+      at = (b, more) => {
+        const g = quiet(5);
+        Object.assign(g.p, { x: b.x, z: b.z + 3.5, y: 0, ...more });
+        return g;
+      };
+    ok('no block can be reached with one jump', blocks.length > 12 && Math.min(...blocks.map((b) => b.h)) > 4);
+    for (const twice of [false, true]) {
+      const g = at(low);
+      let top = 0;
+      steps(g, 1.2, (t) => {
+        if (g.p.ground) top = Math.max(top, g.p.y);
+        return { walk: { x: 0, y: -1 }, jump: !t || (twice && g.p.air === 0 && g.p.vy < 0.5) };
+      });
+      ok(twice ? 'a double jump gets on a low one' : 'one jump does not', twice === near(top, low.h, 0.1));
+    }
+    for (const speed of [15, 22, 30]) {
+      const slide = { x: EDGE - RADIUS - 0.1, y: 3, z: low.z + speed * 0.9, vx: 2, vz: -speed, ground: false },
+        g = at(low, slide),
+        hits = at(low, slide);
+      let bumps = 0,
+        up = 0;
+      steps(g, 1.8, () => {
+        const { p } = g,
+          jump = p.wall && p.z - low.z < speed * 0.45;
+        return { walk: { x: 0, y: -1 }, jump };
+      });
+      ok(
+        `jumping off the wall gets past a block at ${speed} m/s`,
+        g.p.z < low.z - 2 && !g.events.some((e) => e.type === 'bump'),
+      );
+      steps(hits, 3.5, () => {
+        for (const e of hits.events.splice(0)) bumps += e.type === 'bump';
+        if (bumps) up = Math.max(up, hits.p.vy);
+        return { walk: { x: 0.6, y: -0.8 } };
+      });
+      ok(`hitting it drops the hero to the ground (${speed} m/s)`, bumps === 1 && up < 2 && hits.p.ground);
+    }
+  }
+  // ---------- the radar ----------
+  {
+    // on: which roof. Returns when the alarm came and when the hero died
+    const stand = (kind, input, seconds = 45) => {
+      const g = make(7),
+        { p } = g,
+        b = g.city.boxes.filter((q) => q.kind === kind).sort((a, c) => c.h * c.w * c.d - a.h * a.w * a.d)[0];
+      Object.assign(p, { x: clamp(b.x), z: clamp(b.z) });
+      g.time = 60;
+      for (let i = 0; i < 59; i++) g.spawn();
+      p.y = p.up = b.h;
+      let alarm = 0,
+        dead = 0,
+        most = 0;
+      for (let t = 0; t < seconds && !dead; t += 1 / 30) {
+        g.step(1 / 30, input(t, g, b));
+        for (const e of g.events.splice(0)) {
+          if (e.type === 'exposed') alarm = t;
+          if (e.type === 'dead') dead = t;
+        }
+        most = Math.max(most, g.zombies.length);
+      }
+      return { g, alarm, most, after: dead ? dead - alarm : Infinity };
+    };
+    for (const kind of ['low', 'tower', 'sign', 'block', 'edge']) {
+      const { alarm, most, after } = stand(kind, () => ({}));
+      ok(
+        `standing on top is deadly: ${kind} (alarm ${alarm.toFixed(1)} s, dead ${after.toFixed(1)} s later, ${most} zombies)`,
+        near(alarm, 4, 0.1) && after > 4 && after < 30 && most <= MOST,
+      );
+    }
+    // running round and round on the biggest tower
+    const { after } = stand('tower', (t, { p }, b) => {
+      const x = b.x + 9 * Math.cos(t) - p.x,
+        z = b.z + 9 * Math.sin(t) - p.z,
+        l = Math.max(1, Math.hypot(x, z));
+      return { walk: { x: x / l, y: z / l }, jump: Math.floor(t * 30) % 25 === 0 };
+    });
+    ok(`running about up there does not help (${after.toFixed(1)} s)`, after < 40);
+    // down from the roof and away
+    const leave = (when) =>
+      stand(
+        'low',
+        (t, { p }, b) => {
+          if (t < when) return {};
+          // to the crossing next to the building, and on around the block
+          const mid = [b.x, b.z].map((v) => Math.round(v / PITCH) * PITCH),
+            first = Math.atan2(b.z - mid[1] || 1, b.x - mid[0] || 1),
+            turn = Math.floor(first / (Math.PI / 2)) + Math.floor((t - when) / 4.5),
+            a = (turn + 0.5) * (Math.PI / 2),
+            x = mid[0] + Math.sign(Math.cos(a)) * (PITCH / 2) - p.x,
+            z = mid[1] + Math.sign(Math.sin(a)) * (PITCH / 2) - p.z,
+            l = Math.max(1, Math.hypot(x, z));
+          return { walk: { x: x / l, y: z / l } };
+        },
+        when + 10,
+      );
+    ok('a short stop on a roof is fine', !leave(2).alarm);
+    const { g, alarm, after: died } = leave(5.5);
+    ok('leaving in time ends the alarm', alarm > 0 && !g.p.exposed && died === Infinity);
+    const many = g.zombies.length,
+      calm = g.crowd;
+    steps(g, 12, () => {
+      g.p.hp = 100;
+      return {};
+    });
+    ok(`and the horde shrinks again (${many} to ${g.zombies.length})`, many > calm && g.zombies.length < many);
   }
   // roofs are not safe for long
   {

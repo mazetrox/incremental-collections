@@ -10,7 +10,8 @@ export const BLOCK = 30,
 
 // { size, boxes, near(x, z), free, n }
 // a box: { x, z, w, d, h, kind, seed }. x, z: the middle. w: size along x, d: along z. seed: 0 to 1, for the looks
-// kind: tower, low (a roof one can reach), sign (a big billboard standing in a square) or edge (around the city)
+// kind: tower, low (a roof one can reach), sign (a big billboard standing in a square), edge (around the city)
+// or block (stands out from the wall around the city, so a slide there needs a jump). Blocks cannot be used for sliding
 export function buildCity(rand) {
   const boxes = [],
     put = (kind, x, z, w, d, h) => boxes.push({ kind, x, z, w, d, h, seed: rand() }),
@@ -49,6 +50,14 @@ export function buildCity(rand) {
       put('edge', s * (EDGE + 10), at, 20, w, between(45, 100));
     }
   }
+  // the blocks on them: each one too high for one jump, and two jumps get over the low ones
+  for (const s of [-1, 1])
+    for (const side of [0, 1])
+      for (let at = -EDGE + between(18, 34); at < EDGE - 14; at += between(26, 44)) {
+        const h = rand() < 0.4 ? between(4.2, 4.7) : between(6, 16);
+        if (side) put('block', s * (EDGE - 1.3), at, 2.6, 3, h);
+        else put('block', at, s * (EDGE - 1.3), 3, 2.6, h);
+      }
 
   // which cells one can walk on, and which buildings are close to each cell
   const n = Math.ceil((2 * EDGE) / CELL),

@@ -144,7 +144,9 @@ function film(dt, playing) {
 }
 
 // ---------- what happened ----------
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let told = 0,
+  warned = false, // about the blocks on the wall around the city
   stop = 0; // a very short stop when something heavy is hit
 function show(e) {
   fx.event(e, g.p);
@@ -153,6 +155,12 @@ function show(e) {
   if (e.type === 'shot') hero.shot(e.dx, e.dz);
   if (e.type === 'hurt') eye.shake = Math.max(eye.shake, 0.8);
   if (e.type === 'land' && e.hard > 18) eye.shake = Math.max(eye.shake, 0.6);
+  if (e.type === 'bump') {
+    const k = Math.min(1, Math.max(0, (e.hard - 9) / 24));
+    eye.shake = Math.max(eye.shake, calm.matches ? 0.35 : 0.6 + 0.65 * k);
+    stop = 0.03 + 0.04 * k;
+    overBlock();
+  }
   if (e.type === 'hit' && e.how === 'ram') {
     eye.shake = Math.max(eye.shake, 0.55);
     stop = 0.025;
@@ -161,6 +169,24 @@ function show(e) {
     told = 2;
     top.say('Jump off the wall to keep the speed');
   }
+}
+function overBlock() {
+  if (warned) return;
+  warned = true;
+  top.say('Jump off the wall and over the block');
+}
+// is a block in the way of this slide, less than a second or two away
+function blockAhead() {
+  const { p } = g,
+    w = p.wall;
+  if (w?.box.kind !== 'edge') return false;
+  return g.city.boxes.some((b) => {
+    if (b.kind !== 'block' || b.h < p.y + 0.3) return false;
+    const dx = b.x - p.x,
+      dz = b.z - p.z,
+      far = dx * w.tx + dz * w.tz;
+    return far > 0 && far < 26 && Math.abs(dx * w.nx + dz * w.nz) < 3;
+  });
 }
 const hints = () => {
   if (told || g.longest > 40) return;
@@ -239,6 +265,7 @@ ui = menus({
       Object.assign(eye, { yaw: 0, pitch: 0.3, x: g.p.x, y: 2.1, z: g.p.z });
     }
     g.events.splice(0).forEach(show);
+    if (playing && !warned && g.p.wall && blockAhead()) overBlock();
     const live = playing ? dt : 0;
     film(dt, playing);
     hero.update(playing ? dt : ui?.at === 'start' ? dt : 0, g.p, g.speed);
