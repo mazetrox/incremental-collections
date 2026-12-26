@@ -21,8 +21,11 @@ export class Binds {
       /* defaults */
     }
     this.codes =
-      Array.isArray(v) && v.length === o.def.length
-        ? v.map((c, i) => (c in NAMES && v.indexOf(c) === i ? c : ''))
+      Array.isArray(v) && v.length <= o.def.length
+        ? // a game can get more actions later: those start with their own button, if it is still free
+          [...v, ...o.def.slice(v.length).map((c) => (v.includes(c) ? '' : c))].map((c, i, all) =>
+            c in NAMES && all.indexOf(c) === i ? c : '',
+          )
         : [...o.def];
     this.list.onclick = (e) => {
       const b = e.target.closest('[data-bind]');

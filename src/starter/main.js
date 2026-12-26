@@ -130,6 +130,7 @@ const ui = menus({
   save,
   data: () => g.save(),
   note: () => `Field ${g.field}, ${g.perks.total} skill level${g.perks.total === 1 ? '' : 's'}`,
+  best: () => ({ main: g.field }),
   walks: true,
   actions: [{ name: 'Hit', button: 'Mouse0', help: 'Hold to hit the crystals around you' }],
   sound,

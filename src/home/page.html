@@ -212,6 +212,61 @@
           margin: 0 28px 18px;
         }
       }
+      #board {
+        padding: 0 28px 22px;
+      }
+      #board h2 {
+        font-size: 22px;
+        margin: 0 0 10px;
+      }
+      #winners {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      #winners button {
+        font: inherit;
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 160px;
+        gap: 2px;
+        min-width: 0;
+        padding: 12px 14px;
+        border: 0;
+        text-align: left;
+        cursor: pointer;
+      }
+      #winners button:hover {
+        filter: brightness(1.12);
+      }
+      #winners button:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: -5px;
+      }
+      #winners span,
+      #winners small {
+        font-size: 15px;
+        line-height: 1.25;
+      }
+      #winners b {
+        font-size: 24px;
+        line-height: 1.15;
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 860px) {
+        #board {
+          padding: 0 12px 18px;
+        }
+        #board h2 {
+          padding: 0 16px;
+        }
+        #winners button {
+          padding: 9px 12px;
+        }
+        #winners b {
+          font-size: 20px;
+        }
+      }
       #filter {
         display: flex;
         flex-wrap: wrap;
@@ -286,6 +341,10 @@
       <a class="tix" href="tickets.html">Tickets: bugs and ideas</a>
       <p id="visitors" hidden></p>
     </header>
+    <section id="board" aria-label="Leaderboard">
+      <h2>Who is winning</h2>
+      <div id="winners"></div>
+    </section>
     <nav id="filter" aria-label="Filter the games"></nav>
     <main>
       <a id="punch" data-types="Incremental,Action" data-view="3D" href="giant.html"
@@ -301,7 +360,7 @@
         ><div class="pic"><i style="background-image: url(/*DIG*/)"></i></div>
         <div class="txt">
           <h2>Lapio Incremental</h2>
-          <p>Blow a whole hill apart. Dynamite from the start, giant rolling chunks and hidden treasure.</p>
+          <p>Blow a whole hill apart. Start with dynamite, earn airstrikes and the atom bomb.</p>
           <p class="save"></p>
           <span class="go">Play</span>
         </div></a
@@ -479,6 +538,9 @@
         show();
         showNew();
       });
+    </script>
+    <script>
+      /*board*/
     </script>
   </body>
 </html>

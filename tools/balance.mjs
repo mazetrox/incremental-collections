@@ -26,6 +26,7 @@ for (let hill = 1; hill <= +(process.argv[2] || 5); hill++) {
     };
   }
   if (hill === 1) console.log('total', m.total | 0);
+  let next = 8;
   while (!m.s.cleared && m.s.time < 2400 && Date.now() - w0 < 55000) {
     m.tick(dt);
     for (const e of m.events) if (e.t === 'crack') chunks++;
@@ -37,6 +38,11 @@ for (let hill = 1; hill <= +(process.argv[2] || 5); hill++) {
       const o = m.deal();
       m.take(o[(Math.random() * o.length) | 0]);
       marks.push(Math.round(m.s.time));
+    }
+    // a strike as soon as it is ready, or a few seconds later
+    if (!process.argv.includes('calm') && (next -= dt) < 0) {
+      next = 6;
+      m.call('air') || m.call('nuke');
     }
     if (!idle) {
       if (!to || m.height(to.x, to.z) < 0.3) to = m.pick(P.x, P.z, 40);

@@ -144,6 +144,130 @@
         color: #ff8a4d;
         letter-spacing: 3px;
       }
+      #strikes {
+        position: absolute;
+        right: 24px;
+        bottom: 96px;
+        display: flex;
+        gap: 10px;
+      }
+      #strikes button {
+        position: relative;
+        width: 76px;
+        height: 76px;
+        margin: 0;
+        padding: 6px 0 0;
+        display: grid;
+        justify-items: center;
+        align-content: center;
+        gap: 2px;
+        overflow: hidden;
+        border: 2px solid #fff9;
+        border-radius: 10px;
+        background: #10161ab0;
+        color: #fff;
+        text-shadow: inherit;
+      }
+      #strikes svg {
+        width: 36px;
+        height: 36px;
+        fill: currentColor;
+      }
+      #strikes b {
+        font-size: 15px;
+        line-height: 1.2;
+        z-index: 1;
+      }
+      #strikes kbd {
+        position: absolute;
+        left: 5px;
+        top: 2px;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 700;
+      }
+      /* the shade shrinks while the timer runs */
+      #strikes button::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: conic-gradient(#000a calc(var(--p, 0) * 360deg), transparent 0);
+        transform: scaleX(-1);
+      }
+      #strikes button:not(.ready) svg {
+        opacity: 0.6;
+      }
+      #strikes .shut {
+        border-style: dashed;
+      }
+      #strikes .ready {
+        border-color: #ffc93c;
+        color: #ffc93c;
+        animation: ready 1.4s ease-in-out infinite alternate;
+      }
+      #strikes #nuke.ready {
+        border-color: #ff7a3c;
+        color: #ff9a5c;
+      }
+      #strikes .down {
+        background: #ffffff60;
+      }
+      @keyframes ready {
+        to {
+          box-shadow: 0 0 18px 2px;
+        }
+      }
+      #flash {
+        position: fixed;
+        inset: 0;
+        background: #fffbe8;
+        opacity: 0;
+        pointer-events: none;
+      }
+      #flash.go {
+        animation: flash 2.2s ease-out;
+      }
+      @keyframes flash {
+        0%,
+        12% {
+          opacity: var(--v);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #strikes .ready {
+          animation: none;
+        }
+      }
+      #ad {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        column-gap: 16px;
+        align-items: center;
+        margin: 0 0 18px;
+        padding: 12px 16px;
+        background: #20262a;
+        color: #fff;
+        border-left: 10px solid #ffc93c;
+      }
+      #ad.nuke {
+        border-color: #ff7a3c;
+      }
+      #ad i {
+        grid-row: span 2;
+        width: 52px;
+        height: 52px;
+      }
+      #ad svg {
+        width: 100%;
+        fill: #ffc93c;
+      }
+      #ad.nuke svg {
+        fill: #ff7a3c;
+      }
+      #ad b {
+        font-size: 22px;
+        line-height: 1.15;
+      }
       #keys {
         position: absolute;
         left: 24px;
@@ -649,6 +773,12 @@
         bottom: auto;
         top: 18px;
       }
+      html.touch #strikes {
+        bottom: auto;
+        top: 80px;
+        pointer-events: auto;
+        touch-action: none;
+      }
       @media (orientation: portrait) {
         html.touch #mount {
           left: auto;
@@ -680,6 +810,9 @@
         html.touch #dyn {
           top: 120px;
         }
+        html.touch #strikes {
+          top: 182px;
+        }
         html.touch #load {
           left: 22%;
           width: 30%;
@@ -692,6 +825,7 @@
   </head>
   <body>
     <canvas id="view"></canvas>
+    <div id="flash"></div>
     <div id="hud" hidden>
       <div id="money"><b></b><span></span></div>
       <div id="mount">
@@ -708,6 +842,21 @@
       </div>
       <div id="stamp"><b></b><span></span></div>
       <div id="dyn"></div>
+      <div id="strikes">
+        <button type="button" id="air" tabindex="-1">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M24 3c2 0 3 3 3 7v7l18 9v5l-18-4v10l6 4v4l-9-2-9 2v-4l6-4V27L3 31v-5l18-9v-7c0-4 1-7 3-7z" /></svg
+          ><b></b><kbd class="no-touch"></kbd>
+        </button>
+        <button type="button" id="nuke" tabindex="-1">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <circle cx="24" cy="24" r="4.5" />
+            <path
+              d="M16.500 24A7.500 7.500 0 0 1 20.250 17.505L13.500 5.813A21 21 0 0 0 3 24zM27.750 17.505A7.500 7.500 0 0 1 31.500 24H45A21 21 0 0 0 34.500 5.813zM27.750 30.495A7.500 7.500 0 0 1 20.250 30.495L13.500 42.187A21 21 0 0 0 34.500 42.187z"
+            /></svg
+          ><b></b><kbd class="no-touch"></kbd>
+        </button>
+      </div>
       <div id="keys" class="no-touch">Tab: shop<br />Esc: pause</div>
       <div id="toasts" role="status"></div>
     </div>
@@ -731,6 +880,8 @@
           </table>
           <h2 style="margin-top: 18px">Your skills</h2>
           <ul class="list" id="skills"></ul>
+          <h2>From the sky</h2>
+          <ul class="list" id="sky"></ul>
           <h2>Found in this hill</h2>
           <ul class="list" id="finds"></ul>
         </div>
@@ -749,12 +900,12 @@
         <h1>Lapio Incremental</h1>
         <p>
           Crack the hill until big chunks break off, and blow up the rest. Everything sells by itself. Look for
-          sparkles: something is buried there.
+          sparkles: something is buried there. Reach hill 5 for the airstrike and hill 10 for the atom bomb.
         </p>
         <div class="row">
           <button class="btn main" id="cont">Continue</button><button class="btn" id="fresh">New game</button
-          ><button class="btn" data-set>Settings</button><button class="btn" data-all>All games</button
-          ><button class="btn" data-tickets>Tickets</button>
+          ><button class="btn" data-set>Settings</button><button class="btn" data-scores>Leaderboard</button
+          ><button class="btn" data-all>All games</button><button class="btn" data-tickets>Tickets</button>
         </div>
         <p class="only-touch">
           <b>Left thumb:</b> walk. Push far out to run. <b>Right thumb:</b> look around, dig, jump and throw dynamite.
@@ -770,6 +921,10 @@
           <dd>Throw dynamite</dd>
           <dt>Hit a chunk</dt>
           <dd>Smash it for 2x money</dd>
+          <dt data-btn="4" data-num></dt>
+          <dd>Airstrike, from hill 5</dd>
+          <dt data-btn="5" data-num></dt>
+          <dd>Atom bomb, from hill 10</dd>
           <dt data-btn="2" data-num></dt>
           <dd>Jump</dd>
           <dt>Tab</dt>
@@ -785,7 +940,8 @@
         <p>Your game saves by itself.</p>
         <div class="row">
           <button class="btn main" id="resume">Back to work</button><button class="btn" data-set>Settings</button
-          ><button class="btn" data-all>All games</button><button class="btn" data-tickets>Tickets</button>
+          ><button class="btn" data-scores>Leaderboard</button><button class="btn" data-all>All games</button
+          ><button class="btn" data-tickets>Tickets</button>
         </div>
       </div>
     </div>
@@ -794,9 +950,10 @@
         <h1 id="ct"></h1>
         <p id="cstats"></p>
         <p id="cnext"></p>
+        <div id="ad" hidden><i></i><b></b><span></span></div>
         <div class="row">
-          <button class="btn main" id="onward"></button><button class="btn" data-all>All games</button
-          ><button class="btn" data-tickets>Tickets</button>
+          <button class="btn main" id="onward"></button><button class="btn" data-scores>Leaderboard</button
+          ><button class="btn" data-all>All games</button><button class="btn" data-tickets>Tickets</button>
         </div>
       </div>
     </div>

@@ -6,8 +6,9 @@ import { Binds, same } from '../binds.js';
 import { music, musicState } from '../music.js';
 import { volume, volumeState } from '../volume.js';
 import { touch, touchControls, touchAsMouse } from '../touch.js';
+import { leaderboard } from '../shared/leaderboard.js';
 const KEY = 'kirves-incremental',
-  VERSION = '0.04',
+  VERSION = '0.05',
   $ = (id) => document.getElementById(id),
   { TILE, TW, TH, GX, GY, TRAIL } = art,
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
@@ -1058,6 +1059,13 @@ document.querySelectorAll('[data-tickets]').forEach(
       location.href = 'tickets.html';
     }),
 );
+leaderboard({
+  game: 'axe',
+  title: 'Kirves Incremental',
+  buttons: document.querySelectorAll('[data-scores]'),
+  calm: () => (!$('menu').hidden || !$('pause').hidden) && $('set').hidden,
+  best: () => ({ main: g.order }),
+});
 $('wipe').onclick = () => {
   if (!erase) {
     erase = 1;

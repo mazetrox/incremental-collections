@@ -20,6 +20,7 @@ import { Binds, same } from '../binds.js';
 import { music, muteMusic, musicState } from '../music.js';
 import { volume, volumeState } from '../volume.js';
 import { touch, touchControls } from '../touch.js';
+import { leaderboard } from '../shared/leaderboard.js';
 import { graphics, startLevel } from '../graphics.js';
 const { sfx } = snd,
   $ = (id) => document.getElementById(id),
@@ -1134,7 +1135,7 @@ const prog = {
   best: { city: {}, desert: {} },
 }; // top = highest open level, sel = level picked in the menu
 const LV = GOALS.length,
-  VERSION = '0.13';
+  VERSION = '0.14';
 $('ver').textContent = 'Version ' + VERSION; // raise this with every update
 try {
   const d = JSON.parse(localStorage.getItem('giant-progress') || 'null');
@@ -1795,6 +1796,16 @@ $('mall').onclick = () => {
 document.querySelector('[data-tickets]').onclick = () => (location.href = 'tickets.html');
 $('mset').onclick = () => overlay('set');
 $('mtree').onclick = $('pt').onclick = showTree;
+leaderboard({
+  game: 'giant',
+  title: 'Nyrkki Incremental',
+  buttons: [$('mscore')],
+  calm: () => !$('menu').hidden && $('tree').hidden && $('set').hidden,
+  best() {
+    const times = Object.values(prog.best).flatMap((q) => Object.values(q));
+    return times.length ? { main: times.length, extra: times.reduce((a, b) => a + b, 0) } : null;
+  },
+});
 function guide() {
   playing = false;
   keys.clear();

@@ -11,6 +11,8 @@ import {
   BLAST_FROM,
   BLAST_STEP,
   blastStep,
+  STRIKES,
+  nextStrike,
 } from '../src/sim.js';
 let bad = 0;
 const ok = (n, v, x = '') => {
@@ -249,6 +251,69 @@ ok('no boots, no chunk', !stomped(mk()) && !grows(mk()) && !golden(mk()) && !fus
       .map((v) => v.toFixed(0) + ' t')
       .join(' '),
   );
+}
+// ---------- airstrike and atom bomb ----------
+{
+  const land = (m, id) => {
+      const l = m.left;
+      m.call(id);
+      for (let i = 0; i < 140; i++) {
+        m.fly(0.05);
+        m.events.length = 0;
+      }
+      return (l - m.left) / m.total;
+    },
+    at = (hill) => {
+      const m = new Sim({ hill });
+      m.finds = [];
+      return m;
+    };
+  ok('no airstrike before hill 5', !at(4).call('air') && at(5).call('air') && !at(5).call('nuke'));
+  ok('no atom bomb before hill 10', !at(9).call('nuke') && at(10).call('nuke') && at(30).call('air'));
+  ok('the signs know what comes next', nextStrike(1) === 'air' && nextStrike(5) === 'nuke' && !nextStrike(10));
+  for (const [id, share, wait] of [
+    ['air', 0.15, 45],
+    ['nuke', 0.5, 180],
+  ]) {
+    const got = [10, 12, 25].map((hill) => land(at(hill), id));
+    ok(
+      STRIKES[id].name + ' takes ' + share * 100 + '% of the hill',
+      got.every((q) => near(q, share, 0.03)),
+      got.map((q) => (q * 100).toFixed(1)).join(' '),
+    );
+    const m = at(10);
+    m.call(id);
+    ok('and it cannot be called again at once', !m.call(id) && m.s.wait[id] === wait);
+    m.s.up.worker = 0;
+    for (let i = 0; i < (wait - 1) * 10; i++) m.fly(0.1);
+    const soon = m.call(id);
+    for (let i = 0; i < 12; i++) m.fly(0.1);
+    ok('but again after ' + wait + ' seconds', !soon && m.call(id));
+  }
+  const m = at(10),
+    before = m.mass();
+  land(m, 'nuke');
+  ok('the crater and the counter agree', near(m.mass(), m.left, 1e-3) && before > m.mass());
+  let last = 0;
+  for (let i = 0; i < 9; i++) {
+    m.s.wait.air = 0;
+    last = land(m, 'air');
+  }
+  ok('strikes work on the last crumbs too', m.left < m.total * 0.03 && last >= 0 && m.h.every((h) => h >= 0), m.left);
+  const n = at(10);
+  n.call('nuke');
+  for (let i = 0; i < 60; i++) n.fly(0.1);
+  ok('the timer comes along to the next hill', near(n.next().s.wait.nuke, 174, 0.01) && n.next().s.used.nuke === 1);
+  ok('and is in the save', near(Sim.load(n.save()).s.wait.nuke, 174, 0.01));
+  const f = at(10);
+  f.call('nuke');
+  f.fly(1);
+  ok('a bomb still in the air is not lost when the page closes', Sim.load(f.save()).s.wait.nuke === 0);
+  const old = JSON.parse(at(12).save());
+  delete old.s.wait;
+  delete old.s.used;
+  const o = Sim.load(JSON.stringify(old));
+  ok('a save from before strikes has both ready on hill 12', o.call('air') && o.call('nuke'));
 }
 for (const hill of [30, 60]) {
   const m = new Sim({

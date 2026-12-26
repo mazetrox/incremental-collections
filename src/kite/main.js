@@ -8,6 +8,7 @@ import { music, musicState } from '../music.js';
 import { graphics } from '../graphics.js';
 import { volume, volumeState } from '../volume.js';
 import { touch, touchControls } from '../touch.js';
+import { leaderboard } from '../shared/leaderboard.js';
 import {
   Core,
   NANOS,
@@ -28,7 +29,7 @@ import {
 import { Fx, HUE } from './fx.js';
 import { sfx, start, setVolume } from './sound.js';
 import { Bot } from './bot.js';
-const VERSION = '0.09',
+const VERSION = '0.10',
   KEY = 'kite-the-swarm';
 const $ = (id) => document.getElementById(id),
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
@@ -1144,6 +1145,13 @@ document.querySelectorAll('[data-tickets]').forEach(
       location.href = 'tickets.html';
     }),
 );
+leaderboard({
+  game: 'kite',
+  title: 'Kite-kuningas Incremental',
+  buttons: document.querySelectorAll('[data-scores]'),
+  calm: () => ['menu', 'shop', 'pause'].includes(mode),
+  best: () => ({ main: save.top, extra: save.best }),
+});
 function pause() {
   if (mode !== 'play') return;
   if (g.over) return;
