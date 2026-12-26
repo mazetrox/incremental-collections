@@ -1,5 +1,6 @@
 // Checks the rules of Farm Survivors. Run: node tools/survivors-checks.mjs
-import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { availableParallelism } from 'node:os';
+import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import {
   Core,
   AREA,
@@ -53,12 +54,11 @@ import fs from 'node:fs';
 import { goodCode, newCode, readCode } from '../src/survivors/link.js';
 let n = 0,
   bad = 0;
-const lines = []; // what a thread wants to say
 const ok = (t, v) => {
     n++;
     if (!v) {
       bad++;
-      isMainThread ? console.log('FAIL', t) : lines.push('FAIL ' + t);
+      console.log('FAIL', t);
     }
   },
   run = (g, s, input = () => ({})) => {
@@ -68,41 +68,45 @@ const ok = (t, v) => {
     }
   },
   goblin = (x, y) => ({ x, y, age: RISE, r: 0, hp: 1, v: 40, walk: 0, dir: 'down', kx: 0, ky: 0 });
+// Whole rounds take the longest, so several threads play them: every thread takes the next round when it is done with one
 if (!isMainThread) {
-  const who = workerData;
-  const time = (move) =>
-      Array.from({ length: 8 }, (_, i) => {
-        const g = new Core(i + 1, who);
-        run(g, 600, move);
-        return g;
-      }),
-    still = time(),
-    good = time((g) => bot(g)),
-    mid = good.map((g) => g.t).sort((a, b) => a - b)[4];
-  lines.push(
-    `${who}: standing still lasts ${Math.round(Math.max(...still.map((g) => g.t)))}s at most, a careful player ${good.map((g) => Math.round(g.t) + 's').join(', ')}; bosses beaten ${good.map((g) => g.beaten).join(', ')}`,
-  );
-  ok(
-    who + ': standing still does not last',
-    still.every((g) => g.t < 90),
-  );
-  ok(who + ': a careful player meets the boss and lasts longer', mid > 100);
-  ok(
-    who + ': the boss can be beaten',
-    good.some((g) => g.beaten > 0),
-  );
-  ok(
-    who + ': the leaderboard accepts every real round',
-    [...still, ...good].every((g) => possible({ time: g.t, kills: g.kills, lv: g.lv, beaten: g.beaten })),
-  );
-  ok(
-    who + ': no round lasts forever',
-    good.every((g) => g.state === 'lost'),
-  );
-
-  parentPort.postMessage({ n, bad, text: lines.join('\n') });
-  process.exit(0);
+  parentPort.on('message', ({ who, seed, plays }) => {
+    const g = new Core(seed, who);
+    run(g, 600, plays ? (g) => bot(g) : undefined);
+    const { t, kills, lv, beaten, state } = g;
+    parentPort.postMessage({ who, seed, plays, t, kills, lv, beaten, state });
+  });
+  // nothing else is for this thread
+  await new Promise(() => {});
 }
+const rounds = [];
+const played = (() => {
+  const todo = [];
+  // the staff has the longest rounds, so they come first
+  for (const who of ['staff', ...HEROES.filter((k) => k !== 'staff')])
+    for (const plays of [true, false]) for (let seed = 1; seed <= 8; seed++) todo.push({ who, seed, plays });
+  return Promise.all(
+    Array.from(
+      { length: Math.max(2, Math.min(8, availableParallelism())) },
+      () =>
+        new Promise((done, fail) => {
+          const w = new Worker(new URL(import.meta.url)),
+            next = () => {
+              const job = todo.shift();
+              if (job) return w.postMessage(job);
+              w.terminate();
+              done();
+            };
+          w.on('message', (r) => {
+            rounds.push(r);
+            next();
+          });
+          w.on('error', fail);
+          next();
+        }),
+    ),
+  );
+})();
 const inside = (q) =>
   SOLIDS.some((s) =>
     s.w ? Math.abs(q.x - s.x) < s.w / 2 && Math.abs(q.y - s.y) < s.h / 2 : Math.hypot(q.x - s.x, q.y - s.y) < s.r - 1,
@@ -1421,24 +1425,34 @@ for (const map of ['farm', 'forest']) {
     !again && !heard.has(MENU) && heard.size === names.length,
   );
 }
-// Whole rounds take the longest, so every hero plays in a thread of its own
-await Promise.all(
-  HEROES.map(
-    (who) =>
-      new Promise((done) =>
-        new Worker(new URL(import.meta.url), { workerData: who })
-          .on('message', (r) => {
-            n += r.n;
-            bad += r.bad;
-            console.log(r.text);
-            done();
-          })
-          .on('error', (e) => {
-            ok(who + ': ' + e.message, false);
-            done();
-          }),
-      ),
-  ),
-);
+// The whole rounds from the threads
+await played;
+for (const who of HEROES) {
+  const all = rounds.filter((r) => r.who === who).sort((a, b) => a.seed - b.seed),
+    still = all.filter((r) => !r.plays),
+    good = all.filter((r) => r.plays),
+    mid = good.map((g) => g.t).sort((a, b) => a - b)[4];
+  ok(who + ': every round was played', still.length === 8 && good.length === 8);
+  console.log(
+    `${who}: standing still lasts ${Math.round(Math.max(...still.map((g) => g.t)))}s at most, a careful player ${good.map((g) => Math.round(g.t) + 's').join(', ')}; bosses beaten ${good.map((g) => g.beaten).join(', ')}`,
+  );
+  ok(
+    who + ': standing still does not last',
+    still.every((g) => g.t < 90),
+  );
+  ok(who + ': a careful player meets the boss and lasts longer', mid > 100);
+  ok(
+    who + ': the boss can be beaten',
+    good.some((g) => g.beaten > 0),
+  );
+  ok(
+    who + ': the leaderboard accepts every real round',
+    [...still, ...good].every((g) => possible({ time: g.t, kills: g.kills, lv: g.lv, beaten: g.beaten })),
+  );
+  ok(
+    who + ': no round lasts forever',
+    good.every((g) => g.state === 'lost'),
+  );
+}
 console.log(`${n - bad} of ${n} checks passed`);
 process.exit(bad ? 1 : 0);

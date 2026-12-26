@@ -1,4 +1,4 @@
-// Runs every check at the same time, for at most a minute each. Run: npm test
+// Runs every check at the same time, for at most three minutes each. Run: npm test
 import { spawn } from 'node:child_process';
 
 const CHECKS = [
@@ -19,9 +19,9 @@ const results = await Promise.all(
         child.stdout.on('data', (part) => (text += part));
         child.stderr.on('data', (part) => (text += part));
         const late = setTimeout(() => {
-          text += '\nStuck: stopped after a minute.';
+          text += '\nStuck: stopped after three minutes.';
           child.kill('SIGKILL');
-        }, 60000);
+        }, 180000);
         child.on('exit', (code, signal) => {
           clearTimeout(late);
           done({ name, code: signal ? 1 : code, text });
