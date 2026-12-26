@@ -62,7 +62,11 @@ function card({ id, name, about, colour, folder, types, view }) {
         </div></a>`;
 }
 
-// where Jone's Survivors keeps its own leaderboard: the start page shows who is winning there too
+// the songs of a game go next to its page
+for (const [name, folder] of Object.entries(GAMES))
+  if (fs.existsSync(folder + 'music')) fs.cpSync(folder + 'music', OUT + name + '-music', { recursive: true });
+
+// where Farm Survivors keeps its own leaderboard: the start page shows who is winning there too
 function jones() {
   const find = (file, what) => {
     const found = fs.readFileSync('src/survivors/' + file, 'utf8').match(what)?.[1];

@@ -37,7 +37,7 @@ The answers are `types` and `view` in `game.json`, and the filter on the start p
 | Part                                | File                                          | Used by                          |
 | ----------------------------------- | --------------------------------------------- | -------------------------------- |
 | Volume sliders                      | `src/volume.js`                               | all games                        |
-| Music                               | `src/music.js`                                | all games                        |
+| Music                               | `src/music.js`                                | all but Farm Survivors           |
 | Graphics: Low, Medium, High         | `src/graphics.js`                             | 3D games                         |
 | Button settings                     | `src/binds.js`                                | Nyrkki, Lapio, Kirves, new games |
 | Touch controls for phones           | `src/touch.js`                                | all but The Caves and Virus Wars |
@@ -45,8 +45,8 @@ The answers are `types` and `view` in `game.json`, and the filter on the start p
 | Saving, export and import           | `src/shared/save.js`                          | new games                        |
 | Start, pause, settings, skill cards | `src/shared/menus.js`, `src/shared/page.html` | new games                        |
 | Sound effects                       | `src/shared/sound.js`                         | new games                        |
-| Leaderboard and nickname            | `src/shared/leaderboard.js`                   | all but Jone's Survivors         |
-| What each leaderboard ranks         | `src/shared/ranks.js`                         | all but Jone's Survivors         |
+| Leaderboard and nickname            | `src/shared/leaderboard.js`                   | all but Farm Survivors           |
+| What each leaderboard ranks         | `src/shared/ranks.js`                         | all but Farm Survivors           |
 
 A change to a shared part changes every game that uses it. Tell the person first, and test all of those games.
 
@@ -60,7 +60,7 @@ Nyrkki, Lapio, Kite-kuningas and Kirves have their own skills, saves and menus f
 
 ## Leaderboards
 
-The scores are kept by the same Cloudflare program as the visitors, see `counter/README.md`. Jone's Survivors has its own list in Firebase, and the start page reads the first place from there. `npm start` has an empty test leaderboard, so nothing you try reaches the live one.
+The scores are kept by the same Cloudflare program as the visitors, see `counter/README.md`. Farm Survivors has its own list in Firebase, and the start page reads the first place from there. `npm start` has an empty test leaderboard, so nothing you try reaches the live one.
 
 A new game or a change in `ranks.js` needs nothing there. After a change in `counter/` or `names.js` the program must be sent to Cloudflare again **before** the site goes live, and it must still answer pages that were opened before the change.
 
