@@ -4,7 +4,8 @@ export const N = 161,
   HALF = 40,
   RHO = 2.2;
 export const HOPPER = { x: 0, z: 41 },
-  DOCK = { x: 11, z: 41 };
+  DOCK = { x: 11, z: 41 },
+  MARKET = { x: 27, z: 43, r: 6.5 }; // the tavern where the player sells ore. r: how close is close enough
 export const MATS = [
   { name: 'Gravel', price: 10, color: [0.47, 0.42, 0.35] },
   { name: 'Stone', price: 18, color: [0.42, 0.43, 0.45] },
@@ -13,6 +14,8 @@ export const MATS = [
   { name: 'Copper', price: 130, color: [0.13, 0.42, 0.34] },
   { name: 'Gold', price: 500, color: [0.95, 0.62, 0.12] },
 ];
+// Gravel and stone sell by themselves. Everything from here on is ore, and it waits until the player sells it
+export const ORE = 2;
 // power = tonnes per hit, chunk = tonnes that break loose when the crack is full
 export const TOOLS = [
   { name: 'Pickaxe', power: 0.8, every: 0.42, r: 1, reach: 5, chunk: 14 },
@@ -242,6 +245,8 @@ export class Sim {
       up: { ...Object.fromEntries(UPS.map((u) => [u.id, 0])), ...keep.up },
       skills: { ...newSkills(), ...keep.skills },
       stock: zeros(),
+      ore: keep.ore || zeros(), // tonnes that are not sold yet
+      sales: keep.sales || 0,
       cleared: false,
       picks: keep.picks || 0,
       offer: null,
@@ -285,10 +290,12 @@ export class Sim {
       used: s.used,
       prestige: s.prestige,
       high: this.high,
+      sales: s.sales,
     };
   }
   next() {
-    return new Sim({ ...this.mine, hill: this.hill + 1, money: this.s.money, up: this.s.up });
+    const { money, up, ore } = this.s;
+    return new Sim({ ...this.mine, hill: this.hill + 1, money, up, ore });
   }
   // the highest hill ever
   get high() {
@@ -512,13 +519,47 @@ export class Sim {
     this.sold += v;
     return v;
   }
+  // Pays for gravel and stone, and puts the ore away. mul: a smashed chunk gives more of both
   pay(a, mul = 1) {
     let v = 0;
     a.forEach((q, i) => {
-      v += q * this.price(i);
+      if (i < ORE) v += q * this.price(i);
+      else this.s.ore[i] += q * mul;
       this.s.stock[i] += q;
     });
     return this.cash(v * mul);
+  }
+  // What the market pays now. pct: 100 is the normal price. good: 100 or more, so it is time to sell
+  // value: of all the ore, green: of the ore with a good price, sell: is there any of that
+  quote() {
+    const rows = [];
+    let value = 0,
+      green = 0;
+    for (let i = ORE; i < MATS.length; i++) {
+      const pct = Math.round(this.mult(i) * 100),
+        t = this.s.ore[i],
+        v = t * this.price(i),
+        good = pct >= 100;
+      value += v;
+      if (good) green += v;
+      rows.push({ i, name: MATS[i].name, price: this.price(i), pct, good, t, v, boom: Math.max(0, this.mk[i].boomT) });
+    }
+    return { rows, value, green, sell: green >= 1 };
+  }
+  // Sells these ores, or all of them
+  sell(list = this.quote().rows.map((q) => q.i)) {
+    let v = 0;
+    for (const i of list) {
+      if (!(i >= ORE) || !this.s.ore[i]) continue;
+      v += this.s.ore[i] * this.price(i);
+      this.s.ore[i] = 0;
+    }
+    if (!v) return 0;
+    this.s.sales++;
+    this.s.money += v;
+    this.s.earned += v;
+    this.events.push({ t: 'sold', v });
+    return v;
   }
   // ---------- you ----------
   size(t) {
@@ -1042,10 +1083,10 @@ export class Sim {
     });
     if ((this.newsT -= dt) <= 0) {
       this.newsT = 60 + rnd() * 40;
-      const i = (rnd() * MATS.length) | 0;
+      const i = ORE + ((rnd() * (MATS.length - ORE)) | 0);
       this.mk[i].boom = 3;
-      this.mk[i].boomT = 30;
-      this.events.push({ t: 'news', text: `${MATS[i].name} shortage: 3x the price for 30 seconds` });
+      this.mk[i].boomT = 40; // long enough to run to the market
+      this.events.push({ t: 'news', text: `${MATS[i].name} shortage: 3x the price for 40 seconds` });
     }
   }
   roll(c, dt) {
@@ -1095,16 +1136,18 @@ export class Sim {
     let b = '',
       u = new Uint8Array(q.buffer);
     for (let i = 0; i < u.length; i += 4096) b += String.fromCharCode(...u.subarray(i, i + 4096));
-    const w = [...this.chunks.map((c) => c.m), ...this.workers.filter((w) => w.load).map((w) => w.load)].reduce(
-      (a, m) => a + m.reduce((p, v, i) => p + v * this.price(i), 0),
-      0,
-    ); // rock still in the air is paid out
+    // rock still in the air is paid out, and its ore is put away
+    const ore = [...this.s.ore];
+    let w = 0;
+    for (const m of [...this.chunks.map((c) => c.m), ...this.workers.filter((w) => w.load).map((w) => w.load)])
+      m.forEach((q, i) => (i < ORE ? (w += q * this.price(i)) : (ore[i] += q)));
     return JSON.stringify({
       v: 2,
       hill: this.hill,
       s: {
         ...this.s,
         money: this.s.money + w,
+        ore,
         wait: this.waits,
       },
       finds: this.finds,

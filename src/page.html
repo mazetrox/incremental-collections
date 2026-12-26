@@ -144,6 +144,86 @@
         color: #ff8a4d;
         letter-spacing: 3px;
       }
+      #ore {
+        position: absolute;
+        left: 24px;
+        top: 88px;
+        display: grid;
+        grid-template-columns: auto auto;
+        column-gap: 10px;
+        align-items: center;
+        justify-content: start;
+      }
+      #ore svg {
+        grid-row: span 2;
+        width: 30px;
+        fill: #fff;
+        opacity: 0.55;
+      }
+      #ore b {
+        font-size: 19px;
+        line-height: 1.15;
+      }
+      #ore.good {
+        color: #7dff9b;
+      }
+      #ore.good svg {
+        fill: #7dff9b;
+        opacity: 1;
+      }
+      #sellb {
+        position: absolute;
+        left: 50%;
+        bottom: calc(var(--u, 1px) * 150);
+        transform: translateX(-50%);
+        min-width: calc(var(--u, 1px) * 130);
+        height: calc(var(--u, 1px) * 52);
+        border: 0;
+        border-radius: 10px;
+        background: #eceadf;
+        color: #1f2629;
+        font-size: 24px;
+        font-weight: 700;
+        text-shadow: none;
+        pointer-events: auto;
+        touch-action: none;
+      }
+      #sellb.good {
+        background: #35c264;
+        color: #06230f;
+      }
+      #mkt .card {
+        width: min(680px, 100%);
+      }
+      #mkt header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 16px;
+      }
+      #mmoney {
+        font-size: 26px;
+      }
+      #ores td {
+        font-size: 18px;
+      }
+      #ores td:first-child {
+        border-left: 10px solid;
+        padding-left: 10px;
+        font-weight: 700;
+      }
+      #ores td:nth-child(3) {
+        font-weight: 700;
+      }
+      #ores .btn {
+        min-width: 72px;
+        padding: 7px 12px;
+      }
+      .btn.go:not(:disabled) {
+        background: var(--green);
+        border-color: var(--green);
+        color: #fff;
+      }
       #strikes {
         position: absolute;
         right: 24px;
@@ -813,6 +893,15 @@
         bottom: auto;
         top: 18px;
       }
+      html.touch #ore {
+        top: 150px;
+      }
+      @media (orientation: landscape) {
+        html.touch #sellb {
+          bottom: calc(var(--u, 1px) * 88);
+          height: calc(var(--u, 1px) * 46);
+        }
+      }
       html.touch #strikes {
         bottom: auto;
         top: 80px;
@@ -868,6 +957,10 @@
     <div id="flash"></div>
     <div id="hud" hidden>
       <div id="money"><b></b><span></span></div>
+      <div id="ore" hidden>
+        <svg id="way" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 18-8-5-8 5z" /></svg><b></b><span></span>
+      </div>
+      <button type="button" id="sellb" class="only-touch" tabindex="-1" hidden>Sell</button>
       <div id="mount">
         <span id="badge" hidden aria-label="Prestige"
           ><svg viewBox="0 0 48 48" aria-hidden="true">
@@ -935,6 +1028,31 @@
         <div id="ups"></div>
       </div>
     </section>
+    <section id="mkt" class="over" hidden aria-label="Ore market">
+      <div class="card">
+        <header>
+          <h1>Ore market</h1>
+          <b id="mmoney"></b>
+        </header>
+        <p id="msay" role="status"></p>
+        <table id="ores">
+          <thead>
+            <tr>
+              <th>Ore</th>
+              <th>You have</th>
+              <th>Price</th>
+              <th>You get</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="row">
+          <button class="btn go" id="sellgood"></button><button class="btn" id="sellall"></button
+          ><button class="btn" id="mclose">Back to work</button>
+        </div>
+      </div>
+    </section>
     <div id="picker" class="over" hidden>
       <div>
         <h1>Pick a skill</h1>
@@ -946,8 +1064,9 @@
         <span id="ver"></span>
         <h1>Lapio Incremental</h1>
         <p>
-          Crack the hill until big chunks break off, and blow up the rest. Everything sells by itself. Look for
-          sparkles: something is buried there. Reach hill 5 for the airstrike and hill 10 for the atom bomb.
+          Crack the hill until big chunks break off, and blow up the rest. Gravel sells by itself. Take your ore to the
+          market and sell it when the price is green. Look for sparkles: something is buried there. Reach hill 5 for the
+          airstrike and hill 10 for the atom bomb.
         </p>
         <div class="row">
           <button class="btn main" id="cont">Continue</button><button class="btn" id="fresh">New game</button
@@ -972,6 +1091,8 @@
           <dd>Airstrike, from hill 5</dd>
           <dt data-btn="5" data-num></dt>
           <dd>Atom bomb, from hill 10</dd>
+          <dt data-btn="6" data-num></dt>
+          <dd>Sell ore at the market</dd>
           <dt data-btn="2" data-num></dt>
           <dd>Jump</dd>
           <dt>Tab</dt>
@@ -1016,7 +1137,7 @@
         </div>
         <h1 id="rh"></h1>
         <p id="rgain"></p>
-        <p><b>Starts over:</b> you go back to hill 1, without money and upgrades.</p>
+        <p><b>Starts over:</b> you go back to hill 1, without money, ore and upgrades.</p>
         <p><b>Stays:</b> all your skills, the airstrike, the atom bomb and your hard drives.</p>
         <p>You do not have to. The hills go on for ever, and this button does not go away.</p>
         <div class="row">

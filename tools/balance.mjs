@@ -1,5 +1,5 @@
 // Simulated player for Move the Mountain: node tools/balance.mjs [hills]. Digs, throws dynamite, smashes some chunks, buys the cheapest upgrade.
-import { Sim, UPS, SKILLS } from '../src/sim.js';
+import { Sim, UPS, SKILLS, MARKET } from '../src/sim.js';
 let m = new Sim();
 const dt = 0.05,
   w0 = Date.now(),
@@ -26,7 +26,12 @@ for (let hill = 1; hill <= +(process.argv[2] || 5); hill++) {
     };
   }
   if (hill === 1) console.log('total', m.total | 0);
-  let next = 8;
+  let next = 8,
+    selling = 0,
+    trip = 0,
+    walked = 0,
+    sales = 0,
+    oreV = 0;
   while (!m.s.cleared && m.s.time < 2400 && Date.now() - w0 < 55000) {
     m.tick(dt);
     for (const e of m.events) if (e.t === 'crack') chunks++;
@@ -43,6 +48,17 @@ for (let hill = 1; hill <= +(process.argv[2] || 5); hill++) {
     if (!process.argv.includes('calm') && (next -= dt) < 0) {
       next = 6;
       m.call('air') || m.call('nuke');
+    }
+    // to the market when prices are good and there is enough to sell
+    const q = m.quote();
+    if (!selling && q.green > m.s.money * 0.3 && q.green > 50 && (trip -= dt) < 0) selling = 1;
+    if (selling) {
+      walked += dt;
+      if (!m.go(P, MARKET.x, MARKET.z, m.speed * 1.2, dt, MARKET.r)) continue;
+      oreV += m.sell();
+      sales++;
+      selling = 0;
+      trip = 20;
     }
     if (!idle) {
       if (!to || m.height(to.x, to.z) < 0.3) to = m.pick(P.x, P.z, 40);
@@ -75,6 +91,12 @@ for (let hill = 1; hill <= +(process.argv[2] || 5); hill++) {
     hill,
     m.s.cleared,
     (m.s.time / 60).toFixed(1) + ' min',
+    'ore',
+    ((oreV / m.s.earned) * 100).toFixed(0) + '%',
+    'sales',
+    sales,
+    'walked',
+    walked.toFixed(0) + 's',
     'picks at',
     marks.join(' '),
     'chunks',

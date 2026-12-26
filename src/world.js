@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { startLevel } from './graphics.js';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { N, CELL, HALF, MATS, HOPPER, DOCK, noise } from './sim.js';
+import { N, CELL, HALF, MATS, HOPPER, DOCK, ORE, noise } from './sim.js';
 
 const C = new THREE.Color(),
   C2 = new THREE.Color();
@@ -825,7 +825,7 @@ export class World {
         if (d.life <= 0) d.visible = false;
       }
     this.piles.forEach((p, i) => {
-      const v = sim.s.stock[i],
+      const v = i < ORE ? sim.s.stock[i] : sim.s.ore[i], // ore lies here until it is sold
         s = v > 0.01 ? Math.min(4.6, 0.5 + Math.log10(1 + v) * 1.15) : 0.01;
       p.scale.lerp(this.sv.set(s, s, s), Math.min(1, dt * 4));
       p.position.y = 0.3 * p.scale.y;

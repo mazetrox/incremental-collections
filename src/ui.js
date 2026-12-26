@@ -1,5 +1,5 @@
 import { touch } from './touch.js';
-import { MATS, UPS, SKILLS, FINDS, ENDLESS, blastStep, STRIKES, PRESTIGE, nextStrike } from './sim.js';
+import { MATS, ORE, UPS, SKILLS, FINDS, ENDLESS, blastStep, STRIKES, PRESTIGE, nextStrike } from './sim.js';
 import { sfx, start as startAudio } from './audio.js';
 const $ = (id) => document.getElementById(id),
   set = (e, t) => {
@@ -73,6 +73,24 @@ export class UI {
       $('market').querySelector('tbody').append(tr);
       return c;
     });
+    // the market: one line for each ore
+    this.ores = MATS.slice(ORE).map((m, k) => {
+      const tr = el('tr'),
+        c = Array.from({ length: 5 }, () => el('td')),
+        b = el('button', 'btn', 'Sell');
+      c[0].textContent = m.name;
+      c[0].style.borderLeftColor = `rgb(${m.color.map((v) => Math.round(v * 255)).join()})`;
+      b.type = 'button';
+      b.setAttribute('aria-label', 'Sell ' + m.name);
+      b.onclick = () => this.sell([k + ORE]);
+      c[4].append(b);
+      tr.append(...c);
+      $('ores').querySelector('tbody').append(tr);
+      return { c, b };
+    });
+    click('mclose', () => h.closePanel());
+    click('sellgood', () => this.sell(this.q.rows.filter((q) => q.good).map((q) => q.i)));
+    click('sellall', () => this.sell());
     this.items = [];
     this.groups = [];
     for (const g of [...new Set(UPS.map((u) => u.g))]) {
@@ -125,6 +143,7 @@ export class UI {
     const m = this.h.sim(),
       t = Math.round(m.s.time);
     const step = blastStep(m.hill + 1);
+    const left = m.quote().value;
     set($('ct'), `Hill ${m.hill} is gone`);
     set(
       $('cstats'),
@@ -132,7 +151,7 @@ export class UI {
     );
     set(
       $('cnext'),
-      `Hill ${m.hill + 1} is heavier and full of new things to find. You keep your money, upgrades and skills.${step > 1 ? ` Your dynamite gets ${step}x stronger there.` : ''}`,
+      `Hill ${m.hill + 1} is heavier and full of new things to find. You keep your money, upgrades and skills${left >= 1 ? `, and unsold ore worth ${fmt(left)}` : ''}.${step > 1 ? ` Your dynamite gets ${step}x stronger there.` : ''}`,
     );
     this.advert(m);
     set($('onward'), 'Go to hill ' + (m.hill + 1));
@@ -237,9 +256,56 @@ export class UI {
     $('panel').hidden = false;
     this.refresh();
   }
+  openMarket() {
+    this.panelOpen = true;
+    $('mkt').hidden = false;
+    this.refresh();
+  }
+  sell(list) {
+    this.h.sim().sell(list) || sfx.no();
+    this.refresh();
+  }
+  // the arrow that shows the way to the market. a: 0 is straight ahead, in: the player is there
+  point(a, d, here) {
+    $('way').style.transform = `rotate(${a}rad)`;
+    this.far = d;
+    if ($('sellb').hidden === here) $('sellb').hidden = !here;
+  }
+  market(m) {
+    const q = (this.q = m.quote()),
+      box = $('ore');
+    box.className = q.sell ? 'good' : '';
+    box.hidden = q.value < 1;
+    set(box.children[1], 'Ore ' + fmt(q.value));
+    set(box.children[2], q.sell ? `Sell now! Market ${Math.round(this.far || 0)} m` : 'Wait for a price of 100%');
+    $('sellb').classList.toggle('good', q.sell);
+    if ($('mkt').hidden) return;
+    set($('mmoney'), fmt(m.s.money));
+    q.rows.forEach((r, k) => {
+      const { c, b } = this.ores[k];
+      set(c[1], fmtT(r.t));
+      set(c[2], `${r.good ? '\u25b2' : '\u25bc'} ${r.pct}%${r.boom ? ` for ${Math.ceil(r.boom)} s` : ''}`);
+      c[2].className = r.good ? 'up' : 'down';
+      set(c[3], fmt(r.v));
+      b.disabled = r.v < 1;
+      b.classList.toggle('go', r.good && r.v >= 1);
+    });
+    set(
+      $('msay'),
+      q.value < 1
+        ? 'You have no ore now. Dig deeper into the hill.'
+        : q.sell
+          ? 'Green is a good price. Sell it now!'
+          : 'All prices are low. They move all the time, so wait for green.',
+    );
+    $('sellgood').disabled = !q.sell;
+    set($('sellgood'), q.sell ? `Sell the green ones, ${fmt(q.green)}` : 'Nothing is green');
+    $('sellall').disabled = q.value < 1;
+    set($('sellall'), `Sell everything, ${fmt(q.value)}`);
+  }
   closePanel() {
     this.panelOpen = false;
-    $('panel').hidden = true;
+    $('panel').hidden = $('mkt').hidden = true;
     document.activeElement?.blur?.();
   }
   toast(text) {
@@ -283,7 +349,7 @@ export class UI {
     const nx = Math.max(5, m.s.picks * 10 + 5);
     set(
       tp,
-      (Math.floor((1 - pct) * 1000) / 10).toFixed(1) +
+      (Math.max(0, Math.floor((1 - pct) * 1000)) / 10).toFixed(1) +
         '% moved' +
         (nx <= 95 && SKILLS.some((q) => m.open(q)) ? `, next skill at ${nx}%` : ''),
     );
@@ -300,6 +366,7 @@ export class UI {
         : `Dynamite in ${Math.ceil((1 - s.charge) * m.stickTime)} s`,
     );
     this.strikes(m);
+    this.market(m);
     if (!this.panelOpen) return;
     set($('pmoney'), fmt(s.money));
     set($('pinc'), fmt(m.income) + ' per second');
