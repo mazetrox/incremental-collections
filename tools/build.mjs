@@ -2,7 +2,7 @@
 // Never edit files in dist/ by hand and never add them to git: GitHub builds them itself.
 import { build } from 'esbuild';
 import fs from 'node:fs';
-import { newGames } from './games.mjs';
+import { newGames, TYPES, VIEWS } from './games.mjs';
 import { ink } from '../src/shared/ink.js';
 
 const OUT = 'dist/';
@@ -48,12 +48,12 @@ async function newGame({ id, name, folder, hidden }) {
     page.replace(/\/\*(NAME|STYLE|GAME)\*\//g, (_, part) => parts[part]),
   );
 }
-function card({ id, name, about, colour, folder }) {
+function card({ id, name, about, colour, folder, types, view }) {
   const file = folder + 'picture.jpg';
   const picture = fs.existsSync(file)
     ? `<i style="background-image: url(data:image/jpeg;base64,${fs.readFileSync(file).toString('base64')})"></i>`
     : '';
-  return `<a id="game-${id}" data-game="${id}" href="${id}.html"><div class="pic" style="background: ${colour}">${picture}</div>
+  return `<a id="game-${id}" data-game="${id}" data-types="${types.join()}" data-view="${view}" href="${id}.html"><div class="pic" style="background: ${colour}">${picture}</div>
         <div class="txt" style="background: ${colour}; color: ${ink(colour)}">
           <h2>${safe(name)}</h2>
           <p>${safe(about)}</p>
@@ -70,7 +70,10 @@ function home() {
   const cards = NEW.filter((g) => !g.hidden).map(card);
   fs.writeFileSync(
     OUT + 'index.html',
-    page.replace('<!--NEW GAMES-->', () => cards.join('\n')),
+    page
+      .replace('<!--NEW GAMES-->', () => cards.join('\n'))
+      .replace("'TYPES'", () => JSON.stringify(TYPES))
+      .replace("'VIEWS'", () => JSON.stringify(VIEWS)),
   );
 }
 

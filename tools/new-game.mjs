@@ -34,7 +34,8 @@ const file = `src/${id}/game.json`;
 const { hidden, ...game } = JSON.parse(fs.readFileSync(file, 'utf8'));
 fs.writeFileSync(
   file,
-  JSON.stringify({ ...game, id, name, colour, about: 'Write what the player does.' }, null, 2) + '\n',
+  JSON.stringify({ ...game, id, name, colour, about: 'Write what the player does.', types: [], view: '' }, null, 2) +
+    '\n',
 );
 for (const [f, text] of lists) fs.writeFileSync(f, text);
 console.log(`Made src/${id}. Now edit its game.json, then core.js, main.js and checks.js.`);
