@@ -579,6 +579,7 @@
                 <h3>Online</h3>
                 <p>Coming soon...</p>
             </div>
+            <button class="btn" id="scores-btn">Leaderboard</button>
             <button class="btn" onclick="location.href='../index.html'">All games</button>
             <button class="btn" onclick="location.href='../tickets.html'">Tickets</button>
         </div>
@@ -782,6 +783,36 @@
     let pendingMapIdx = null;
 
     /* ========================================================
+       WINS IN A ROW AGAINST HARD, FOR THE LEADERBOARD
+       ======================================================== */
+    const streak = {
+        run: 0, best: 0, held: null,
+        load() {
+            try {
+                const s = JSON.parse(localStorage.getItem('virus-wars'));
+                if (s) { this.run = s.run || 0; this.best = s.best || 0; }
+            } catch { /* a new player */ }
+        },
+        save() {
+            try { localStorage.setItem('virus-wars', JSON.stringify({ run: this.run, best: this.best })); } catch { /* storage may be blocked */ }
+        },
+        // the first move of a match: leaving it unfinished counts as a loss
+        start() {
+            if (gameMode !== 'ai-hard' || this.held !== null) return;
+            this.held = this.run;
+            this.run = 0;
+            this.save();
+        },
+        end(won) {
+            this.run = won ? (this.held || 0) + 1 : 0;
+            this.best = Math.max(this.best, this.run);
+            this.held = null;
+            this.save();
+        }
+    };
+    streak.load();
+
+    /* ========================================================
        NAVIGATION
        ======================================================== */
     function hideAllScreens() {
@@ -899,6 +930,7 @@
     }
 
     function startGame(idx) {
+        streak.held = null;
         mapIdx = idx;
         buildGrid(idx);
         player = 'green';
@@ -1027,6 +1059,7 @@
         const data = grid[r][c];
         if (!data || data.color !== player) return;
         if (gameMode === 'online' && player !== myColor) return;
+        streak.start();
 
         busy = true;
         refreshClickable();
@@ -1445,6 +1478,7 @@
     }
 
     function showWin(winner, sc) {
+        if (gameMode === 'ai-hard') streak.end(winner === 'green');
         const text = document.getElementById('win-text');
         const sub = document.getElementById('win-sub');
 
@@ -1478,6 +1512,16 @@
        ======================================================== */
     showMenuScreen();
     </script>
+<script src="../scores.js"></script>
+<script>
+    leaderboard({
+        game: 'virus',
+        title: 'Virus Wars',
+        buttons: [document.getElementById('scores-btn')],
+        calm: () => document.getElementById('menu').classList.contains('active') || document.getElementById('win-overlay').classList.contains('show'),
+        best: () => ({ main: streak.best })
+    });
+</script>
 <script src="../music.js" data-game="virus" data-track="lofi"></script>
 </body>
 </html>

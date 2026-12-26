@@ -178,6 +178,13 @@ export const BLAST_FROM = 5,
   BLAST_LATE = 2;
 export const blastStep = (hill) => (hill <= BLAST_FROM ? 1 : hill <= BLAST_END ? BLAST_STEP : BLAST_LATE);
 export const DRIVE_ODDS = 0.05;
+// Help from the sky. It opens on a hill, stays for good, and can be used again when the timer is at 0.
+// share: how much of the whole hill it takes. at: seconds until it lands
+export const STRIKES = {
+  air: { name: 'Airstrike', hill: 5, wait: 45, share: 0.15, at: 3.2, does: 'Planes blow up 15% of the hill' },
+  nuke: { name: 'Atom bomb', hill: 10, wait: 180, share: 0.5, at: 4.6, does: 'One bomb takes half of the hill' },
+};
+export const nextStrike = (hill) => Object.keys(STRIKES).find((id) => STRIKES[id].hill > hill);
 const hash = (x, y) => {
   const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
   return s - Math.floor(s);
@@ -240,7 +247,10 @@ export class Sim {
       found: {},
       drives: keep.drives || 0,
       best: 0,
+      wait: { air: 0, nuke: 0, ...keep.wait }, // seconds until each strike is ready
+      used: { air: 0, nuke: 0, ...keep.used },
     };
+    this.strikes = []; // on their way now
     this.s.sticks = this.maxSticks;
     this.finds = this.hide();
     this.crack = { x: 0, z: 0, v: 0 };
@@ -269,6 +279,8 @@ export class Sim {
       skills: s.skills,
       drives: s.drives,
       picks: -this.owed,
+      wait: this.waits,
+      used: s.used,
     });
   }
   hide() {
@@ -646,6 +658,147 @@ export class Sim {
     }
     return q;
   }
+  // ---------- airstrike and atom bomb ----------
+  has(id) {
+    return this.hill >= STRIKES[id].hill;
+  }
+  // The timers to keep. A strike that has not landed yet can be called again
+  get waits() {
+    const w = { ...this.s.wait };
+    for (const o of this.strikes) if (o.id === 'nuke' || o.bombs.length === 12) w[o.id] = 0;
+    return w;
+  }
+  // the middle of the rock that is left
+  middle() {
+    let x = 0,
+      z = 0,
+      q = 0;
+    for (let k = 0; k < N * N; k++) {
+      const h = this.h[k];
+      if (!h) continue;
+      q += h;
+      x += h * ((k % N) * CELL - HALF);
+      z += h * (((k / N) | 0) * CELL - HALF);
+    }
+    return q ? { x: x / q, z: z / q } : { x: 0, z: 0 };
+  }
+  call(id) {
+    const s = this.s;
+    if (!this.has(id) || s.wait[id] > 0 || s.cleared) return false;
+    const { wait, at } = STRIKES[id],
+      { x, z } = this.middle(),
+      a = rnd() * 6.283,
+      o = { id, x, z, a, t: 0, bombs: [] };
+    s.wait[id] = wait;
+    s.used[id]++;
+    if (id === 'air') {
+      o.due = this.total * STRIKES.air.share;
+      // three planes with four bombs each
+      for (let i = 0; i < 12; i++) {
+        const side = ((i % 3) - 1) * 9,
+          on = (((i / 3) | 0) - 1.5) * 9,
+          b = { x: x + Math.cos(a) * on - Math.sin(a) * side, z: z + Math.sin(a) * on + Math.cos(a) * side };
+        if (this.height(b.x, b.z) < 1) Object.assign(b, this.pick(x, z, 40));
+        o.bombs.push({ ...b, at: at + on / 30 + (i % 3) * 0.09 });
+      }
+      o.bombs.sort((p, q) => p.at - q.at);
+    }
+    this.strikes.push(o);
+    this.events.push({ t: 'call', id, o });
+    return true;
+  }
+  fly(dt) {
+    const w = this.s.wait;
+    for (const id in STRIKES) w[id] = Math.max(0, w[id] - dt);
+    for (const o of [...this.strikes]) {
+      o.t += dt;
+      if (o.id === 'nuke') {
+        if (o.t < STRIKES.nuke.at) continue;
+        this.nuke(o);
+        this.strikes.splice(this.strikes.indexOf(o), 1);
+        continue;
+      }
+      while (o.bombs.length && o.t >= o.bombs[0].at) {
+        const b = o.bombs.shift();
+        this.bomb(o, b.x, b.z, o.due / (o.bombs.length + 1));
+      }
+      if (o.bombs.length) continue;
+      this.strikes.splice(this.strikes.indexOf(o), 1);
+      // what did not fit where the bombs fell
+      for (let i = 0; i < 12 && o.due > this.total * 0.002; i++) {
+        const b = this.pick(o.x, o.z, 40);
+        if (!b) break;
+        this.bomb(o, b.x, b.z, o.due);
+      }
+    }
+  }
+  bomb(o, x, z, t) {
+    const y = this.height(x, z),
+      r = this.size(t),
+      got = this.dig(x, z, Math.max(2, r * 1.6), t),
+      q = sum(got);
+    o.due -= q;
+    if (q < 0.01) return;
+    const v = this.pay(got.map((m) => m * 0.94));
+    for (let i = 0; i < 2; i++) {
+      const a = rnd() * 6.283,
+        w = 4 + rnd() * 6;
+      this.throwChunk(
+        got.map((m) => m * 0.03),
+        x,
+        y,
+        z,
+        Math.cos(a) * w,
+        8 + rnd() * 5,
+        Math.sin(a) * w,
+      );
+    }
+    this.events.push({ t: 'boom', x, y, z, r, m: got, v, main: true, air: true });
+  }
+  // One crater, as wide as it takes to get half of the hill
+  nuke({ x, z }) {
+    const want = Math.min(this.mass(), this.total * STRIKES.nuke.share) / this.cm,
+      far = (k) => Math.hypot((k % N) * CELL - HALF - x, ((k / N) | 0) * CELL - HALF - z),
+      gone = (d, R) => Math.max(0, Math.min(1, (R * 1.25 - d) / (R * 0.5))), // all of it in the middle, less at the edge
+      got = zeros(),
+      y = this.height(x, z);
+    let a = 0,
+      b = 120;
+    for (let n = 0; n < 18; n++) {
+      const R = (a + b) / 2;
+      let q = 0;
+      for (let k = 0; k < N * N; k++) if (this.h[k]) q += this.h[k] * gone(far(k), R);
+      if (q < want) a = R;
+      else b = R;
+    }
+    for (let k = 0; k < N * N; k++) {
+      if (!this.h[k]) continue;
+      const d = this.h[k] * gone(far(k), b);
+      if (!d) continue;
+      // half of it from the top layer and half from deeper, so the good rock pays too
+      got[this.mat(k, this.h[k])] += (d / 2) * this.cm;
+      got[this.mat(k, this.h[k] - d / 2)] += (d / 2) * this.cm;
+      this.h[k] -= d;
+      this.dirty[k] = 1;
+    }
+    this.anyDirty = true;
+    this.left = Math.max(0, this.left - sum(got));
+    const v = this.pay(got.map((m) => m * 0.95));
+    for (let i = 0; i < 10; i++) {
+      const c = (i / 10) * 6.283 + rnd() * 0.4,
+        w = 9 + rnd() * 9;
+      this.throwChunk(
+        got.map((m) => m * 0.005),
+        x + Math.cos(c) * b * 0.6,
+        y + 2,
+        z + Math.sin(c) * b * 0.6,
+        Math.cos(c) * w,
+        12 + rnd() * 8,
+        Math.sin(c) * w,
+      );
+    }
+    this.events.push({ t: 'nuke', x, y, z, r: b, m: got, v });
+  }
   // ---------- hidden things ----------
   worth(share) {
     return this.total * share * 45 * 1.2 ** this.L('crush') * (1 + 0.5 * this.K('nose'));
@@ -804,6 +957,7 @@ export class Sim {
           });
         }
     }
+    this.fly(dt);
     for (let i = this.queue.length - 1; i >= 0; i--) {
       const q = this.queue[i];
       if ((q.t -= dt) <= 0) {
@@ -929,7 +1083,11 @@ export class Sim {
     return JSON.stringify({
       v: 2,
       hill: this.hill,
-      s: { ...this.s, money: this.s.money + w },
+      s: {
+        ...this.s,
+        money: this.s.money + w,
+        wait: this.waits,
+      },
       finds: this.finds,
       h: btoa(b),
     });

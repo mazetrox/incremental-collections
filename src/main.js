@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { Sim, HOPPER, HALF, FINDS } from './sim.js';
+import { Sim, HOPPER, HALF, FINDS, STRIKES } from './sim.js';
 import { World, Actors, merged, box, cyl, paint, matColor } from './world.js';
+import { StrikeShow } from './strikes.js';
+import { Signs } from './signs.js';
 import { UI, fmt } from './ui.js';
 import * as audio from './audio.js';
 import { Binds, same } from './binds.js';
@@ -8,9 +10,10 @@ import { music, muteMusic, musicState } from './music.js';
 import { graphics } from './graphics.js';
 import { volume, volumeState } from './volume.js';
 import { touch, touchControls } from './touch.js';
+import { leaderboard } from './shared/leaderboard.js';
 
 const KEY = 'move-the-mountain-2',
-  VERSION = '0.11',
+  VERSION = '0.12',
   START = { x: -4, z: 37 },
   $ = (id) => document.getElementById(id),
   canvas = $('view'),
@@ -34,14 +37,16 @@ try {
 }
 const world = new World(canvas);
 let actors = new Actors(world.scene);
+const show = new StrikeShow(world),
+  signs = new Signs(world);
 
 // ---------- player ----------
 const P = { x: START.x, y: 0, z: START.z, vy: 0, yaw: 0, pitch: 0.05, bob: 0, swing: 1, cool: 0, moving: false };
 const keys = new Set(),
   B = new Binds({
     store: 'mountain-buttons',
-    actions: ['Dig', 'Dynamite', 'Jump', 'Run'],
-    def: ['Mouse0', 'Mouse2', 'Space', 'ShiftLeft'],
+    actions: ['Dig', 'Dynamite', 'Jump', 'Run', 'Airstrike', 'Atom bomb'],
+    def: ['Mouse0', 'Mouse2', 'Space', 'ShiftLeft', 'KeyQ', 'KeyE'],
     keys,
     list: $('binds'),
     note: $('bnote'),
@@ -191,6 +196,21 @@ function throwStick() {
   }
   P.swing = 0;
 }
+function strike(id) {
+  const q = STRIKES[id];
+  if (sim.call(id)) return save();
+  sfx.no();
+  if (sim.s.cleared) return;
+  ui.toast(sim.has(id) ? `${q.name} is ready in ${Math.ceil(sim.s.wait[id])} s` : `${q.name} opens at hill ${q.hill}`);
+}
+// the first time on a hill that opens one
+function news() {
+  const id = Object.keys(STRIKES).find((id) => sim.has(id) && !sim.s.used[id] && STRIKES[id].hill === sim.hill);
+  if (!id) return;
+  sfx.find();
+  ui.stamp(STRIKES[id].name + '!', STRIKES[id].does, true);
+}
+const calmly = matchMedia('(prefers-reduced-motion: reduce)');
 function events() {
   for (const e of sim.events) {
     const y = e.y ?? (e.x == null ? 0 : sim.height(e.x, e.z)),
@@ -211,6 +231,21 @@ function events() {
         sfx.smash(k);
         ui.float('+' + fmt(e.v) + (e.mul === 2 ? '  2x' : ''), '#ffc93c', true);
       } else if (e.v > 0) floatV += e.v;
+    } else if (e.t === 'call') {
+      show.call(e.o);
+      e.id === 'nuke' ? sfx.nukeCall(STRIKES.nuke.at) : sfx.planes(STRIKES.air.at);
+      ui.stamp(
+        e.id === 'nuke' ? 'Take cover!' : 'Airstrike!',
+        e.id === 'nuke' ? 'The atom bomb is falling' : 'Here come the planes',
+      );
+    } else if (e.t === 'nuke') {
+      sfx.nuke();
+      show.nuke(e);
+      pickT = Math.max(pickT, 6); // first a good look at the cloud
+      ui.flash(calmly.matches ? 0.35 : 1);
+      shake = calmly.matches ? 0.6 : 2.6;
+      if (P.vy <= 0) P.vy = 7;
+      ui.float('+' + fmt(e.v), '#ffc93c', true);
     } else if (e.t === 'boom') {
       sfx.boom(!e.main);
       // on heavy hills a blast digs less, so every dynamite level makes at least the fire bigger
@@ -306,6 +341,7 @@ const ui = new UI({
     swap(sim.next());
     save();
     begin();
+    news();
   },
 });
 document.querySelectorAll('[data-all]').forEach(
@@ -315,6 +351,13 @@ document.querySelectorAll('[data-all]').forEach(
     }),
 ); // pausing has already saved
 document.querySelectorAll('[data-tickets]').forEach((b) => (b.onclick = () => (location.href = 'tickets.html')));
+leaderboard({
+  game: 'mountain',
+  title: 'Lapio Incremental',
+  buttons: document.querySelectorAll('[data-scores]'),
+  calm: () => ['start', 'pause', 'cleared'].some((id) => !$(id).hidden) && $('set').hidden,
+  best: () => ({ main: sim.hill }),
+});
 function pause() {
   if (!playing) return;
   playing = false;
@@ -346,6 +389,8 @@ touchControls({
     { name: 'Dig', code: 'Digit1' },
     { name: 'Dynamite', code: 'Digit2' },
     { name: 'Jump', code: 'Digit3' },
+    { el: $('air'), code: 'Digit5' },
+    { el: $('nuke'), code: 'Digit6' },
   ],
   run: 'Digit4',
   menu: [
@@ -357,6 +402,8 @@ touchControls({
 });
 function press(c) {
   if (B.of(c) === 1 || (c === 'KeyG' && B.of(c) < 0)) throwStick();
+  if (B.of(c) === 4) strike('air');
+  if (B.of(c) === 5) strike('nuke');
   keys.add(c);
 } // G keeps throwing dynamite until you give it another job
 canvas.addEventListener('mousedown', (e) => {
@@ -438,6 +485,14 @@ function hint() {
   }
   if (sim.hill === 1 && Object.values(s.up).every((v) => !v) && s.money >= 200)
     return touch.on ? 'Tap Shop to buy your first upgrade' : 'Press Tab to buy your first upgrade';
+  for (const [id, i] of [
+    ['nuke', 5],
+    ['air', 4],
+  ])
+    if (sim.has(id) && !s.used[id])
+      return touch.on
+        ? `Tap the ${STRIKES[id].name.toLowerCase()} button`
+        : `Call the ${STRIKES[id].name.toLowerCase()} with ${B.name(i)}`;
   return '';
 }
 function movePlayer(dt) {
@@ -539,7 +594,7 @@ function step(dt) {
       );
       floatV = 0;
     }
-    if (sim.owed > 0 && !sim.s.cleared && active() && (pickT -= dt) < 0) {
+    if (sim.owed > 0 && !sim.s.cleared && !sim.strikes.length && active() && (pickT -= dt) < 0) {
       playing = false;
       keys.clear();
       document.exitPointerLock?.();
@@ -556,7 +611,10 @@ function step(dt) {
     terr = 0.07;
     world.updateTerrain(sim);
   }
+  const live = playing ? dt : 0;
   world.update(dt, sim, t);
+  show.update(live, sim);
+  signs.update(live, sim);
   actors.update(sim, t, dt);
   view(dt);
   ui.setHint(hint());
@@ -607,5 +665,6 @@ window.__mtm = {
   press: (v) => (v ? keys.add('Digit1') : keys.delete('Digit1')),
   B,
   throwStick,
+  strike,
   ui,
 }; // console access for testing

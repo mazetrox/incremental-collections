@@ -127,6 +127,7 @@ function defaultState() {
     refinedMinerals:0, totalRMEarned:0,
     purchasedPrestige:[], totalPrestiges:0,
     achievedMilestones: [],
+    cheated: false, // the cheat codes were used, so this save stays off the leaderboard
     lastUpdate: Date.now(), startTime: Date.now(),
   };
 }
@@ -994,14 +995,14 @@ function renderSettings() {
 
   // Admin button handlers
   if (adminUnlocked) {
-    $('#adm-ore')?.addEventListener('click', () => { S.ore += 10000; S.totalOre += 10000; S.allTimeOre += 10000; showNotification('Cheat', '+10,000 ore'); renderSettings(); });
-    $('#adm-ore100k')?.addEventListener('click', () => { S.ore += 100000; S.totalOre += 100000; S.allTimeOre += 100000; showNotification('Cheat', '+100,000 ore'); renderSettings(); });
-    $('#adm-ore1m')?.addEventListener('click', () => { S.ore += 1000000; S.totalOre += 1000000; S.allTimeOre += 1000000; showNotification('Cheat', '+1,000,000 ore'); renderSettings(); });
-    $('#adm-rm')?.addEventListener('click', () => { S.refinedMinerals += 100; S.totalRMEarned += 100; showNotification('Cheat', '+100 Refined Minerals'); renderSettings(); });
-    $('#adm-workers')?.addEventListener('click', () => { S.hiredWorkers.goblin = (S.hiredWorkers.goblin||0) + 10; showNotification('Cheat', '+10 Goblin Miners'); renderSettings(); });
-    $('#adm-stats')?.addEventListener('click', () => { STAT_DEFS.forEach(sd => { S.stats[sd.id] = sd.maxLv; }); showNotification('Cheat', 'All stats maxed!'); renderSettings(); });
-    $('#adm-unlock')?.addEventListener('click', () => { WORLDS.forEach(w => { S.worlds[w.id].unlocked = true; }); showNotification('Cheat', 'All worlds unlocked!'); renderSettings(); });
-    $('#adm-minerals')?.addEventListener('click', () => { MINERALS.forEach(m => { S.minerals[m.id] += 50; }); showNotification('Cheat', '+50 of each mineral'); renderSettings(); });
+    $('#adm-ore')?.addEventListener('click', () => { S.cheated = true; S.ore += 10000; S.totalOre += 10000; S.allTimeOre += 10000; showNotification('Cheat', '+10,000 ore'); renderSettings(); });
+    $('#adm-ore100k')?.addEventListener('click', () => { S.cheated = true; S.ore += 100000; S.totalOre += 100000; S.allTimeOre += 100000; showNotification('Cheat', '+100,000 ore'); renderSettings(); });
+    $('#adm-ore1m')?.addEventListener('click', () => { S.cheated = true; S.ore += 1000000; S.totalOre += 1000000; S.allTimeOre += 1000000; showNotification('Cheat', '+1,000,000 ore'); renderSettings(); });
+    $('#adm-rm')?.addEventListener('click', () => { S.cheated = true; S.refinedMinerals += 100; S.totalRMEarned += 100; showNotification('Cheat', '+100 Refined Minerals'); renderSettings(); });
+    $('#adm-workers')?.addEventListener('click', () => { S.cheated = true; S.hiredWorkers.goblin = (S.hiredWorkers.goblin||0) + 10; showNotification('Cheat', '+10 Goblin Miners'); renderSettings(); });
+    $('#adm-stats')?.addEventListener('click', () => { S.cheated = true; STAT_DEFS.forEach(sd => { S.stats[sd.id] = sd.maxLv; }); showNotification('Cheat', 'All stats maxed!'); renderSettings(); });
+    $('#adm-unlock')?.addEventListener('click', () => { S.cheated = true; WORLDS.forEach(w => { S.worlds[w.id].unlocked = true; }); showNotification('Cheat', 'All worlds unlocked!'); renderSettings(); });
+    $('#adm-minerals')?.addEventListener('click', () => { S.cheated = true; MINERALS.forEach(m => { S.minerals[m.id] += 50; }); showNotification('Cheat', '+50 of each mineral'); renderSettings(); });
     $('#sim-run')?.addEventListener('click', () => {
       const mins = parseInt($('#sim-duration')?.value || '30');
       const sim = simulateProgress(mins);

@@ -83,7 +83,45 @@ const last = {},
     last[k] = t;
     return true;
   };
+// a sound that slides from one height to another
+function slide(from, to, at, dur, v, type = 'sine', cut = 4000) {
+  if (!ac) return;
+  const t = ac.currentTime + at,
+    o = ac.createOscillator(),
+    f = ac.createBiquadFilter(),
+    g = ac.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(from, t);
+  o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  f.type = 'lowpass';
+  f.frequency.value = cut;
+  g.gain.setValueAtTime(0.001, t);
+  g.gain.exponentialRampToValueAtTime(v, t + dur * 0.55);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(f).connect(g).connect(out);
+  o.start(t);
+  o.stop(t + dur);
+}
 export const sfx = {
+  // propellers that come, pass over and go
+  planes: (at) => {
+    for (const f of [86, 91, 129]) slide(f * 1.1, f * 0.85, 0, at * 1.9, 0.22, 'sawtooth', 520);
+    for (let i = 0; i < 4; i++) slide(1500, 500, at - 1.7 + i * 0.3, 1.3, 0.035);
+  },
+  nukeCall: (at) => {
+    for (let i = 0; i < 2; i++) {
+      slide(330, 660, i * 1.5, 0.9, 0.12, 'triangle');
+      slide(660, 330, i * 1.5 + 0.7, 0.9, 0.12, 'triangle');
+    }
+    slide(60, 52, 0, at, 0.25, 'sawtooth', 300);
+    slide(1700, 240, 1.4, at - 1.4, 0.09);
+  },
+  nuke: () => {
+    hit(5000, 0.35, 1.3);
+    hit(420, 3.5, 2);
+    hit(150, 7, 2.4);
+    slide(70, 24, 0, 3.5, 0.9);
+  },
   dig: (k) => {
     hit(900 + Math.random() * 500, 0.16, 0.5);
     if (k) hit(2600, 0.06, 0.25, 'bandpass');

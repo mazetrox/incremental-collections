@@ -62,8 +62,28 @@ function card({ id, name, about, colour, folder, types, view }) {
         </div></a>`;
 }
 
+// where Jone's Survivors keeps its own leaderboard: the start page shows who is winning there too
+function jones() {
+  const find = (file, what) => {
+    const found = fs.readFileSync('src/survivors/' + file, 'utf8').match(what)?.[1];
+    if (!found) throw new Error(`src/survivors/${file}: could not find ${what}, which the big leaderboard needs`);
+    return found;
+  };
+  return {
+    project: find('online.js', /PROJECT = '([^']+)'/),
+    web: find('online.js', /WEB = '([^']+)'/),
+    version: find('main.js', /VERSION = '([^']+)'/),
+  };
+}
+
 // the start page, with its pictures inside
-function home() {
+async function home() {
+  const board = await build({
+    ...options,
+    entryPoints: ['src/home/board.js'],
+    define: { JONES: JSON.stringify(jones()) },
+    write: false,
+  });
   const page = fs.readFileSync('src/home/page.html', 'utf8').replace(/\/\*([A-Z]+)\*\//g, (_, name) => {
     return 'data:image/jpeg;base64,' + fs.readFileSync(`src/home/${name.toLowerCase()}.jpg`).toString('base64');
   });
@@ -72,6 +92,7 @@ function home() {
     OUT + 'index.html',
     page
       .replace('<!--NEW GAMES-->', () => cards.join('\n'))
+      .replace('/*board*/', () => board.outputFiles[0].text.replace(/<\/script/g, '<\\/script'))
       .replace("'TYPES'", () => JSON.stringify(TYPES))
       .replace("'VIEWS'", () => JSON.stringify(VIEWS)),
   );
@@ -92,7 +113,10 @@ function visitors() {
       // the start page and the tickets are not games
       code =
         name === 'index'
-          ? script(url, '.then((r)=>r.json()).then(showVisitors)')
+          ? script(
+              url,
+              '.then((r)=>r.json()).then((r)=>{showVisitors(r);showLeaders(r.leaders)}).catch(()=>showLeaders(null))',
+            )
           : script(name === 'tickets' ? url : url + '?game=' + name);
     if (end < 0) throw new Error(file + ' has no </body>');
     fs.writeFileSync(OUT + file, page.slice(0, end) + code + page.slice(end));
@@ -101,7 +125,8 @@ function visitors() {
 
 await Promise.all([...Object.entries(GAMES).map(game), ...NEW.map(newGame)]);
 await build({ ...options, entryPoints: ['src/music-corner.js'], outfile: OUT + 'music.js' });
-home();
+await build({ ...options, entryPoints: ['src/scores-corner.js'], outfile: OUT + 'scores.js' });
+await home();
 fs.copyFileSync('tickets.html', OUT + 'tickets.html');
 for (const folder of ['caves', 'virus']) fs.cpSync(folder, OUT + folder, { recursive: true });
 visitors();

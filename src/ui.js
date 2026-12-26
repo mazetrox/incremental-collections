@@ -1,5 +1,5 @@
 import { touch } from './touch.js';
-import { MATS, UPS, SKILLS, FINDS, ENDLESS, blastStep } from './sim.js';
+import { MATS, UPS, SKILLS, FINDS, ENDLESS, blastStep, STRIKES, nextStrike } from './sim.js';
 import { sfx, start as startAudio } from './audio.js';
 const $ = (id) => document.getElementById(id),
   set = (e, t) => {
@@ -125,8 +125,47 @@ export class UI {
       $('cnext'),
       `Hill ${m.hill + 1} is heavier and full of new things to find. You keep your money, upgrades and skills.${step > 1 ? ` Your dynamite gets ${step}x stronger there.` : ''}`,
     );
+    this.advert(m);
     set($('onward'), 'Go to hill ' + (m.hill + 1));
     this.over('cleared');
+  }
+  // the next big thing, so that there is always a reason to dig on
+  advert(m) {
+    const id = nextStrike(m.hill),
+      box = $('ad');
+    box.hidden = !id;
+    if (!id) return;
+    const q = STRIKES[id],
+      n = q.hill - m.hill;
+    box.className = id;
+    set(box.children[1], n === 1 ? `Next hill: ${q.name}!` : `${n} more hills to the ${q.name.toLowerCase()}`);
+    set(box.children[2], q.does + '. It is yours for good.');
+    box.firstElementChild.innerHTML = $(id).querySelector('svg').outerHTML;
+  }
+  // the two buttons with timers
+  strikes(m) {
+    for (const id in STRIKES) {
+      const b = $(id),
+        q = STRIKES[id],
+        w = m.s.wait[id],
+        on = m.has(id),
+        ready = on && !w;
+      b.classList.toggle('ready', ready);
+      b.classList.toggle('shut', !on);
+      b.style.setProperty('--p', on ? w / q.wait : 0);
+      set(b.querySelector('b'), !on ? 'Hill ' + q.hill : ready ? 'Ready' : Math.ceil(w) + ' s');
+      set(b.querySelector('kbd'), this.h.btn(id === 'air' ? 4 : 5));
+      b.querySelector('kbd').hidden = !on;
+      const say = q.name + (ready ? ', ready' : '');
+      if (b.getAttribute('aria-label') !== say) b.setAttribute('aria-label', say);
+    }
+  }
+  flash(v) {
+    const f = $('flash');
+    f.style.setProperty('--v', v);
+    f.className = '';
+    void f.offsetWidth;
+    f.className = 'go';
   }
   showPick() {
     const m = this.h.sim(),
@@ -226,6 +265,7 @@ export class UI {
           : this.h.btn(1) + ': dynamite'
         : `Dynamite in ${Math.ceil((1 - s.charge) * m.stickTime)} s`,
     );
+    this.strikes(m);
     if (!this.panelOpen) return;
     set($('pmoney'), fmt(s.money));
     set($('pinc'), fmt(m.income) + ' per second');
@@ -236,7 +276,7 @@ export class UI {
       c[2].className = p > 104 ? 'up' : p < 96 ? 'down' : '';
     });
     const own = SKILLS.filter((q) => m.K(q.id)),
-      key = JSON.stringify([s.skills, s.found, s.drives]);
+      key = JSON.stringify([m.hill, s.skills, s.found, s.drives]);
     if (key !== this.key) {
       this.key = key;
       const li = (a, b) => {
@@ -248,6 +288,14 @@ export class UI {
         ...(own.length
           ? own.map((q) => li(`${q.name}, level ${m.K(q.id)}${q.max < ENDLESS ? ' of ' + q.max : ''}`, q.d(m.K(q.id))))
           : [li('None yet', 'You get one at 5% of the hill, then at every 10% more')]),
+      );
+      $('sky').replaceChildren(
+        ...Object.values(STRIKES).map((q) =>
+          li(
+            m.hill >= q.hill ? q.name : `${q.name}, opens at hill ${q.hill}`,
+            `${q.does}. Ready every ${q.wait} seconds`,
+          ),
+        ),
       );
       const F = Object.keys(FINDS).filter((k) => s.found[k]);
       $('finds').replaceChildren(
