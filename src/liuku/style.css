@@ -174,61 +174,73 @@ output {
   }
 }
 
-/* ---------- skill cards ---------- */
-#pick h1 {
-  margin: 0 0 18px;
-  text-align: center;
-  text-shadow: 0 0 22px var(--blue);
+/* ---------- skill cards ----------
+   They come up while playing, right above the speed meter, which gets low */
+#pick.live {
+  --picks-up: 46px;
 }
-#cards {
-  gap: 18px;
+#picktitle {
+  color: #cfe0ff;
 }
-#cards button {
-  --c: 20px;
+#pickmore {
+  color: #ff9aab;
+}
+#pick #cards button {
+  --c: 12px;
   --fill: var(--lines), linear-gradient(170deg, #17297a, #080f30 65%);
   --line: linear-gradient(170deg, #8fc0ff, var(--blue) 40%, #24479f);
-  min-height: 250px;
-  padding: 22px 22px 18px;
+  grid-template-columns: 26px 1fr auto;
+  min-height: 92px;
+  padding: 9px 13px 10px;
   background: none;
   border: 0;
-  filter: drop-shadow(0 0 9px #2f7bff80);
 }
-#cards button:is(:hover, :focus-visible) {
+#pick #cards button:hover {
   --fill: var(--lines), linear-gradient(170deg, #5a1440, #0d1238 65%);
   --line: linear-gradient(170deg, #ff9aac, var(--red) 40%, #a01d3c);
-  background: none;
-  filter: drop-shadow(0 0 13px #ff3355a0);
+}
+#pick #cards .chosen {
+  --fill: var(--press);
+  --line: #fff;
+}
+#pick #cards kbd {
+  background: var(--press);
+  color: #fff;
+}
+#pick #cards b {
+  font-size: 21px;
 }
 #cards b::before {
   content: '';
-  display: block;
-  width: 46px;
-  height: 46px;
-  margin-bottom: 12px;
-  background: #ff6480;
+  position: absolute;
+  left: 13px;
+  top: 44px;
+  width: 26px;
+  height: 26px;
+  background: #ff7a92;
   mask: var(--icon) center / contain no-repeat;
 }
-#cards b {
-  font-size: 27px;
+#pick #cards b {
+  grid-column: 2 / -1;
 }
-#cards i {
+/* the level is in the same row as its pips */
+#pick #cards i {
+  grid-area: 3 / 3;
   color: #9cc4ff;
+  line-height: 1;
 }
-#cards kbd {
-  color: var(--dim);
-  font-size: 15px;
+#pick #cards span {
+  grid-column: 2 / -1;
 }
 #cards .pips {
+  grid-area: 3 / 1 / auto / 3;
+  align-self: center;
   display: flex;
   gap: 5px;
-  width: 100%;
-  margin: auto 0 0;
-  padding: 16px 0 6px;
 }
 #cards .pips i {
   flex: 0 1 26px;
-  height: 9px;
-  margin: 0;
+  height: 5px;
   transform: skewX(-25deg);
   background: #0a1233;
   box-shadow: inset 0 0 0 1px #6b8fe0;
@@ -239,9 +251,6 @@ output {
 #cards .pips .next {
   background: var(--red);
   box-shadow: 0 0 9px var(--red);
-}
-#cards .pips + kbd {
-  margin-top: 8px;
 }
 #cards [data-pick='power'] {
   --icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%224%22%3E%3Cpath d=%22M18 15h13c7 0 12 5 13 9-1 4-6 9-13 9H18zM26 15v18M2 17h10M6 24h6M2 31h10%22/%3E%3C/svg%3E');
@@ -263,20 +272,6 @@ output {
 }
 #cards [data-pick='magnet'] {
   --icon: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%224%22%3E%3Cpath d=%22M8 6v18a16 16 0 0 0 32 0V6H30v18a6 6 0 0 1-12 0V6zM8 14h10M30 14h10%22/%3E%3C/svg%3E');
-}
-@media (max-aspect-ratio: 4/5) {
-  #cards {
-    grid-template-columns: 1fr;
-  }
-  #cards button {
-    min-height: 0;
-    padding-left: 88px;
-  }
-  #cards b::before {
-    position: absolute;
-    left: 24px;
-    top: 22px;
-  }
 }
 
 /* ---------- leaderboard ----------
@@ -605,6 +600,37 @@ html #t-turn button {
   background: #7fd0ff;
   box-shadow: 0 0 8px #58b4ff;
 }
+/* one low row while the skill cards are up */
+.picking .h-speed {
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: 14px;
+  bottom: 8px;
+  padding-block: 3px 6px;
+}
+.picking .h-now b {
+  font-size: 27px;
+}
+.picking .h-force {
+  order: 1;
+}
+.picking .h-force b {
+  font-size: 21px;
+}
+.picking .h-meter {
+  grid-column: auto;
+  height: 12px;
+}
+.picking .h-dash {
+  order: 2;
+  margin-top: 2px;
+}
+.picking .h-dash span {
+  display: none;
+}
+.picking .h-dash > div {
+  height: 3px;
+}
 .h-slide {
   position: absolute;
   left: 50%;
@@ -621,6 +647,11 @@ html #t-turn button {
     0 0 3px #04081f,
     0 2px 3px #04081f,
     0 0 14px #04081f;
+}
+/* the cards are where these words normally are */
+.picking .h-slide {
+  bottom: auto;
+  top: 148px;
 }
 .h-slide b {
   margin-left: 10px;
@@ -689,7 +720,49 @@ html #t-turn button {
 html.touch .h-kills {
   right: calc(var(--u) * 86);
 }
+/* bigger words, and the picture in the place of the number */
+html.touch #pick #cards b {
+  line-height: 27px;
+}
+html.touch #pick #cards span {
+  grid-column: 1 / -1;
+  font-size: 18px;
+}
+html.touch #pick #cards i {
+  font-size: 15.5px;
+}
+html.touch #cards b::before {
+  top: 11px;
+}
+@media (orientation: landscape) {
+  /* between the stick and the round buttons */
+  html.touch #pick.live > div {
+    width: min(740px, calc(100vw / var(--fit) - var(--u) * 308));
+  }
+}
 @media (orientation: portrait) {
+  /* above the stick, and the low speed meter fits between the stick and the round buttons */
+  html.touch #pick.live {
+    --picks-up: calc(var(--u) * 172 - 14px);
+  }
+  html.touch #pick #cards b {
+    font-size: 19px;
+  }
+  html.touch #pick #cards span {
+    font-size: 18.5px;
+    line-height: 1.12;
+  }
+  html.touch.picking .h-speed {
+    left: calc(var(--u) * 134);
+    right: calc(var(--u) * 8);
+    bottom: calc(var(--u) * 138);
+    width: auto;
+    margin: 0;
+    padding-inline: 40px;
+  }
+  html.touch.picking .h-slide {
+    top: 200px;
+  }
   html.touch .h-me {
     width: 236px;
   }

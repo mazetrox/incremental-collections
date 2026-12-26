@@ -4,7 +4,7 @@
   "about": "Slide along the walls of a neon city. The faster you go, the harder you hit the horde.",
   "types": ["Roguelike", "Action", "Incremental"],
   "view": "3D",
-  "version": "0.01",
+  "version": "0.02",
   "colour": "#1d4fe0",
   "music": "lofi",
   "choices": {

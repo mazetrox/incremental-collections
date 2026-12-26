@@ -19,6 +19,10 @@ const $ = (id) => document.getElementById(id);
 // o.look(dx, dy): for first person games on a phone, a finger moved on the right side
 // o.sound: from makeSound(). o.test(): plays one sound, to try the volume
 // o.perks(): the Perks the player has now
+// o.livePicks: true: the game goes on while the skill cards are up, at the bottom of the screen. Left out: it stops.
+//   Can be a function: is there room for the cards now. Then 1, 2 and 3 only choose a skill, `at` stays 'play', and
+//   <html> has the class "picking", so the game can move what is at the bottom. --picks-up in its CSS lifts the cards
+// o.picked(id): called when a skill was chosen, for a sound or an effect
 // o.frame(dt, playing): called for every picture, dt in seconds
 // o.graphics: { renderer, sun, scene, size, ... } for a 3D game, see graphics.js
 // o.best(): the record for the leaderboard as { main, extra }. What it means is in ranks.js
@@ -35,7 +39,9 @@ export function menus(o) {
     sure = false,
     muted = false,
     saveIn = 5,
-    pickedAt = 0; // when the skill cards came up
+    pickedAt = 0, // when the skill cards came up
+    up = false, // live cards are on the screen
+    chosenAt = 0; // when one of them was chosen, 0 if none
 
   document.documentElement.style.setProperty('--main', game.colour);
   document.documentElement.style.setProperty('--on-main', ink(game.colour));
@@ -49,6 +55,7 @@ export function menus(o) {
   function show(next) {
     at = next;
     keys.clear();
+    if (up) lower();
     for (const id of ['start', 'pause', 'pick']) $(id).hidden = at !== id;
     $('hud').hidden = at === 'start';
   }
@@ -90,28 +97,85 @@ export function menus(o) {
   }
 
   // ---------- skill picks ----------
-  function pick() {
-    const list = o.perks().deal();
-    if (!list.length) return show('play');
-    show('pick');
+  function deal(list) {
     pickedAt = performance.now();
     $('cards').innerHTML = list
       .map((q, i) => {
         const now = o.perks().level(q.id);
-        return `<button data-pick="${q.id}"><b>${q.name}</b><i>${now ? `Level ${now} to ${now + 1}` : 'New'}</i><span>${q.text(now + 1)}</span><kbd class="no-touch">Press ${i + 1}</kbd></button>`;
+        return `<button data-pick="${q.id}"><b>${q.name}</b><i>${now ? `Level ${now} to ${now + 1}` : 'New'}</i><span>${q.text(now + 1)}</span><kbd class="no-touch">${o.livePicks ? '' : 'Press '}${i + 1}</kbd></button>`;
       })
       .join('');
   }
+  function pick() {
+    const list = o.perks().deal();
+    if (!list.length) return show('play');
+    show('pick');
+    deal(list);
+  }
   function choose(id) {
-    if (at !== 'pick' || !o.perks().take(id)) return;
+    if ((at !== 'pick' && !up) || chosenAt || !o.perks().take(id)) return;
     store();
-    if (o.perks().owed) pick();
+    o.picked?.(id);
+    if (up) {
+      // the cards stay for a moment to show which one it was
+      chosenAt = performance.now();
+      $('pick').classList.add('done');
+      $('cards').querySelector(`[data-pick="${id}"]`)?.classList.add('chosen');
+    } else if (o.perks().owed) pick();
     else show('play');
   }
+  // a press this soon was meant for the game
+  const early = () => performance.now() - pickedAt < (o.livePicks ? 350 : 400);
   $('cards').onclick = (e) => {
     const b = e.target.closest('[data-pick]');
-    if (b) choose(b.dataset.pick);
+    if (b && !(up && early())) choose(b.dataset.pick);
   };
+
+  // ---------- the same while the game goes on ----------
+  function lower() {
+    up = false;
+    chosenAt = 0;
+    $('pick').hidden = true;
+    document.documentElement.classList.remove('picking');
+  }
+  // called for every picture of the game
+  function livePicks() {
+    if (chosenAt) {
+      if (performance.now() - chosenAt < 400) return;
+      lower();
+    }
+    const { owed } = o.perks(),
+      room = o.livePicks === true || o.livePicks();
+    if (up && !(owed && room)) lower();
+    if (!owed || !room) return;
+    const more = owed > 1 ? `${owed - 1} more` : '';
+    if ($('pickmore').textContent !== more) $('pickmore').textContent = more;
+    if (up) return;
+    up = true;
+    $('pick').classList.remove('done');
+    $('pick').hidden = false;
+    document.documentElement.classList.add('picking');
+    deal(o.perks().deal());
+  }
+  if (o.livePicks) {
+    const cards = $('cards');
+    let tap = null;
+    $('pick').classList.add('live');
+    $('picktitle').hidden = false;
+    $('pick').querySelector('h1').hidden = true;
+    // Space and Enter belong to the game, so a card never gets the focus
+    cards.addEventListener('mousedown', (e) => e.preventDefault());
+    cards.addEventListener('focusin', (e) => e.target.blur());
+    // browsers make no click of a tap while another finger is on the stick
+    cards.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse' && !early()) tap = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    });
+    cards.addEventListener('pointerup', (e) => {
+      const b = e.target.closest('[data-pick]');
+      if (b && tap?.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 24) choose(b.dataset.pick);
+      if (tap?.id === e.pointerId) tap = null;
+    });
+  }
 
   // ---------- settings ----------
   for (const part of ['graphics', 'audio', 'buttons', 'saving']) $('s-' + part).hidden = !general(part);
@@ -222,7 +286,7 @@ export function menus(o) {
     if (settings) return;
     if (at === 'pick') {
       // a key pressed for the game a moment ago must not choose a skill
-      if (e.repeat || performance.now() - pickedAt < 400) return;
+      if (e.repeat || early()) return;
       const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
       if (i >= 0) $('cards').children[i]?.click();
       return;
@@ -230,6 +294,14 @@ export function menus(o) {
     if (at !== 'play') return;
     if (/^(Space|Tab|Arrow)/.test(e.code)) e.preventDefault();
     if (e.repeat) return;
+    // the round buttons on a phone send the same keys, but those are not trusted and keep their own job
+    if (up && e.isTrusted) {
+      const i = /^(Digit|Numpad)[123]$/.test(e.code) ? +e.code.at(-1) - 1 : -1;
+      if (i >= 0) {
+        if (!early()) $('cards').children[i]?.click();
+        return;
+      }
+    }
     if (e.code === 'KeyM' && general('audio')) {
       muted = !muted;
       muteMusic(muted);
@@ -280,7 +352,8 @@ export function menus(o) {
   // ---------- every picture ----------
   let last = performance.now();
   function step(dt) {
-    if (at === 'play' && general('perks') && o.perks().owed) pick();
+    if (at === 'play' && general('perks') && o.livePicks) livePicks();
+    else if (at === 'play' && general('perks') && o.perks().owed) pick();
     o.frame(dt, at === 'play');
     if (at === 'play' && (saveIn -= dt) <= 0) {
       saveIn = 5;
@@ -308,6 +381,10 @@ export function menus(o) {
     store,
     get at() {
       return at;
+    },
+    // are the cards of livePicks up
+    get picking() {
+      return up;
     },
     // is action number i held down
     on: (i) => !!buttons?.on(i),

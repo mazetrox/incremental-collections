@@ -75,7 +75,7 @@ function size() {
 addEventListener('resize', size);
 
 // ---------- the camera ----------
-const eye = { yaw: 0, pitch: 0.3, x: 0, y: 3, z: 8, far: 8, lean: 0, shake: 0, wide: 0, still: 9, crowd: 0 };
+const eye = { yaw: 0, pitch: 0.3, x: 0, y: 3, z: 8, far: 8, lean: 0, shake: 0, wide: 0, still: 9, crowd: 0, low: 0 };
 function look(dx, dy, speed) {
   eye.yaw -= dx * speed;
   eye.pitch = Math.min(1.2, Math.max(-0.5, eye.pitch + dy * speed));
@@ -124,7 +124,9 @@ function film(dt, playing) {
     Math.max(0.35, eye.y + dy * eye.far + r()),
     eye.z + dz * eye.far + r(),
   );
-  camera.lookAt(eye.x, eye.y + 0.35, eye.z);
+  // looks a little lower while the skill cards are up, so that they do not cover the feet
+  eye.low += ((ui?.picking ? 0.95 : 0) - eye.low) * soft(5);
+  camera.lookAt(eye.x, eye.y + 0.35 - eye.low, eye.z);
   // leans with the wall, and sees wider when fast
   const side = w ? Math.sign(w.nx * Math.cos(eye.yaw) - w.nz * Math.sin(eye.yaw)) : 0;
   eye.lean += (side * 0.09 - eye.lean) * soft(6);
@@ -214,12 +216,13 @@ ui = menus({
   sound,
   test: () => sfx.play({ type: 'walljump' }),
   perks: () => g.perks,
+  livePicks: () => !top.ended,
+  picked: () => show({ type: 'pick' }),
   started() {
     lock();
     hints();
   },
   frame(dt, playing) {
-    if (ui?.at === 'pick' && document.pointerLockElement) document.exitPointerLock();
     if (playing) {
       stop -= dt;
       // small steps, so that nothing is run through on a slow computer
@@ -270,5 +273,4 @@ document.addEventListener('mousemove', (e) => {
   if (wasLocked || e.buttons) look(Math.max(-200, Math.min(200, e.movementX)), e.movementY, 0.0023);
 });
 canvas.addEventListener('pointerdown', () => ui.at === 'play' && lock());
-document.getElementById('cards').addEventListener('click', () => ui.at === 'play' && lock());
 window.__game = { g, ui, save, eye, renderer, scene, camera, FAST }; // for trying things in the browser console

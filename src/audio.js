@@ -144,6 +144,7 @@ export const sfx = {
     if (gate('s', 160)) hit(500 + Math.random() * 300, 0.6, 0.22);
   },
   find: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, i * 0.08, 0.45, 0.16)),
+  offer: () => [587, 880].forEach((f, i) => tone(f, i * 0.09, 0.25, 0.08)),
   buy: () => {
     tone(330, 0, 0.1, 0.2);
     tone(495, 0.06, 0.2, 0.2);

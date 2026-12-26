@@ -464,55 +464,112 @@
         font-weight: 700;
         font-size: 14px;
       }
+      /* skill cards: the game goes on behind them */
+      #picks {
+        position: absolute;
+        left: 50%;
+        bottom: 80px;
+        transform: translateX(-50%);
+        width: min(720px, calc(100vw - 420px));
+        text-align: center;
+      }
+      #picks p {
+        width: fit-content;
+        margin: 0 auto 6px;
+        padding: 2px 10px;
+        background: #10161ab0;
+        font-size: 18px;
+        line-height: 1.2;
+        font-weight: 700;
+      }
       #cards {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 14px;
-        width: min(820px, calc(95vw / var(--fit, 1)));
-      }
-      @media (orientation: landscape) {
-        #cards:has(> :nth-child(2):last-child) {
-          grid-template-columns: repeat(2, minmax(0, 264px));
-          justify-content: center;
-        }
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, calc((100% - 20px) / 3));
+        justify-content: center;
+        gap: 10px;
       }
       #cards button {
-        background: var(--paper);
+        display: grid;
+        grid-template-columns: auto 1fr;
+        grid-template-rows: auto 1fr;
+        column-gap: 10px;
+        margin: 0;
+        padding: 8px 10px;
+        min-height: 90px;
         border: 0;
+        background: var(--paper);
+        color: var(--ink);
         text-align: left;
-        padding: 18px 20px;
-        min-height: 210px;
-        display: flex;
-        flex-direction: column;
-        font-size: 17px;
+        text-shadow: none;
+        font-size: 15px;
+        line-height: 1.25;
+        box-shadow: 0 2px 10px #0008;
+        pointer-events: auto;
+        touch-action: none;
+        animation: slidein 0.25s ease-out;
       }
       #cards button:hover {
         background: #fff;
       }
+      #cards kbd {
+        grid-row: span 2;
+        align-self: start;
+        width: 32px;
+        font: inherit;
+        font-size: 24px;
+        line-height: 36px;
+        font-weight: 700;
+        text-align: center;
+        background: var(--ink);
+        color: #fff;
+      }
       #cards b {
-        font-size: 25px;
-        line-height: 1.1;
+        font-size: 19px;
+        line-height: 1.15;
       }
       #cards i {
         font-style: normal;
         font-weight: 700;
-        color: var(--red);
-        margin: 4px 0 10px;
+        color: #a82c0f;
       }
-      #cards small {
-        margin-top: auto;
-        font-size: 14px;
-        font-weight: 700;
+      #cards i::after {
+        content: ':';
       }
-      #picker h1 {
+      #cards .got {
+        background: var(--green);
         color: #fff;
-        text-align: center;
-        font-size: 44px;
-        margin: 0 0 18px;
-        text-shadow: 0 2px 12px #000a;
+        transform: translateY(-8px);
       }
-      #picker {
-        background: #1a222899;
+      #cards .got i {
+        color: inherit;
+      }
+      #cards .gone {
+        opacity: 0.35;
+      }
+      @keyframes slidein {
+        from {
+          transform: translateY(60px);
+          opacity: 0;
+        }
+      }
+      .picking #hint {
+        bottom: calc(var(--low) + 10px);
+      }
+      /* a narrow window: above the airstrike and the atom bomb */
+      @media (max-width: 860px) {
+        #picks {
+          bottom: 184px;
+          width: calc(100vw - 32px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #cards button {
+          animation: none;
+        }
+        #cards .got {
+          transform: none;
+        }
       }
       .list {
         margin: 0 0 14px;
@@ -896,10 +953,42 @@
       html.touch #ore {
         top: 150px;
       }
+      html.touch #cards button {
+        font-size: 16px;
+        grid-template-columns: 1fr;
+      }
       @media (orientation: landscape) {
         html.touch #sellb {
           bottom: calc(var(--u, 1px) * 88);
           height: calc(var(--u, 1px) * 46);
+        }
+        /* the cards go between the thumbs, and the crack bar and the Sell button on the line above them */
+        html.touch #picks {
+          bottom: calc(var(--u, 1px) * 8);
+          width: min(740px, calc(100vw / var(--fit, 1) - var(--u, 1px) * 300));
+        }
+        html.touch #picks p {
+          height: 36px;
+          width: calc(50% - 110px);
+          text-align: left;
+          display: flex;
+          align-items: end;
+          margin-left: 0;
+          padding: 0;
+          background: none;
+        }
+        html.touch .picking #load {
+          bottom: calc(var(--low) - 36px);
+          width: 200px;
+        }
+        html.touch .picking #sellb {
+          bottom: calc(var(--low) - 36px);
+          left: calc(50% + 110px);
+          transform: none;
+          min-width: calc(var(--u, 1px) * 84);
+        }
+        html.touch .picking #sellb:not([hidden]) ~ #hint {
+          bottom: calc(var(--low) - 36px + var(--u, 1px) * 50);
         }
       }
       html.touch #strikes {
@@ -946,8 +1035,29 @@
           left: 22%;
           width: 30%;
         }
+        /* above both thumbs */
+        html.touch #picks {
+          bottom: calc(var(--u, 1px) * 175);
+          width: min(600px, calc(100vw / var(--fit, 1) - var(--u, 1px) * 24));
+        }
         html.touch #cards {
-          grid-template-columns: 1fr;
+          grid-auto-flow: row;
+          grid-auto-columns: 100%;
+          gap: 6px;
+        }
+        html.touch #cards button {
+          min-height: calc(var(--u, 1px) * 34);
+          padding: 4px 12px;
+        }
+        html.touch .picking #sellb {
+          bottom: calc(var(--low) + var(--u, 1px) * 4);
+          height: calc(var(--u, 1px) * 38);
+        }
+        html.touch .picking #hint {
+          bottom: calc(var(--low) + 8px);
+        }
+        html.touch .picking #sellb:not([hidden]) ~ #hint {
+          bottom: calc(var(--low) + var(--u, 1px) * 45);
         }
       }
     </style>
@@ -999,6 +1109,10 @@
       </div>
       <div id="keys" class="no-touch">Tab: shop<br />Esc: pause</div>
       <div id="toasts" role="status"></div>
+      <div id="picks" role="group" aria-label="Pick a skill" hidden>
+        <p role="status"></p>
+        <div id="cards"></div>
+      </div>
     </div>
     <section id="panel" hidden aria-label="Shop">
       <header>
@@ -1053,12 +1167,6 @@
         </div>
       </div>
     </section>
-    <div id="picker" class="over" hidden>
-      <div>
-        <h1>Pick a skill</h1>
-        <div id="cards"></div>
-      </div>
-    </div>
     <div id="start" class="over" hidden>
       <div class="card">
         <span id="ver"></span>
