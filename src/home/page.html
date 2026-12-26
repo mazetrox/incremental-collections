@@ -322,6 +322,20 @@
       main.some {
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
       }
+      /* one or two new games after Jone's Survivors: share the row with it, so that no hole is left */
+      @media (min-width: 861px) {
+        main:not(.some) #survivors:has(+ [data-game]:last-child),
+        main:not(.some) #survivors:has(+ [data-game] + [data-game]:last-child) {
+          grid-column: span 2;
+          flex-direction: column;
+        }
+        main:not(.some) #survivors + [data-game]:last-child {
+          grid-column: span 4;
+        }
+        #winners button {
+          flex-basis: 250px;
+        }
+      }
       main.some a,
       main.some #survivors {
         grid-column: auto;

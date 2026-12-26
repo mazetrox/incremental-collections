@@ -52,6 +52,12 @@ export const RANKS = {
     show: (n) => `${many(n, 'win')} in a row`,
     ok: (n) => whole(n, 1, 1000),
   },
+  liuku: {
+    what: 'The furthest district in one run',
+    first: 'reach district 2',
+    show: (n) => `District ${n}`,
+    ok: (n) => whole(n, 2, 500),
+  },
   // only for developers: it is not on the live site
   starter: {
     hidden: true,
