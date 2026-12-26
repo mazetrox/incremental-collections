@@ -6,9 +6,10 @@ import * as audio from './audio.js';
 import { Binds, same } from './binds.js';
 import { music, muteMusic, musicState } from './music.js';
 import { graphics } from './graphics.js';
+import { volume, volumeState } from './volume.js';
 
 const KEY = 'move-the-mountain-2',
-  VERSION = '0.07',
+  VERSION = '0.08',
   START = { x: -4, z: 37 },
   $ = (id) => document.getElementById(id),
   canvas = $('view'),
@@ -557,9 +558,20 @@ graphics({
   sky: world.sky,
   size: () => world.size(),
 });
+volume({
+  game: 'mountain',
+  el: $('volume'),
+  apply: audio.setVolume,
+  test: () => {
+    audio.start();
+    audio.sfx.crack(1);
+    setTimeout(() => playing || audio.pause(true), 900); // the wind stays silent in the menu
+  },
+});
 music({ game: 'mountain', track: 'lofi', el: $('music'), button: 'btn' });
 window.__mtm = {
   musicState,
+  volumeState,
   get sim() {
     return sim;
   },

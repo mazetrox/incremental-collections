@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { music, musicState } from '../music.js';
 import { graphics } from '../graphics.js';
+import { volume, volumeState } from '../volume.js';
 import {
   Core,
   NANOS,
@@ -26,7 +27,7 @@ import {
 import { Fx, HUE } from './fx.js';
 import { sfx, start, setVolume } from './sound.js';
 import { Bot } from './bot.js';
-const VERSION = '0.06',
+const VERSION = '0.07',
   KEY = 'kite-the-swarm';
 const $ = (id) => document.getElementById(id),
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
@@ -45,7 +46,6 @@ const save = {
   best: 0,
   runs: 0,
   tips: 0,
-  vol: 70,
   shake: 100,
   glow: true,
 };
@@ -358,7 +358,6 @@ const ray = new THREE.Raycaster(),
   V2 = new THREE.Vector2();
 function newRun() {
   start();
-  setVolume(save.vol / 100);
   g = new Core({ level: save.level, ups: save.ups, skills: save.skills, lv: save.lv, xp: save.xp, picks: save.picks });
   fx.clear();
   shake = slow = burstN = endT = banked = 0;
@@ -1102,26 +1101,24 @@ $('pend').onclick = () => {
 };
 function settings() {
   show('set');
-  $('vol').value = save.vol;
   $('shk').value = save.shake;
   $('glow').checked = save.glow;
   outs();
   bindList();
 }
 const outs = () => {
-  $('vo').textContent = save.vol + '%';
   $('so').textContent = save.shake + '%';
 };
-$('vol').oninput = (e) => {
-  save.vol = +e.target.value;
-  setVolume(save.vol / 100);
-  outs();
-  store();
-};
-$('vol').onchange = () => {
-  start();
-  sfx.nova();
-};
+volume({
+  game: 'kite',
+  old: save.vol === 70 ? undefined : save.vol, // 70 was the old default
+  el: $('volume'),
+  apply: setVolume,
+  test: () => {
+    start();
+    sfx.nova();
+  },
+});
 $('shk').oninput = (e) => {
   save.shake = +e.target.value;
   outs();
@@ -1299,6 +1296,7 @@ graphics({
 music({ game: 'kite', track: 'drums', el: $('music'), button: 'g' });
 window.__kite = {
   musicState,
+  volumeState,
   get g() {
     return g;
   },

@@ -1,4 +1,5 @@
 // Two looping soundtracks shared by every game. Nothing is recorded: each track is written below as notes, rendered once bar by bar into a buffer and looped.
+import { musicLevel, onVolume } from './volume.js';
 const SR = 32000,
   KEY = 'maze-music',
   hz = (m) => 440 * 2 ** ((m - 69) / 12);
@@ -365,7 +366,7 @@ export async function render(id) {
 // ---------- player ----------
 let game = '',
   def = 'lofi',
-  opt = { vol: 50 },
+  opt = {},
   ac,
   gain,
   src,
@@ -375,14 +376,13 @@ let game = '',
 const made = {};
 const read = () => {
   try {
-    opt = { vol: 50, ...JSON.parse(localStorage.getItem(KEY)) };
+    opt = JSON.parse(localStorage.getItem(KEY)) || {};
   } catch {
     /* defaults */
   }
-  if (!(opt.vol >= 0 && opt.vol <= 100)) opt.vol = 50;
 };
 const choice = () => (opt[game] === 'off' || opt[game] in TRACKS ? opt[game] : def),
-  level = () => (muted ? 0 : (opt.vol / 100) ** 1.6);
+  level = () => (muted ? 0 : musicLevel());
 const save = () => {
   try {
     localStorage.setItem(KEY, JSON.stringify(opt));
@@ -430,8 +430,8 @@ export function muteMusic(v) {
   muted = v;
   if (ac) gain.gain.setTargetAtTime(level(), ac.currentTime, 0.05);
 }
-export const musicState = () => ({ now, vol: opt.vol, state: ac?.state, level: gain?.gain.value, playing: !!src });
-// Puts the choice of track and the volume into a settings screen. Browsers allow sound only after the first click or key.
+export const musicState = () => ({ now, state: ac?.state, level: gain?.gain.value, playing: !!src });
+// Puts the choice of track into a settings screen. The volume is in volume.js. Browsers allow sound only after the first click or key.
 export function music(o) {
   game = o.game;
   def = o.track;
@@ -443,10 +443,9 @@ export function music(o) {
   });
   const draw = () => {
     o.el.querySelectorAll('[data-mus]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mus === choice()));
-    o.el.querySelector('output').textContent = opt.vol + '%';
     o.changed?.(choice() === 'off' ? 'Off' : TRACKS[choice()].name);
   };
-  o.el.innerHTML = `<div class="mus">${[...Object.entries(TRACKS), ['off', { name: 'Off', about: 'No music' }]].map(([id, q]) => `<button type="button" class="${o.button || ''}" data-mus="${id}"><b>${q.name}</b><small>${q.about}</small></button>`).join('')}</div><label>Music volume<input type="range" min="0" max="100" step="5" value="${opt.vol}"><output></output></label>`;
+  o.el.innerHTML = `<div class="mus">${[...Object.entries(TRACKS), ['off', { name: 'Off', about: 'No music' }]].map(([id, q]) => `<button type="button" class="${o.button || ''}" data-mus="${id}"><b>${q.name}</b><small>${q.about}</small></button>`).join('')}</div>`;
   o.el.querySelectorAll('[data-mus]').forEach(
     (b) =>
       (b.onclick = () => {
@@ -456,11 +455,6 @@ export function music(o) {
         wake();
       }),
   );
-  o.el.querySelector('input').oninput = (e) => {
-    opt.vol = +e.target.value;
-    save();
-    draw();
-    muteMusic(muted);
-  };
+  onVolume(() => muteMusic(muted));
   draw();
 }

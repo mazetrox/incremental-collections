@@ -1,6 +1,10 @@
 let ac, out, nb, eng, engG;
 export let muted = false;
-const vol = 0.6;
+let vol = 0.6;
+export function setVolume(v) {
+  vol = 0.75 * v; // 0.6 at the default volume
+  if (out) out.gain.value = muted ? 0 : vol;
+}
 export function start() {
   if (ac) return ac.resume();
   ac = new AudioContext();

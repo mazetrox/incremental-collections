@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Incremental Collections By MaZe</title>
+    <title>Incremental Collections By MaZe &amp; Jone991</title>
     <style>
       * {
         box-sizing: border-box;
@@ -206,7 +206,7 @@
   </head>
   <body>
     <header>
-      <h1>Incremental Collections <span>By MaZe</span></h1>
+      <h1>Incremental Collections <span>By MaZe &amp; Jone991</span></h1>
       <a class="tix" href="tickets.html">Tickets: bugs and ideas</a>
     </header>
     <main>
@@ -278,6 +278,7 @@
           <span class="go">Play</span>
         </div></a
       >
+      <!--NEW GAMES-->
     </main>
     <script>
       const read = (k) => {
@@ -333,7 +334,15 @@
             : '',
         );
       }
-      addEventListener('pageshow', show);
+      // games made from the starter keep a few words about the progress in their save
+      function showNew() {
+        for (const a of document.querySelectorAll('[data-game]'))
+          put(a.id, read('maze-save-' + a.dataset.game)?.note || '');
+      }
+      addEventListener('pageshow', () => {
+        show();
+        showNew();
+      });
     </script>
   </body>
 </html>
