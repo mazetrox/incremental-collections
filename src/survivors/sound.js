@@ -177,6 +177,32 @@ export const sfx = {
     tone(110, 40, 1.1, 0.5, 'square', 0.15);
     noise(300, 90, 1, 0.5);
   },
+  rustle: () => {
+    if (!ok('rustle', 90)) return;
+    noise(5200, 1800, 0.3, 0.35);
+    noise(3000, 6000, 0.16, 0.25, 0.1);
+    tone(420, 760, 0.12, 0.12, 'square', 0.12);
+  },
+  poke: () => {
+    if (!ok('poke', 60)) return;
+    noise(2600, 700, 0.09, 0.4);
+    tone(300, 160, 0.08, 0.15, 'square');
+  },
+  breath: () => {
+    if (!ok('breath', 300)) return;
+    noise(240, 900, 0.9, 0.35);
+  },
+  growl: () => {
+    if (!ok('growl', 300)) return;
+    tone(130, 52, 1.1, 0.5, 'sawtooth');
+    tone(97, 44, 1.2, 0.45, 'square', 0.03);
+    noise(700, 120, 1, 0.6);
+  },
+  smash: () => {
+    if (!ok('smash', 120)) return;
+    tone(110, 32, 0.35, 0.8, 'sine');
+    noise(500, 90, 0.3, 0.7);
+  },
   throw: () => {
     if (!ok('throw', 80)) return;
     for (let i = 0; i < 3; i++) noise(500, 1300, 0.12, 0.3, i * 0.12);

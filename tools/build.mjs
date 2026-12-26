@@ -62,6 +62,10 @@ function card({ id, name, about, colour, folder, types, view }) {
         </div></a>`;
 }
 
+// the songs of a game go next to its page
+for (const [name, folder] of Object.entries(GAMES))
+  if (fs.existsSync(folder + 'music')) fs.cpSync(folder + 'music', OUT + name + '-music', { recursive: true });
+
 // the start page, with its pictures inside
 function home() {
   const page = fs.readFileSync('src/home/page.html', 'utf8').replace(/\/\*([A-Z]+)\*\//g, (_, name) => {

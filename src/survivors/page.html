@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Jone's Survivors</title>
+    <title>Farm Survivors</title>
     <style>
       :root {
         --paper: #ffd996;
@@ -126,18 +126,24 @@
         gap: 12px;
         align-items: center;
       }
-      /* the special attack: the picture fills up while it gets ready */
-      #power {
+      /* the special attack and the dodge: the picture fills up while they get ready */
+      #skills {
+        position: absolute;
         left: 21px;
-        top: auto !important;
         bottom: 19px;
+        display: flex;
+        gap: 22px;
+      }
+      #skills .sign {
+        position: relative;
+        top: auto !important;
         display: flex;
         gap: 10px;
         align-items: center;
         font-size: 22px;
         white-space: nowrap;
       }
-      #power::after {
+      #skills .sign::after {
         content: '';
         position: absolute;
         left: 0;
@@ -146,21 +152,59 @@
         height: var(--part, 0%);
         background: rgba(58, 26, 36, 0.45);
       }
-      #power img {
+      #skills img {
         width: 51px;
         height: 51px;
       }
-      #power.wait img {
+      /* the signs stay as wide when the key turns into seconds */
+      #skills b {
+        min-width: 1.2em;
+        text-align: center;
+      }
+      #skills #dodgekey {
+        min-width: 2.8em;
+      }
+      #skills .wait img {
         filter: grayscale(1);
       }
-      @media (max-width: 860px) {
-        #power {
+      /* one above the other, so the level and the cards have room */
+      @media (max-width: 1120px) {
+        #skills {
+          flex-direction: column;
+          align-items: start;
           bottom: 78px;
         }
       }
       #task {
         left: 21px;
         top: 92px !important;
+      }
+      #friends {
+        position: absolute;
+        right: 14px;
+        top: 85px;
+        display: grid;
+        gap: 14px;
+        padding: 7px;
+        justify-items: end;
+      }
+      #friends .sign {
+        position: static;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 3px 10px;
+        font-size: 20px;
+      }
+      #friends img {
+        height: 38px;
+      }
+      #friends .heart {
+        height: 22px;
+      }
+      /* the news stand left of the friends */
+      #friends:not([hidden]) ~ #news {
+        right: 170px;
       }
       #news {
         right: 21px;
@@ -252,6 +296,78 @@
       #offer small {
         margin-top: auto;
         font-size: 14px;
+      }
+      /* the cards with two players, while the round goes on */
+      #quick {
+        position: absolute;
+        left: 50%;
+        bottom: 104px;
+        transform: translateX(-50%);
+        text-align: center;
+      }
+      #quicktitle {
+        display: block;
+        margin-bottom: 8px;
+        color: #fff;
+        text-shadow:
+          2px 0 var(--dark),
+          -2px 0 var(--dark),
+          0 2px var(--dark),
+          0 -2px var(--dark);
+      }
+      #quickcards {
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+      }
+      #quickcards button {
+        width: 236px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 7px 10px;
+        text-align: left;
+        line-height: 1.15;
+        background: rgba(255, 217, 150, 0.93);
+        pointer-events: auto;
+        touch-action: none;
+      }
+      #quickcards img {
+        width: 40px;
+      }
+      #quickcards button > b {
+        font-size: 26px;
+      }
+      #quickcards span b,
+      #quickcards small {
+        display: block;
+      }
+      #quickcards small {
+        font-size: 13px;
+        font-weight: 400;
+      }
+      @media (max-width: 1120px) {
+        #quick {
+          bottom: 78px;
+        }
+        #quickcards {
+          gap: 8px;
+        }
+        #quickcards button {
+          width: 118px;
+          flex-direction: column;
+          gap: 4px;
+          padding: 6px;
+          text-align: center;
+        }
+        #quickcards small {
+          display: none;
+        }
+      }
+      /* the thumbs need the bottom */
+      html.touch #quick {
+        top: 92px;
+        bottom: auto;
       }
       #say {
         position: absolute;
@@ -369,22 +485,22 @@
       #scores td:nth-child(2) {
         overflow-wrap: anywhere;
       }
-      #send {
+      :is(#send, #join) {
         margin: 0 3px 18px;
         padding: 12px 14px 14px;
         background: #fff3cf;
       }
-      #send label {
+      :is(#send, #join) label {
         display: block;
         margin: 0 0 8px;
       }
-      #send div {
+      :is(#send, #join) div {
         display: grid;
         grid-template-columns: 1fr auto;
         gap: 14px;
         margin: 0 3px 10px 0;
       }
-      #send input {
+      :is(#send, #join) input {
         font: inherit;
         color: var(--dark);
         background: #fff;
@@ -393,9 +509,71 @@
         padding: 9px 12px;
         box-shadow: 0 0 0 3px var(--wood);
       }
-      #send small {
+      :is(#send, #join) small {
         font-weight: 400;
         font-size: 14px;
+      }
+      #join {
+        margin-top: 22px;
+      }
+      #duonote.bad {
+        padding: 12px 14px;
+        background: var(--red);
+        color: #fff;
+      }
+      #codeline {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 14px;
+        align-items: center;
+        margin: 0 3px 18px 0;
+      }
+      #duocode {
+        padding: 4px 10px;
+        background: #fff3cf;
+        font-size: 40px;
+        line-height: 1.2;
+        letter-spacing: 0.15em;
+        text-align: center;
+        user-select: all;
+      }
+      #code {
+        text-transform: uppercase;
+      }
+      #both {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+        margin: 0 3px 18px;
+        text-align: center;
+      }
+      #both div {
+        min-height: 126px;
+        padding: 8px 4px;
+        background: #fff3cf;
+      }
+      #both .free {
+        display: grid;
+        place-items: center;
+        background: none;
+        box-shadow: inset 0 0 0 3px var(--paper2);
+        opacity: 0.7;
+      }
+      #both img {
+        height: 64px;
+        margin: 0 auto 4px;
+      }
+      #both b,
+      #both span {
+        display: block;
+      }
+      #both span {
+        font-size: 14px;
+        font-weight: 400;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: default;
       }
       table {
         width: 100%;
@@ -461,6 +639,31 @@
         filter: brightness(0);
         opacity: 0.6;
       }
+      .maps {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        margin: 10px 3px 20px;
+      }
+      .maps button {
+        text-align: left;
+        padding: 8px 12px;
+      }
+      .maps b,
+      .maps span {
+        display: block;
+      }
+      .maps span {
+        font-size: 14px;
+        font-weight: 400;
+        line-height: 1.25;
+      }
+      .maps [aria-pressed='true'] {
+        background: #fff3cf;
+        box-shadow:
+          0 0 0 3px #fff3cf,
+          0 0 0 7px #3d8a3c;
+      }
       #goals {
         display: grid;
         gap: 14px;
@@ -501,28 +704,6 @@
       dd {
         margin: 0;
         font-weight: 400;
-      }
-      .mus {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 12px;
-        margin: 14px 3px;
-      }
-      .mus button {
-        padding: 8px 10px;
-        text-align: left;
-        line-height: 1.2;
-      }
-      .mus b,
-      .mus small {
-        display: block;
-      }
-      .mus small {
-        font-weight: 400;
-      }
-      .mus [aria-pressed='true'] {
-        background: var(--dark);
-        color: #fff;
       }
       label {
         display: grid;
@@ -599,12 +780,25 @@
       }
 
       /* phones: the special attack is a button next to the dodge, and upright both are above the level */
+      html.touch #skills {
+        display: contents;
+      }
+      html.touch #dodge {
+        display: none;
+      }
       html.touch #power {
+        position: absolute;
         left: auto;
         right: calc(var(--u) * 98);
         bottom: calc(var(--u) * 24) !important;
         pointer-events: auto;
         touch-action: none;
+      }
+      /* the round dodge button shows the seconds while it gets ready */
+      html.touch #t-pads > button.wait {
+        color: #ffffffb0;
+        background: linear-gradient(#10161ad8 var(--part, 0%), #10161a60 0);
+        font-size: calc(var(--u) * 22);
       }
       html.touch #heroes button {
         padding: 6px 10px;
@@ -622,6 +816,15 @@
         }
         html.touch #power {
           bottom: calc(var(--u) * 78) !important;
+        }
+        html.touch #quick {
+          top: 240px;
+        }
+        /* friends in a row, under the bar of the boss */
+        #friends {
+          top: 162px;
+          right: 5px;
+          display: flex;
         }
       }
     </style>
@@ -641,13 +844,21 @@
         <div id="bar"><div id="fill"></div></div>
         <span id="xp"></span>
       </div>
-      <div id="power" class="sign"><img id="powerpic" alt="Special attack" /><b id="powerkey"></b></div>
+      <div id="skills">
+        <div id="power" class="sign"><img id="powerpic" alt="Special attack" /><b id="powerkey"></b></div>
+        <div id="dodge" class="sign"><img id="dodgepic" alt="Dodge" /><b id="dodgekey"></b></div>
+      </div>
+      <div id="friends" hidden></div>
       <div id="task" class="sign" hidden></div>
       <div id="news" class="sign" role="status" hidden>
         <img id="newspic" alt="" />
         <div><small>Achievement</small><b id="newsname"></b><span id="newstext"></span></div>
       </div>
       <div role="status"><div id="say" hidden></div></div>
+      <div id="quick" hidden>
+        <b id="quicktitle"></b>
+        <div id="quickcards"></div>
+      </div>
     </div>
     <div id="pick" hidden>
       <div id="choose" class="sign" role="dialog" aria-labelledby="up">
@@ -660,10 +871,11 @@
       <div id="card" class="sign">
         <span class="ver"></span>
         <section data-page="main">
-          <h1>Jone's Survivors</h1>
+          <h1>Farm Survivors</h1>
           <p>The goblins found your farm, and all they want is a hug.</p>
           <div class="menu">
             <button type="button" class="green" data-go="start">Start Game</button>
+            <button type="button" data-go="duo">Play with friends</button>
             <button type="button" data-go="goals">Achievements</button>
             <button type="button" data-go="scores">Leaderboards</button>
             <button type="button" data-go="settings">Settings</button>
@@ -674,6 +886,8 @@
         <section data-page="start" hidden>
           <h1>Choose your hero</h1>
           <div id="heroes" role="group" aria-label="Choose your hero"></div>
+          <h2 class="solo">Map</h2>
+          <div class="maps solo" role="group" aria-label="Choose the map"></div>
           <div class="row">
             <button type="button" class="green" data-do="play">Play</button>
             <button type="button" data-do="back">Back</button>
@@ -706,6 +920,46 @@
             <dd>A hug or a tomato costs you one, an axe two. Every minute more bosses come.</dd>
           </dl>
         </section>
+        <section data-page="duo" hidden>
+          <h1>Play with friends</h1>
+          <p id="duonote" role="status" hidden></p>
+          <div data-step="first">
+            <p>
+              Up to 4 players over the internet. Gems and levels are for everybody, and the game goes on while you
+              choose. If somebody falls, the others can help by standing close.
+            </p>
+            <div class="menu"><button type="button" class="green" data-do="host">Start a game</button></div>
+            <form id="join">
+              <label for="code">Or write the code from a friend</label>
+              <div>
+                <input id="code" type="text" maxlength="8" placeholder="Code" autocomplete="off" spellcheck="false" />
+                <button type="submit">Join</button>
+              </div>
+              <small
+                >The browsers try to talk directly to the host, so they can see each other's internet address (IP). Play
+                with people you trust.</small
+              >
+            </form>
+            <div class="row"><button type="button" data-do="out">Back</button></div>
+          </div>
+          <div data-step="busy" hidden>
+            <div class="row"><button type="button" data-do="leave">Cancel</button></div>
+          </div>
+          <div data-step="ready" hidden>
+            <p id="duotext" role="status"></p>
+            <div id="codeline" data-host="yes">
+              <span id="duocode"></span>
+              <button type="button" id="copy">Copy</button>
+            </div>
+            <div id="both"></div>
+            <div class="maps" data-host="yes" role="group" aria-label="Choose the map"></div>
+            <div class="menu">
+              <button type="button" class="green" data-do="play" id="go" data-host="yes">Play</button>
+              <button type="button" data-go="start">Change hero</button>
+              <button type="button" data-do="leave">Leave</button>
+            </div>
+          </div>
+        </section>
         <section data-page="goals" hidden>
           <h1>Achievements</h1>
           <p id="goalnote"></p>
@@ -733,9 +987,11 @@
           >
           <h2 class="no-touch">Keys</h2>
           <div class="row no-touch"><button type="button" data-go="keys">Keyboard Bindings</button></div>
-          <h2>Music</h2>
-          <div id="music"></div>
-          <h2>Volume</h2>
+          <h2>Sound</h2>
+          <div class="tabs">
+            <button type="button" data-music="off">Music off</button>
+            <button type="button" data-music="on">Music on</button>
+          </div>
           <div id="volume"></div>
           <div class="row"><button type="button" data-do="back">Back</button></div>
         </section>

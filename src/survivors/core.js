@@ -1,5 +1,6 @@
-// The rules of Jone's Survivors. No pictures or sounds here, so the rules can be checked without a browser.
+// The rules of Farm Survivors. No pictures or sounds here, so the rules can be checked without a browser.
 import { LONG } from './unlock.js';
+import { forest } from './forest.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const TILE = 16,
   FW = 100 * TILE,
@@ -15,7 +16,10 @@ export const TILE = 16,
   RISE = 0.7, // a goblin climbs out of the ground this long and can not hug yet
   SAFE = 1.1, // after a hug nobody can hurt the hero for this long
   MOST = 420,
-  AWAY = 460; // whoever is left this far behind digs down and comes up again near the hero
+  EDGE = 26, // goblins come up this far outside the screen, so nobody sees even their hats
+  // half of the most that anybody can see, with the camera far away. Enemies come up outside of this for everybody,
+  // so the zoom and the size of the screen change nothing
+  VIEW = { w: 480, h: 270 };
 // The archer: weaker up close, but hits from far away.
 export const BOW = {
   range: 150, // how far an arrow flies
@@ -105,6 +109,8 @@ export const BOSS = {
 // hp grows by "more" every minute. axes: how many fly at once, fan: radians between them
 export const BOSSES = {
   red: { hp: 75, more: 20, r: 13, v: 36, wait: 2, axes: 1, fan: 0, gems: 5, heal: 2 },
+  // the troll has no axes: see TROLL
+  troll: { hp: 260, more: 70, r: 22, v: 40, wait: 1, gems: 14, heal: 4 },
   purple: { hp: 220, more: 50, r: 20, v: 30, wait: 2.4, axes: 5, fan: 0.3, gems: 12, heal: 4 },
 };
 // 1st minute: one red. 2nd: two red. 3rd: two red and a purple giant. Then one more every minute, in turns
@@ -167,9 +173,40 @@ export const TYPES = {
   // a cooking pot on the head: slow, but needs two hits more
   pot: { first: 40, wait: 9, more: 8, speed: 0.75, hp: 2, gems: 3 },
   // stays away and throws tomatoes
+  bush: { speed: 1, hp: 2, gems: 4 },
   tomato: { first: 80, wait: 13, more: 11, speed: 1, hp: 0, gems: 2 },
 };
 // how the tomato goblin throws. stay: stops this far from the hero. A tomato is slow, so a hero can walk away from it
+// A bush that is not a bush. It sleeps between the real ones, and nothing can hurt it before it wakes up
+export const BUSH = {
+  wake: 40, // whoever comes this close wakes it
+  rise: 0.45, // so long it shakes before it can do anything
+  stay: 24,
+  reach: 36, // of the sticks
+  line: 9,
+  aim: 0.4, // it lifts the sticks this long before a stab
+  wait: 1.4,
+  hit: 1,
+  sleep: 200, // it goes back to sleep when everybody is this far away
+  new: 6, // seconds until a new one grows, far away from everybody
+};
+// The troll smashes with a fist. Sometimes he growls: a wave in a ring that only a dodge goes through
+export const TROLL = {
+  near: 66,
+  aim: 0.65,
+  wait: 1.6,
+  far: 34, // how far in front of him the fist lands
+  smash: 36, // and how wide it hits
+  hit: 2,
+  growl: 11, // seconds between growls
+  first: 5,
+  breath: 1, // he takes a breath first
+  hears: 230,
+  speed: 190,
+  wave: 280, // how far the wave goes
+  thick: 14,
+  roar: 2, // hearts
+};
 export const TOMATO = { stay: 115, far: 170, wait: 3, aim: 0.6, speed: 100, hit: 1 };
 // how fast something thrown flies
 export const pace = (m) => (m.tomato ? TOMATO.speed : BOSS.axe);
@@ -205,7 +242,7 @@ export const SHEDS = [
   [53, 60],
 ].map(([x, y]) => ({ kind: 'shed', x: x * TILE, y: y * TILE, w: 66, h: 28, stops: true }));
 // how far a point is from a solid thing; below 0 it is inside
-const gap = (s, x, y) => {
+export const gap = (s, x, y) => {
   if (!s.w) return Math.hypot(x - s.x, y - s.y) - s.r;
   const a = Math.abs(x - s.x) - s.w / 2,
     b = Math.abs(y - s.y) - s.h / 2;
@@ -269,7 +306,7 @@ export const around = (solids, x, y) => {
     const box = { x: (i + 0.5) * CELL, y: (j + 0.5) * CELL, w: CELL, h: CELL };
     map.set(
       k,
-      solids.filter((s) => gap(box, s.x, s.y) < (s.w ? s.w / 2 : s.r) + 30),
+      solids.filter((s) => gap(box, s.x, s.y) < (s.w ? Math.max(s.w, s.h) / 2 : s.r) + 30),
     );
   }
   return map.get(k);
@@ -310,18 +347,71 @@ export const rate = (t, lv = 1) => {
 export const tough = (t) => 1 + Math.max(0, Math.floor((t - 60) / 150));
 const turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
+// For every number of players: more goblins and stronger bosses. A hero who falls gets up again when the other one stands close for a while
+export const PAIR = { most: 4, more: [1, 1, 1.6, 2.1, 2.6], help: 3, touch: 24, back: 3 };
+// What every hero has alone. Everything else in a round is shared.
+// "me" is the hero whose turn it is, so all the rules can say this.p or this.who, with one hero or with two
+const OWN = [
+  'who',
+  'p',
+  'skills',
+  'picks',
+  'offer',
+  'side',
+  'power',
+  'throws',
+  'sprout',
+  'arrows',
+  'leaves',
+  'spits',
+  'puddles',
+  'zones',
+];
+export const MAPS = {
+  farm: {
+    name: 'The farm',
+    about: 'The first map. Goblins, axe bosses and purple giants.',
+    w: FW,
+    h: FH,
+    area: AREA,
+    start: START,
+    fields: FIELDS,
+    solids: SOLIDS,
+  },
+  forest: forest(TILE, gap, rng),
+};
+// Looking for a way: the map in squares, and which of them nobody can walk on
+const SQ = TILE,
+  squares = new WeakMap(),
+  squaresOf = (map) => {
+    let q = squares.get(map);
+    if (q) return q;
+    const w = Math.ceil(map.w / SQ),
+      h = Math.ceil(map.h / SQ),
+      shut = new Uint8Array(w * h);
+    // the edge of the map
+    for (let j = 0; j < h; j++)
+      for (let i = 0; i < w; i++) if (i < 1 || j < 5 || i > w - 2 || j > h - 3) shut[i + j * w] = 1;
+    for (const s of map.solids) {
+      // trees and other small things need less room
+      const room = s.w || s.kind === 'pond' ? 5 : 2,
+        a = (s.w ? s.w / 2 : s.r) + room,
+        b = (s.w ? s.h / 2 : s.r) + room;
+      for (let j = Math.floor((s.y - b) / SQ); j <= (s.y + b) / SQ; j++)
+        for (let i = Math.floor((s.x - a) / SQ); i <= (s.x + a) / SQ; i++)
+          if (i >= 0 && j >= 0 && i < w && j < h && gap(s, (i + 0.5) * SQ, (j + 0.5) * SQ) < room) shut[i + j * w] = 1;
+    }
+    squares.set(map, (q = { w, h, shut }));
+    return q;
+  };
 export class Core {
-  constructor(seed = 1, who = 'sword') {
-    this.who = HEROES.includes(who) ? who : 'sword';
-    this.arrows = [];
-    this.leaves = []; // balls of leaves from the staff
-    this.spits = []; // poison in the air
-    this.puddles = [];
-    this.sprout = null; // the little plant of Nightshade
-    this.power = 0; // seconds until the special attack is ready
-    this.zones = []; // plants, arrow rain and leaf whirls
-    this.throws = null; // the fans of daggers that still come
-    this.side = 1; // which dagger stabs next
+  constructor(seed = 1, who = 'sword', map = 'farm') {
+    this.land = Object.hasOwn(MAPS, map) ? map : 'farm';
+    this.map = MAPS[this.land];
+    this.heroes = [];
+    this.home = 0; // the hero of the player at this computer
+    this.join(who);
+    this.rings = []; // the growls of trolls
     this.axes = []; // thrown by a boss, and also the tomatoes
     this.food = []; // hearts the boss leaves behind
     this.magnets = [];
@@ -333,20 +423,43 @@ export class Core {
     this.holdAt = HOLD.first + this.luck() * HOLD.more;
     this.rainbow = null;
     this.rainbowAt = RAINBOW.first + this.luck() * RAINBOW.more;
-    this.solids = SOLIDS;
+    this.solids = this.map.solids;
     this.grass = this.border();
     this.next = {}; // when the next special goblin of every type comes
-    for (const k in TYPES) this.next[k] = TYPES[k].first;
+    for (const k in TYPES) if (TYPES[k].first) this.next[k] = TYPES[k].first;
+    this.lv = 1;
+    this.xp = 0;
+    this.gems = [];
+    this.gobs = [];
+    this.t = 0;
+    this.due = 1; // the first goblin comes at once
+    this.kills = 0;
+    this.state = 'play';
+    this.events = [];
+    this.ways = new Map();
+    this.rooted = 0; // seconds until a new false bush may grow
+    for (let i = 0; i < (this.map.bushes || 0); i++) this.root(130);
+  }
+  join(who) {
+    const n = this.heroes.length;
+    this.heroes.push((this.me = {}));
+    this.who = HEROES.includes(who) ? who : 'sword';
     // every round starts from level 1 without skills. The other games keep skills, this one does not
     this.skills = {};
     for (const k in SKILLS) this.skills[k] = 0;
-    this.lv = 1;
-    this.xp = 0;
     this.picks = 0; // level-ups waiting for a choice
     this.offer = [];
-    this.gems = [];
+    this.arrows = [];
+    this.leaves = []; // balls of leaves from the staff
+    this.spits = []; // poison in the air
+    this.puddles = [];
+    this.sprout = null; // the little plant of Nightshade
+    this.power = 0; // seconds until the special attack is ready
+    this.zones = []; // plants, arrow rain and leaf whirls
+    this.throws = null; // the fans of daggers that still come
+    this.side = 1; // which dagger stabs next
     this.p = {
-      ...START,
+      ...this.map.start,
       hp: this.hearts,
       dir: 'down',
       walk: 0,
@@ -358,13 +471,61 @@ export class Core {
       way: 0,
       dodges: 1,
       glide: 0,
+      help: 0,
     };
-    this.gobs = [];
-    this.t = 0;
-    this.due = 1; // the first goblin comes at once
-    this.kills = 0;
-    this.state = 'play';
-    this.events = [];
+    this.p.x += n * 26;
+    this.me = this.heroes[this.home] || this.heroes[0];
+  }
+  // a player is not there anymore
+  leave(n) {
+    const h = this.heroes[n];
+    if (!h || h.gone) return;
+    h.gone = true;
+    h.p.hp = 0;
+    h.picks = 0;
+    h.offer = [];
+    h.sprout = null;
+    if (this.state === 'play' && !this.up.length) {
+      this.state = 'lost';
+      this.events.push({ t: 'lost', from: 'hug', by: n });
+    }
+  }
+  // the heroes who can fight
+  get up() {
+    return this.heroes.filter((h) => h.p.hp > 0);
+  }
+  // does something for every hero, and writes down whose events these are
+  each(heroes, fn) {
+    for (const h of heroes) {
+      const from = this.events.length,
+        by = this.heroes.indexOf(h);
+      this.me = h;
+      fn(by);
+      for (let i = from; i < this.events.length; i++) this.events[i].by ??= by;
+    }
+    this.me = this.heroes[this.home];
+  }
+  // it is the turn of the closest hero
+  closestHero(x, y) {
+    const up = this.up;
+    let low = Infinity;
+    if (up.length === 1) this.me = up[0];
+    else
+      for (const h of up) {
+        const d = Math.hypot(h.p.x - x, h.p.y - y);
+        if (d < low) {
+          low = d;
+          this.me = h;
+        }
+      }
+    return this.p;
+  }
+  // new goblins and events come close to one of the heroes
+  anyHero() {
+    const up = this.up;
+    if (up.length > 1) this.me = up[Math.floor(this.luck() * up.length)];
+    else if (up.length) this.me = up[0];
+    return this.p;
   }
   get bosses() {
     return this.gobs.filter((g) => g.boss);
@@ -408,11 +569,16 @@ export class Core {
       this.xp -= need(this.lv);
       this.levelUp();
     }
-    this.deal();
+    this.dealAll();
+  }
+  dealAll() {
+    const me = this.me;
+    for (this.me of this.heroes) this.deal();
+    this.me = me;
   }
   levelUp() {
     this.lv++;
-    this.picks++;
+    for (const h of this.heroes) if (!h.gone) h.picks++;
     this.events.push({ t: 'level' });
   }
   // three different skills that still have room
@@ -441,12 +607,15 @@ export class Core {
       const dx = p.x - m.x,
         dy = p.y - m.y,
         d = Math.hypot(dx, dy);
-      if (m.t < 0.25) return true;
+      if (m.t < 0.25 || (m.fly && m.to && m.to !== this.me && m.to.p.hp > 0)) return true;
       if (d < 9) {
         got += m.n;
         return false;
       }
-      if (d < this.pull) m.fly = true;
+      if (d < this.pull || m.fly) {
+        m.fly = true;
+        m.to = this.me;
+      }
       if (m.fly) {
         // faster and faster, so nobody can outrun a gem
         m.v = (m.v || 60) + 420 * dt;
@@ -463,7 +632,10 @@ export class Core {
         d = Math.hypot(dx, dy);
       if (m.t < 0.4) return true;
       if (d < 12) {
-        for (const q of this.gems) q.fly = true;
+        for (const q of this.gems) {
+          q.fly = true;
+          q.to = this.me;
+        }
         this.events.push({ t: 'magnet' });
         return false;
       }
@@ -491,27 +663,56 @@ export class Core {
     if (this.gems.length >= 300) n += this.gems.shift().n;
     this.gems.push({ x, y, t: 0, n });
   }
-  // somewhere near the hero, but never right on top of the hero
-  place() {
-    const { p, r } = this;
-    let x, y;
-    for (let i = 0; i < 40; i++) {
-      const a = r() * Math.PI * 2,
-        d = 105 + r() * 165;
-      x = p.x + Math.cos(a) * d;
-      y = p.y + Math.sin(a) * d * 0.8;
-      if (
-        x > AREA.l &&
-        x < AREA.r &&
-        y > AREA.t &&
-        y < AREA.b &&
-        !around(this.solids, x, y).some((s) => gap(s, x, y) < 12)
-      )
-        break;
+  // the most that the player of this hero can see: the camera follows the hero, but stops at the end of the map
+  sight({ p }) {
+    const { w, h } = this.map,
+      mid = (v, half, all) => (half * 2 < all ? clamp(v, half, all - half) : all / 2);
+    return { x: mid(p.x, VIEW.w, w), y: mid(p.y, VIEW.h, h), ...VIEW };
+  }
+  // how far a point is outside of everybody's screen; below 0 somebody sees it
+  unseen(x, y) {
+    let low = Infinity;
+    for (const h of this.heroes) {
+      if (h.gone) continue;
+      const s = this.sight(h);
+      low = Math.min(low, Math.max(Math.abs(x - s.x) - s.w, Math.abs(y - s.y) - s.h));
     }
-    x = clamp(x, AREA.l, AREA.r);
-    y = clamp(y, AREA.t, AREA.b);
-    return { x, y };
+    return low;
+  }
+  // a free place right outside the screen of a hero, where nobody else sees it either. size: how big it looks
+  place(size = 0) {
+    const { r } = this,
+      { l, r: right, t, b } = this.map.area,
+      room = EDGE + size * 2,
+      { p } = (this.anyHero(), this.me),
+      s = this.sight(this.me);
+    let best = null,
+      most = -Infinity;
+    for (let i = 0; i < 120; i++) {
+      const w = s.w + room + r() * 30,
+        h = s.h + room + r() * 30,
+        // somewhere on the line around the screen
+        k = r() * (w + h) * 2 - w - h,
+        side = k < 0 ? -1 : 1,
+        q = Math.abs(k);
+      let x = s.x + (q < w ? q * 2 - w : side * w),
+        y = s.y + (q < w ? side * h : (q - w) * 2 - h);
+      // the last tries are anywhere on the map: with a big screen or many friends there may be no place close by
+      if (i >= 40) {
+        x = l + r() * (right - l);
+        y = t + r() * (b - t);
+      }
+      if (x < l || x > right || y < t || y > b || this.inside(x, y)) continue;
+      if (around(this.solids, x, y).some((s) => gap(s, x, y) < 12)) continue;
+      const far = this.unseen(x, y);
+      if (far >= room) return { x, y };
+      // everything is on somebody's screen: then as far away from there as it goes
+      if (far > most && Math.hypot(x - p.x, y - p.y) > 105) {
+        most = far;
+        best = { x, y };
+      }
+    }
+    return best || { x: p.x < (l + right) / 2 ? right - 10 : l + 10, y: clamp(p.y, t, b) };
   }
   // type: '' for a normal goblin, or one of TYPES
   spawn(type = '') {
@@ -537,15 +738,43 @@ export class Core {
     });
     this.events.push({ t: 'spawn', x, y });
   }
+  // a false bush, not too close to anybody
+  root(away) {
+    if (this.gobs.length >= MOST) return;
+    for (let i = 0; i < 30; i++) {
+      const { x, y } = this.free(14, () => true);
+      if (this.up.some(({ p }) => Math.hypot(p.x - x, p.y - y) < away)) continue;
+      // nobody sees a new one grow
+      if (this.t && this.unseen(x, y) < EDGE) continue;
+      if (this.gobs.some((g) => g.type === 'bush' && Math.hypot(g.x - x, g.y - y) < 45)) continue;
+      this.gobs.push({
+        x: Math.round(x),
+        y: Math.round(y),
+        age: 0,
+        v: 50,
+        type: 'bush',
+        asleep: true,
+        leaf: Math.floor(this.luck() * 3), // which of the bushes it looks like
+        r: 0,
+        hp: tough(this.t) + TYPES.bush.hp,
+        walk: 0,
+        dir: 'down',
+        kx: 0,
+        ky: 0,
+        wait: BUSH.aim,
+      });
+      return;
+    }
+  }
   spawnWave() {
-    const all = wave(++this.waves);
+    const all = (this.map.wave || wave)(++this.waves);
     for (const kind in all) for (let i = 0; i < all[kind]; i++) this.spawnBoss(kind);
     this.events.push({ t: 'wave', ...all });
   }
   spawnBoss(kind) {
-    const { x, y } = this.place(),
-      b = BOSSES[kind],
-      hp = b.hp + b.more * Math.max(0, this.waves - (kind === 'purple' ? 3 : 1));
+    const b = BOSSES[kind],
+      { x, y } = this.place(b.r),
+      hp = Math.round((b.hp + b.more * Math.max(0, this.waves - (kind === 'purple' ? 3 : 1))) * this.crowded);
     this.gobs.push({
       x,
       y,
@@ -564,6 +793,10 @@ export class Core {
     });
     this.events.push({ t: 'boss', x, y });
   }
+  get crowded() {
+    return PAIR.more[this.heroes.filter((h) => !h.gone).length] ?? 1;
+  }
+  // With two heroes i is a list with one of these for each of them.
   // i: { mx, my } from -1 to 1, dodge: true to dash, and if the player aims:
   // aim: the angle to attack at, far: how far away the mouse is, fire: true while the button is down.
   // power: true for the special attack
@@ -572,7 +805,7 @@ export class Core {
     if (this.t < LONG && this.t + dt >= LONG) this.events.push({ t: 'goal', k: 'time' });
     this.t += dt;
     const fresh = this.waves && this.t < this.waves * BOSS.every + BOSS.rest && this.bosses.length;
-    this.due += rate(this.t, this.lv) * (fresh ? BOSS.calm : 1) * dt;
+    this.due += rate(this.t, this.lv) * this.crowded * (fresh ? BOSS.calm : 1) * dt;
     while (this.due >= 1) {
       this.due--;
       this.spawn();
@@ -583,20 +816,54 @@ export class Core {
       this.spawn(k);
     }
     if (this.t >= BOSS.every * (this.waves + 1)) this.spawnWave();
-    if (i.dodge) this.dodge(i.mx || 0, i.my || 0);
-    this.move(dt, i.mx || 0, i.my || 0);
+    if (this.map.bushes && (this.rooted -= dt) <= 0) {
+      this.rooted = BUSH.new;
+      if (this.gobs.filter((g) => g.type === 'bush').length < this.map.bushes) this.root(340);
+    }
+    const all = Array.isArray(i) ? i : [i],
+      { heroes } = this,
+      up = this.up;
+    this.each(up, (n) => {
+      const i = all[n] || {};
+      if (i.dodge) this.dodge(i.mx || 0, i.my || 0);
+      this.move(dt, i.mx || 0, i.my || 0);
+    });
     this.goblins(dt);
-    this.attack(dt, i.aim, i.far, i.fire);
-    this.fly(dt);
-    this.drift(dt);
-    this.poison(dt);
-    if (i.power) this.special(i.aim, i.far);
-    this.powers(dt);
-    this.grow(dt);
-    this.collect(dt);
+    // what a fallen hero has thrown still flies
+    this.each(heroes, (n) => {
+      const i = all[n] || {},
+        on = this.p.hp > 0;
+      if (on) this.attack(dt, i.aim, i.far, i.fire);
+      this.fly(dt);
+      this.drift(dt);
+      this.poison(dt);
+      if (on && i.power) this.special(i.aim, i.far);
+      this.powers(dt);
+      this.grow(dt);
+      if (on) this.collect(dt);
+    });
     this.throwing(dt);
-    this.hugs(dt);
-    if (this.state === 'play') this.extras(dt);
+    if (this.rings.length) this.waving(dt);
+    this.each(up, () => this.p.hp > 0 && this.hugs(dt));
+    if (this.state === 'play') {
+      this.helping(dt);
+      this.extras(dt);
+    }
+    this.me = heroes[this.home];
+  }
+  // stand next to a fallen friend to help
+  helping(dt) {
+    const up = this.up;
+    if (up.length === this.heroes.length) return;
+    this.heroes.forEach((h, by) => {
+      const p = h.p;
+      if (p.hp > 0 || h.gone) return;
+      const near = up.some((o) => Math.hypot(o.p.x - p.x, o.p.y - p.y) < PAIR.touch);
+      p.help = Math.max(0, p.help + (near ? dt : -dt));
+      if (p.help < PAIR.help) return;
+      Object.assign(p, { hp: PAIR.back, help: 0, safe: 2 });
+      this.events.push({ t: 'back', x: p.x, y: p.y, by });
+    });
   }
   // a free place right at the fence, anywhere around the farm
   border() {
@@ -605,8 +872,18 @@ export class Core {
       const side = Math.floor(this.luck() * 4),
         in_ = 10 + this.luck() * 16,
         k = this.luck();
-      q.x = side < 2 ? AREA.l + 70 + k * (AREA.r - AREA.l - 140) : side === 2 ? AREA.l + in_ : AREA.r - in_;
-      q.y = side < 2 ? (side ? AREA.b - in_ : AREA.t + in_) : AREA.t + 70 + k * (AREA.b - AREA.t - 140);
+      q.x =
+        side < 2
+          ? this.map.area.l + 70 + k * (this.map.area.r - this.map.area.l - 140)
+          : side === 2
+            ? this.map.area.l + in_
+            : this.map.area.r - in_;
+      q.y =
+        side < 2
+          ? side
+            ? this.map.area.b - in_
+            : this.map.area.t + in_
+          : this.map.area.t + 70 + k * (this.map.area.b - this.map.area.t - 140);
       if (this.solids.every((s) => gap(s, q.x, q.y) > 16)) break;
     }
     return q;
@@ -616,26 +893,35 @@ export class Core {
     let q;
     for (let i = 0; i < 400; i++) {
       q = {
-        x: AREA.l + 50 + this.luck() * (AREA.r - AREA.l - 100),
-        y: AREA.t + 50 + this.luck() * (AREA.b - AREA.t - 100),
+        x: this.map.area.l + 50 + this.luck() * (this.map.area.r - this.map.area.l - 100),
+        y: this.map.area.t + 50 + this.luck() * (this.map.area.b - this.map.area.t - 100),
       };
+      if (this.inside(q.x, q.y)) continue;
       if (good(q.x - this.p.x, q.y - this.p.y) && this.solids.every((s) => gap(s, q.x, q.y) > room)) break;
     }
     return q;
   }
   // the golden circle and the rainbow
   extras(dt) {
-    const p = this.p,
+    const { up } = this,
+      // the first hero who is so close to it
+      by = (q, far, also = () => true) => up.find(({ p }) => also(p) && Math.hypot(p.x - q.x, p.y - q.y) < far),
+      heal = (h, n) => {
+        this.me = h;
+        this.p.hp = Math.min(this.hearts, this.p.hp + n);
+      },
       w = this.grass;
     if (w) {
-      w.still = !p.moving && Math.hypot(p.x - w.x, p.y - w.y) < GRASS.touch ? w.still + dt : 0;
+      const on = by(w, GRASS.touch, (p) => !p.moving);
+      w.still = on ? w.still + dt : 0;
       if (w.still >= GRASS.stay) {
         this.grass = null;
-        p.hp = Math.min(this.hearts, p.hp + 1);
+        heal(on, 1);
         this.events.push({ t: 'grass', x: w.x, y: w.y }, { t: 'goal', k: 'grass' });
       }
     }
     if (!this.hold && this.t >= this.holdAt) {
+      this.anyHero();
       const far = (x, y) => Math.hypot(x, y) > 110 && Math.hypot(x, y) < 230;
       this.hold = { ...this.free(24, far), t: 0, got: 0, inside: false };
       this.events.push({ t: 'hold' });
@@ -643,7 +929,7 @@ export class Core {
     const h = this.hold;
     if (h) {
       h.t += dt;
-      h.inside = Math.hypot(p.x - h.x, p.y - h.y) < HOLD.r;
+      h.inside = !!by(h, HOLD.r);
       if (h.inside) {
         const before = Math.floor(h.got);
         h.got += dt;
@@ -655,7 +941,7 @@ export class Core {
         this.events.push({ t: 'held', x: h.x, y: h.y }, { t: 'goal', k: 'hold' });
         // a free level; the gems for the next one stay
         this.levelUp();
-        this.deal();
+        this.dealAll();
       } else if (h.t > HOLD.life && !h.inside) this.events.push({ t: 'holdover' });
       if (done || (h.t > HOLD.life && !h.inside)) {
         this.hold = null;
@@ -663,7 +949,8 @@ export class Core {
       }
     }
     if (!this.rainbow && this.t >= this.rainbowAt) {
-      const { wide, far } = RAINBOW,
+      const p = this.anyHero(),
+        { wide, far } = RAINBOW,
         to = this.free(22, (x, y) => Math.abs(x) > wide && Math.hypot(x, y) < far),
         a = Math.atan2(to.y - p.y, to.x - p.x);
       // it begins next to the hero, so everybody sees it, and lands far away
@@ -674,19 +961,26 @@ export class Core {
     const b = this.rainbow;
     if (!b) return;
     b.t += dt;
-    if (Math.hypot(p.x - b.x, p.y - b.y) < RAINBOW.touch) {
-      p.hp = Math.min(this.hearts, p.hp + 2);
+    const finder = by(b, RAINBOW.touch);
+    if (finder) {
+      heal(finder, 2);
       this.events.push({ t: 'pot', x: b.x, y: b.y }, { t: 'goal', k: 'pot' });
       this.rainbow = null;
     } else if (b.t > RAINBOW.life) this.rainbow = null;
   }
   // the boss stops, lifts an axe and throws it at the hero.
   throwing(dt) {
-    const p = this.p;
     for (const b of this.gobs) {
       if (b.age < RISE) continue;
       if (b.hurt) b.hurt = Math.max(0, b.hurt - dt);
+      if (b.type !== 'tomato' && b.type !== 'bush' && !b.boss) continue;
+      const p = this.closestHero(b.x, b.y);
       if (b.type === 'tomato') this.tomato(b, dt);
+      if (b.type === 'bush') this.poke(b, dt);
+      if (b.boss === 'troll') {
+        this.troll(b, dt);
+        continue;
+      }
       if (!b.boss) continue;
       const d = Math.hypot(p.x - b.x, p.y - b.y);
       if (b.wait > BOSS.aim || d < BOSS.far) b.wait -= dt;
@@ -706,13 +1000,87 @@ export class Core {
       m.y += Math.sin(m.a) * pace(m) * dt;
     }
     this.axes = this.axes.filter((m) => {
-      if (!p.safe && Math.hypot(m.x - p.x, m.y - p.y) < 11) {
+      const hit = this.up.find(({ p }) => !p.safe && Math.hypot(m.x - p.x, m.y - p.y) < 11);
+      if (hit) {
+        this.me = hit;
         if (m.tomato) this.events.push({ t: 'splat', x: m.x, y: m.y });
         m.tomato ? this.hurt('tomato', TOMATO.hit) : this.hurt('axe', BOSS.hit);
         return false;
       }
-      return !this.thud(m) && m.t < 4 && m.x > 0 && m.x < FW && m.y > AREA.t - 30 && m.y < FH;
+      return !this.thud(m) && m.t < 4 && m.x > 0 && m.x < this.map.w && m.y > this.map.area.t - 30 && m.y < this.map.h;
     });
+  }
+  // the bush lifts the sticks and stabs straight ahead. A step to the side helps
+  poke(b, dt) {
+    const p = this.p,
+      d = Math.hypot(p.x - b.x, p.y - b.y);
+    if (b.wait > BUSH.aim || d < BUSH.reach) b.wait -= dt;
+    if (b.wait > BUSH.aim || !b.aims) b.mark = Math.atan2(p.y - b.y, p.x - b.x);
+    b.aims = b.wait < BUSH.aim && (b.aims || d < BUSH.reach);
+    if (b.wait > 0) return;
+    b.wait = BUSH.wait;
+    b.aims = false;
+    const c = Math.cos(b.mark),
+      s = Math.sin(b.mark);
+    this.events.push({ t: 'poke', x: b.x, y: b.y, a: b.mark });
+    this.smite('bush', BUSH.hit, (q) => {
+      const x = q.x - b.x,
+        y = q.y - b.y,
+        on = x * c + y * s;
+      return on > -4 && on < BUSH.reach + 4 && Math.abs(y * c - x * s) < BUSH.line;
+    });
+  }
+  // hurts every hero in a place, but nobody who is safe or dodges
+  smite(by, n, where) {
+    for (const h of this.up) {
+      if (h.p.safe || !where(h.p)) continue;
+      this.me = h;
+      this.hurt(by, n);
+    }
+  }
+  troll(b, dt) {
+    const p = this.p,
+      d = Math.hypot(p.x - b.x, p.y - b.y);
+    b.growl = (b.growl ?? TROLL.first) - dt;
+    if (!b.act) {
+      b.wait -= dt;
+      b.act = b.growl <= 0 && d < TROLL.hears ? 'growl' : b.wait <= 0 && d < TROLL.near ? 'smash' : '';
+      if (!b.act) return;
+      b.aims = true;
+      b.left = b.act === 'growl' ? TROLL.breath : TROLL.aim;
+      b.mark = Math.atan2(p.y - b.y, p.x - b.x);
+      this.events.push({ t: b.act === 'growl' ? 'breath' : 'lift', x: b.x, y: b.y });
+      return;
+    }
+    if ((b.left -= dt) > 0) return;
+    b.aims = false;
+    if (b.act === 'growl') {
+      b.growl = TROLL.growl;
+      this.rings.push({ x: b.x, y: b.y, r: b.r, t: 0, was: [] });
+      this.events.push({ t: 'growl', x: b.x, y: b.y });
+    } else {
+      const x = b.x + Math.cos(b.mark) * TROLL.far,
+        y = b.y + Math.sin(b.mark) * TROLL.far;
+      this.events.push({ t: 'smash', x, y });
+      this.smite('troll', TROLL.hit, (q) => Math.hypot(q.x - x, q.y - y) < TROLL.smash);
+    }
+    b.act = '';
+    b.wait = TROLL.wait;
+  }
+  // the waves get wider. Each one can hit a hero once
+  waving(dt) {
+    for (const w of this.rings) {
+      w.t += dt;
+      w.r += TROLL.speed * dt;
+      for (const h of this.up) {
+        const d = Math.hypot(h.p.x - w.x, h.p.y - w.y);
+        if (h.p.safe || w.was.includes(h) || d > w.r || d < w.r - TROLL.thick) continue;
+        w.was.push(h);
+        this.me = h;
+        this.hurt('growl', TROLL.roar);
+      }
+    }
+    this.rings = this.rings.filter((w) => w.r < TROLL.wave);
   }
   // the tomato goblin stops, lifts a tomato and throws it where the hero is now
   tomato(b, dt) {
@@ -764,7 +1132,7 @@ export class Core {
       p.moving = true;
       p.safe = Math.max(p.safe, p.dash + DODGE.after);
       this.keepIn(p, 5);
-      if (CUTS.includes(this.who)) this.cut();
+      if (CUTS.includes(this.who) && !this.watch) this.cut();
       return;
     }
     p.moving = l > 0.01;
@@ -786,14 +1154,24 @@ export class Core {
     });
   }
   keepIn(o, r) {
-    for (const s of around(this.solids, o.x, o.y)) {
+    let all = around(this.solids, o.x, o.y);
+    // next to a long wall the biggest piece comes first, or the seams would hold everybody
+    if (all.length > 1 && all.some((s) => s.w)) {
+      const deep = (s) => (s.w ? s.w / 2 - Math.abs(o.x - s.x) + s.h / 2 - Math.abs(o.y - s.y) : -1e9);
+      all = [...all].sort((a, b) => deep(b) - deep(a));
+    }
+    for (const s of all) {
       if (s.w) {
         const a = o.x - s.x,
           b = o.y - s.y,
           w = s.w / 2 + r - Math.abs(a),
           h = s.h / 2 + r - Math.abs(b);
         if (w <= 0 || h <= 0) continue;
-        if (w < h) o.x += a < 0 ? -w : w;
+        // out of the river to the side, or back on the bridge
+        if (s.kind === 'river') {
+          if (s.end && h < w && b * s.end > 0) o.y += h * s.end;
+          else o.x += a < 0 ? -w : w;
+        } else if (w < h) o.x += a < 0 ? -w : w;
         else o.y += b < 0 ? -h : h;
         continue;
       }
@@ -802,13 +1180,14 @@ export class Core {
         d = Math.hypot(dx, dy) || 0.01,
         m = s.r + r;
       if (d < m) {
-        // a small step sideways, so nobody gets stuck behind it
-        o.x = s.x + (dx / d) * m - (dy / d) * 0.4;
-        o.y = s.y + (dy / d) * m + (dx / d) * 0.4;
+        // a small step sideways, so nobody gets stuck behind it. Enemies step to the side they want to go to
+        const side = o.to && o.to.y * dx - o.to.x * dy < 0 ? -0.4 : 0.4;
+        o.x = s.x + (dx / d) * m - (dy / d) * side;
+        o.y = s.y + (dy / d) * m + (dx / d) * side;
       }
     }
-    o.x = clamp(o.x, AREA.l, AREA.r);
-    o.y = clamp(o.y, AREA.t, AREA.b);
+    o.x = clamp(o.x, this.map.area.l, this.map.area.r);
+    o.y = clamp(o.y, this.map.area.t, this.map.area.b);
   }
   // For every shed: how far it is to the hero from each corner, around the shed if it is in the way.
   corners() {
@@ -850,15 +1229,108 @@ export class Core {
     }
     return best;
   }
+  // is there nothing big between two points?
+  sees(x, y, a, b) {
+    const { w, shut } = squaresOf(this.map),
+      d = Math.hypot(a - x, b - y),
+      n = Math.ceil(d / 7),
+      // both shoulders have to fit through
+      sx = (-(b - y) / (d || 1)) * 6,
+      sy = ((a - x) / (d || 1)) * 6,
+      wall = (x, y) => shut[Math.floor(x / SQ) + Math.floor(y / SQ) * w];
+    for (let i = 1; i < n; i++) {
+      // right next to somebody there may be a wall
+      if (i * 7 < 9 || d - i * 7 < 9) continue;
+      const k = i / n,
+        px = x + (a - x) * k,
+        py = y + (b - y) * k;
+      if (wall(px + sx, py + sy) || wall(px - sx, py - sy)) return false;
+    }
+    return true;
+  }
+  // how many steps every square is away from the hero. Only again when the hero is in another square
+  steps() {
+    const { w, h, shut } = squaresOf(this.map),
+      { p } = this,
+      at = Math.floor(p.x / SQ) + Math.floor(p.y / SQ) * w;
+    let q = this.ways.get(this.me);
+    if (q?.at === at) return q.far;
+    if (!q) this.ways.set(this.me, (q = { far: new Int16Array(w * h) }));
+    q.at = at;
+    const { far } = q,
+      todo = [at];
+    far.fill(-1);
+    far[at] = 0;
+    for (let n = 0; n < todo.length; n++) {
+      const c = todo[n],
+        i = c % w,
+        d = far[c] + 1;
+      const go = (to) => {
+        if (to < 0 || to >= w * h || shut[to]) return false;
+        if (far[to] < 0) {
+          far[to] = d;
+          todo.push(to);
+        }
+        return true;
+      };
+      const l = i > 0 && go(c - 1),
+        r = i < w - 1 && go(c + 1),
+        u = go(c - w),
+        b = go(c + w);
+      // not around a corner of a wall
+      if (l && u) go(c - w - 1);
+      if (r && u) go(c - w + 1);
+      if (l && b) go(c + w - 1);
+      if (r && b) go(c + w + 1);
+    }
+    return far;
+  }
+  // where a goblin walks next: straight to the hero, or through doors and over bridges
+  path(g) {
+    const { p } = this;
+    // whoever goes around something keeps going for a moment, or it would turn back again and again
+    const stay = g.round > g.age && g.round < g.age + 1;
+    if (!stay) {
+      if (this.sees(g.x, g.y, p.x, p.y)) return p;
+      g.round = g.age + 0.5;
+    }
+    const { w, shut } = squaresOf(this.map),
+      far = this.steps(),
+      i = Math.floor(g.x / SQ),
+      j = Math.floor(g.y / SQ),
+      open = (a, b) => !shut[a + b * w];
+    if (far[i + j * w] === 0) return p;
+    let best = null,
+      low = Infinity;
+    for (let b = -1; b <= 1; b++)
+      for (let a = -1; a <= 1; a++) {
+        const d = far[i + a + (j + b) * w];
+        if (!(d >= 0) || (!a && !b)) continue;
+        if (a && b && open(i, j) && !(open(i + a, j) && open(i, j + b))) continue;
+        const x = (i + a + 0.5) * SQ,
+          y = (j + b + 0.5) * SQ,
+          v = d + Math.hypot(x - g.x, y - g.y) / 40 + Math.hypot(x - p.x, y - p.y) / 1e4;
+        if (v < low) {
+          low = v;
+          best = { x, y };
+        }
+      }
+    return best || p;
+  }
+  // in the farm house
+  inside(x, y) {
+    const { house } = this.map;
+    return !!house && gap(house, x, y) < 0;
+  }
   goblins(dt) {
-    const { p, gobs } = this,
-      sheds = this.corners(),
+    const { gobs } = this,
+      sides = new Map(this.up.map((h) => [h, ((this.me = h), this.map.paths ? null : this.corners())])),
+      pets = this.heroes.map((h) => h.sprout).filter(Boolean),
       cell = 15,
       grid = new Map(),
-      bosses = gobs.filter((g) => g.boss),
-      pet = this.sprout;
+      bosses = gobs.filter((g) => g.boss);
     for (const g of gobs) {
-      g.age += dt;
+      if (!g.asleep) g.age += dt;
       const k = Math.floor(g.x / cell) + Math.floor(g.y / cell) * 1000;
       g.cell = k;
       const list = grid.get(k);
@@ -866,26 +1338,41 @@ export class Core {
       else grid.set(k, [g]);
     }
     for (const g of gobs) {
+      if (g.asleep) {
+        const p = this.closestHero(g.x, g.y);
+        if (Math.hypot(p.x - g.x, p.y - g.y) > BUSH.wake) continue;
+        Object.assign(g, { asleep: false, age: RISE - BUSH.rise, wait: BUSH.aim + 0.1 });
+        this.events.push({ t: 'rustle', x: g.x, y: g.y });
+      }
       if (g.age < RISE) continue;
-      const dx = p.x - g.x,
+      const p = this.closestHero(g.x, g.y),
+        sheds = sides.get(this.me),
+        pet = pets.reduce(
+          (a, q) => (a && Math.hypot(a.x - g.x, a.y - g.y) <= Math.hypot(q.x - g.x, q.y - g.y) ? a : q),
+          null,
+        ),
+        dx = p.x - g.x,
         dy = p.y - g.y,
         d = Math.hypot(dx, dy) || 1;
-      if (d > AWAY) {
-        Object.assign(g, this.place(), { age: 0, aims: false });
-        this.events.push({ t: g.boss ? 'boss' : 'spawn', x: g.x, y: g.y });
+      if (g.type === 'bush' && d > BUSH.sleep) {
+        Object.assign(g, { asleep: true, age: 0, aims: false, hp: tough(this.t) + TYPES.bush.hp });
         continue;
       }
       g.near = d < 46;
       // whoever is close to the sprout fights it instead of the hero
       const near = pet && !g.boss ? Math.hypot(pet.x - g.x, pet.y - g.y) : Infinity,
         bait = near < d && near < POWER.plant.bait;
-      if ((bait ? near > 7 : d > (g.type === 'tomato' ? TOMATO.stay : 7)) && !g.aims) {
-        const to = bait ? pet : this.way(g, sheds),
+      if (
+        (bait ? near > 7 : d > ({ tomato: TOMATO.stay, bush: BUSH.stay }[g.type] ?? (g.boss === 'troll' ? 40 : 7))) &&
+        !g.aims
+      ) {
+        const to = bait ? pet : sheds ? this.way(g, sheds) : this.path(g),
           ax = to.x - g.x,
           ay = to.y - g.y,
           q = Math.hypot(ax, ay) || 1;
         g.x += (ax / q) * g.v * dt;
         g.y += (ay / q) * g.v * dt;
+        g.to = { x: ax, y: ay };
       }
       g.x += g.kx * dt;
       g.y += g.ky * dt;
@@ -905,7 +1392,7 @@ export class Core {
           g.x += q ? (ax / q) * f : f;
           g.y += q ? (ay / q) * f : 0;
         }
-        this.keepIn(g, 9);
+        this.keepIn(g, this.map.paths ? 7 : 9); // they have to fit through the door
         continue;
       }
       // everybody makes room for the boss
@@ -1309,23 +1796,27 @@ export class Core {
       });
     }
     this.arrows = this.arrows.filter(
-      (m) => m.hits > 0 && m.far > 0 && m.x > 0 && m.x < FW && m.y > AREA.t - 20 && m.y < FH,
+      (m) => m.hits > 0 && m.far > 0 && m.x > 0 && m.x < this.map.w && m.y > this.map.area.t - 20 && m.y < this.map.h,
     );
   }
   hugs(dt) {
     const p = this.p;
     p.safe = Math.max(0, p.safe - dt);
     if (p.safe) return;
-    if (!this.gobs.some((g) => g.age >= RISE && Math.hypot(g.x - p.x, g.y - p.y) - g.r < 11)) return;
+    // a bush only hurts with the sticks
+    if (!this.gobs.some((g) => g.age >= RISE && g.type !== 'bush' && Math.hypot(g.x - p.x, g.y - p.y) - g.r < 11))
+      return;
     this.hurt('hug');
   }
   hurt(by, n = 1) {
     const p = this.p;
     p.hp = Math.max(0, p.hp - n);
     p.safe = SAFE + this.skills.tough * 0.3;
-    this.events.push({ t: 'hug', by });
-    if (this.hold?.got) {
-      this.hold.got = 0;
+    const who = this.heroes.indexOf(this.me),
+      { hold } = this;
+    this.events.push({ t: 'hug', from: by, by: who });
+    if (hold?.got && (this.heroes.length < 2 || Math.hypot(p.x - hold.x, p.y - hold.y) < HOLD.r)) {
+      hold.got = 0;
       this.events.push({ t: 'restart' });
     }
     // the hero shakes them off
@@ -1337,9 +1828,22 @@ export class Core {
       g.kx = (dx / d) * 190;
       g.ky = (dy / d) * 190;
     }
-    if (p.hp <= 0) {
-      this.state = 'lost';
-      this.events.push({ t: 'lost', by });
+    if (p.hp > 0) return;
+    if (this.up.length) {
+      Object.assign(p, { help: 0, dash: 0, glide: 0, moving: false });
+      this.events.push({ t: 'fallen', by: who });
+      return;
     }
+    this.state = 'lost';
+    this.events.push({ t: 'lost', from: by, by: who });
   }
 }
+for (const k of OWN)
+  Object.defineProperty(Core.prototype, k, {
+    get() {
+      return this.me[k];
+    },
+    set(v) {
+      this.me[k] = v;
+    },
+  });

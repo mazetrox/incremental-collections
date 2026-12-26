@@ -1,5 +1,5 @@
 // All pictures are drawn here by code, pixel by pixel, once at the start.
-import { rng, TILE, FW, FH, FIELDS } from './core.js';
+import { rng, TILE } from './core.js';
 export const mk = (w, h, f) => {
   const c = document.createElement('canvas');
   c.width = w;
@@ -558,7 +558,107 @@ const bossOf = (skin, cloth, bigger) => {
   const walk = all(goblinIn(skin, cloth, false), bigger);
   return { walk, hug: all(goblinIn(skin, cloth, true), bigger), hurt: all(walk, white) };
 };
+// ---------- the troll: grey and green, with tusks, a fur and very big fists ----------
+const trollIn = (pose) =>
+  walker((side, f) =>
+    outline(
+      mk(38, 38, (x) => {
+        const [a, b, c, hi] = ['#7f9a78', '#58735c', '#3a4f44', '#a8c090'],
+          y = f % 2 ? 1 : 2,
+          s = side === 'right',
+          back = side === 'up',
+          l = f === 1 ? 2 : 0,
+          r = f === 3 ? 2 : 0,
+          up = pose === 'lift',
+          loud = pose === 'growl';
+        // legs, short and wide
+        B(x, b, 11 + (s ? l - r : 0), 31 - (s ? 0 : l), 6, 5);
+        B(x, c, 21 - (s ? l - r : 0), 31 - (s ? 0 : r), 6, 5);
+        B(x, hi, 11 + (s ? l - r : 0), 35 - (s ? 0 : l), 2, 1);
+        // the arm behind
+        if (s) {
+          B(x, b, 9, y + 15, 5, 10);
+          B(x, c, 8, y + 23, 7, 6);
+        }
+        // body with a fur over the shoulder
+        B(x, a, 9, y + 13, 20, 16);
+        B(x, a, 8, y + 16, 22, 11);
+        B(x, b, 23, y + 14, 6, 15);
+        B(x, hi, 11, y + 20, 8, 6);
+        B(x, '#7a4a30', 8, y + 24, 22, 7);
+        B(x, '#54301f', 20, y + 24, 10, 7);
+        for (let i = 0; i < 6; i++) B(x, '#7a4a30', 8 + i * 4, y + 31, 2, 1);
+        B(x, '#a8703c', 9, y + 24, 20, 1);
+        // head: low between the shoulders
+        const h = loud ? y - 1 : y + 1;
+        B(x, a, 10, h + 3, 18, 13);
+        B(x, a, 12, h + 1, 14, 3);
+        B(x, b, 23, h + 3, 5, 13);
+        B(x, hi, 13, h + 2, 8, 1);
+        // ears
+        if (!s) {
+          B(x, a, 6, h + 6, 5, 4);
+          B(x, b, 27, h + 6, 5, 4);
+          B(x, '#c86468', 7, h + 7, 3, 2);
+          B(x, '#a04c58', 28, h + 7, 3, 2);
+        } else {
+          B(x, b, 9, h + 6, 5, 4);
+          B(x, '#a04c58', 10, h + 7, 3, 2);
+        }
+        // wild hair
+        for (let i = 0; i < 5; i++) B(x, i % 2 ? '#8c3c28' : '#b8502c', 12 + i * 3, h - 1 - (i % 2), 3, 4);
+        if (back) B(x, '#8c3c28', 12, h + 2, 14, 7);
+        else {
+          const o = s ? 5 : 0;
+          // angry eyes under a heavy brow
+          B(x, '#ffe054', 13 + o, h + 7, 4, 2);
+          B(x, '#ffe054', 21 + (s ? 3 : 0), h + 7, 4, 2);
+          B(x, '#a81828', 15 + o, h + 7, 2, 2);
+          B(x, '#a81828', 21 + (s ? 5 : 0), h + 7, 2, 2);
+          B(x, c, 12 + o, h + 5, 6, 2);
+          B(x, c, 20 + (s ? 3 : 0), h + 5, 6, 2);
+          B(x, c, 17 + o, h + 6, 4, 2);
+          // nose, mouth and tusks
+          B(x, b, 17 + o, h + 9, 4, 3);
+          B(x, '#401428', 13 + o, h + 12, s ? 10 : 12, loud ? 7 : 3);
+          if (loud) B(x, '#c84058', 15 + o, h + 16, s ? 6 : 8, 2);
+          B(x, '#fff6d8', 13 + o, h + (loud ? 11 : 9), 2, 4);
+          B(x, '#fff6d8', (s ? 21 : 23) + (s ? o - 4 : 0), h + (loud ? 11 : 9), 2, 4);
+        }
+        // arms and fists
+        const fist = (i, j) => {
+          B(x, a, i, j, 8, 7);
+          B(x, hi, i + 1, j, 5, 1);
+          B(x, c, i + 1, j + 5, 1, 2);
+          B(x, c, i + 3, j + 5, 1, 2);
+          B(x, c, i + 5, j + 5, 1, 2);
+        };
+        if (up) {
+          B(x, a, s ? 24 : 3, y + 5, 5, 12);
+          fist(s ? 25 : 1, y - 1);
+          if (!s) {
+            B(x, b, 30, y + 5, 5, 12);
+            fist(29, y - 1);
+          }
+        } else if (s) {
+          B(x, a, 17, y + 16, 6, 9);
+          fist(17 + (f % 2) * 2, y + 23);
+        } else {
+          B(x, a, 4, y + 15, 6, 10);
+          fist(2, y + 23 - (f === 1 ? 2 : 0));
+          B(x, b, 28, y + 15, 6, 10);
+          fist(28, y + 23 - (f === 3 ? 2 : 0));
+        }
+      }),
+      '#1c2624',
+    ),
+  );
+const troll = (() => {
+  const walk = all(trollIn('walk'), double);
+  return { walk, lift: all(trollIn('lift'), double), growl: all(trollIn('growl'), double), hurt: all(walk, white) };
+})();
 export const boss = {
+  troll,
   red: bossOf(['#f0583c', '#b82c34', '#78182c'], ['#5c4048', '#3c2834'], double),
   purple: bossOf(['#b04ce0', '#7a2cb0', '#481a78'], ['#e8b83c', '#a8742c'], triple),
 };
@@ -1100,7 +1200,344 @@ const shed = outline(
 );
 const three = (draw, from) => [0, 1, 2].map((i) => draw(from + i));
 // torches have three frames; trees and bushes three looks
-export const prop = { scarecrow: [scarecrow], torch, tree: three(tree, 40), bush: three(bush, 60), shed: [shed] };
+// ---------- the farm house and its garden ----------
+const trees = three(tree, 40);
+const apple = trees.map((c, k) =>
+  mk(c.width, c.height, (x) => {
+    const r = rng(k + 5);
+    x.drawImage(c, 0, 0);
+    for (let i = 0; i < 13; i++) {
+      const a = i * 2.4,
+        d = Math.sqrt((i + 0.6) / 13),
+        p = 28 + Math.cos(a) * 19 * d + r() * 2,
+        q = 24 + Math.sin(a) * 15 * d + r() * 2;
+      B(x, '#6a1424', p, q, 5, 5);
+      B(x, '#e83a34', p, q, 4, 4);
+      B(x, '#ffb0a0', p + 1, q + 1);
+      B(x, '#54301f', p + 2, q - 1);
+    }
+  }),
+);
+const berry = ['#c02858', '#4858d0'].map((dark, k) =>
+  mk(36, 30, (x) => {
+    const r = rng(k + 90);
+    x.drawImage(bush(63 + k * 3), 0, 0);
+    for (let i = 0; i < 17; i++) {
+      const a = i * 2.4,
+        d = Math.sqrt((i + 0.5) / 17),
+        p = 16 + Math.cos(a) * 11 * d + r(),
+        q = 14 + Math.sin(a) * 7 * d + r();
+      B(x, LINE, p, q, 4, 4);
+      B(x, dark, p, q, 3, 3);
+      B(x, k ? '#a8b8ff' : '#ff90a8', p, q);
+    }
+  }),
+);
+// The house from outside. The door is open: one looks through it at the floor
+const HOUSE = { w: 208, over: 10, wall: 38, roof: 136 };
+const house = mk(HOUSE.w + HOUSE.over * 2, HOUSE.roof + HOUSE.wall + 16, (x) => {
+  const { w, over: o, wall, roof } = HOUSE,
+    W = w + o * 2,
+    top = 14,
+    foot = top + roof;
+  // front wall
+  B(x, LINE, o - 1, foot - 6, w + 2, wall + 8);
+  for (let j = 0; j < 6; j++) {
+    B(x, '#e8d0a0', o, foot - 4 + j * 7, w, 6);
+    B(x, '#f8e8c4', o, foot - 4 + j * 7, w, 2);
+    B(x, '#b89464', o, foot + 2 + j * 7, w, 1);
+  }
+  B(x, '#8c7464', o, foot + wall - 4, w, 5);
+  B(x, '#b0988a', o, foot + wall - 4, w, 1);
+  for (let i = 0; i < w; i += 13) B(x, '#6a5448', o + i, foot + wall - 4, 1, 5);
+  for (const i of [0, w - 5]) {
+    B(x, '#94552f', o + i, foot - 4, 5, wall + 5);
+    B(x, '#c8844a', o + i, foot - 4, 2, wall + 5);
+  }
+  // windows with flowers
+  for (const i of [24, 164 - 14]) {
+    const a = o + i;
+    B(x, LINE, a - 1, foot + 4, 36, 22);
+    B(x, '#fff6e0', a, foot + 5, 34, 20);
+    B(x, '#7cc4dc', a + 3, foot + 8, 28, 14);
+    B(x, '#c8f0f4', a + 5, foot + 9, 6, 5);
+    B(x, '#c8f0f4', a + 20, foot + 9, 5, 4);
+    B(x, '#fff6e0', a + 16, foot + 7, 2, 16);
+    B(x, '#fff6e0', a + 2, foot + 14, 30, 1);
+    for (const s of [-7, 35]) {
+      B(x, LINE, a + s - 1, foot + 4, 8, 22);
+      B(x, '#4a8a70', a + s, foot + 5, 6, 20);
+      for (let j = 0; j < 5; j++) B(x, '#78b898', a + s + 1, foot + 7 + j * 4, 4, 1);
+    }
+    B(x, LINE, a - 1, foot + 25, 36, 7);
+    B(x, '#94552f', a, foot + 26, 34, 5);
+    for (let k = 0; k < 9; k++) {
+      B(x, '#4ca044', a + 1 + k * 4, foot + 23, 3, 4);
+      B(x, ['#f85868', '#ffe054', '#fff2f0'][k % 3], a + 1 + k * 4, foot + 21 + (k % 2), 3, 3);
+    }
+  }
+  // the door
+  const d = o + 80;
+  B(x, LINE, d - 6, foot - 1, 60, wall + 2);
+  B(x, '#94552f', d - 5, foot, 58, wall + 1);
+  B(x, '#c8844a', d - 5, foot, 58, 2);
+  x.clearRect(d, foot + 5, 48, wall);
+  B(x, 'rgba(40,16,20,.45)', d, foot + 5, 48, 8);
+  // the open door leaf
+  B(x, LINE, d - 1, foot + 5, 8, wall - 4);
+  B(x, '#4a8a70', d, foot + 6, 6, wall - 6);
+  B(x, '#78b898', d + 1, foot + 8, 2, wall - 12);
+  B(x, '#ffd45c', d + 4, foot + 20, 2, 2);
+  // the roof
+  B(x, LINE, 0, top - 1, W, roof + 2);
+  for (let j = 0; j < 17; j++) {
+    const y = top + j * 8,
+      back = j < 5; // behind the top edge it is darker
+    for (let i = -1; i < W / 11; i++) {
+      const a = Math.max(1, i * 11 + (j % 2) * 5),
+        e = Math.min(W - 1, i * 11 + (j % 2) * 5 + 10);
+      if (e <= a) continue;
+      const n = (i * 7 + j * 3 + 20) % 4;
+      B(
+        x,
+        back ? ['#8c3434', '#943a36', '#883034', '#903638'][n] : ['#d8603c', '#c44c38', '#cc5438', '#d05a3a'][n],
+        a,
+        y,
+        e - a,
+        7,
+      );
+      B(x, back ? '#ac4c40' : '#f08850', a, y, e - a, 1);
+    }
+  }
+  B(x, LINE, 0, top + 39, W, 6);
+  B(x, '#f0a068', 1, top + 40, W - 2, 3);
+  B(x, 'rgba(60,20,30,.35)', 1, top + roof - 3, W - 2, 3);
+  // a small window in the roof
+  const q = W / 2 - 17;
+  B(x, LINE, q - 5, top + 66, 44, 7);
+  B(x, '#e07048', q - 4, top + 67, 42, 4);
+  B(x, LINE, q - 1, top + 72, 36, 27);
+  B(x, '#f8e8c4', q, top + 72, 34, 26);
+  B(x, LINE, q + 7, top + 76, 20, 17);
+  B(x, '#ffe07c', q + 8, top + 77, 18, 15);
+  B(x, '#fff6c8', q + 9, top + 78, 6, 5);
+  B(x, '#94552f', q + 16, top + 77, 2, 15);
+  B(x, '#94552f', q + 8, top + 84, 18, 1);
+  // the chimney
+  B(x, LINE, 45, 0, 24, 40);
+  for (let j = 0; j < 7; j++)
+    for (let i = 0; i < 3; i++) B(x, (i + j) % 2 ? '#a8988c' : '#94847c', 46 + i * 7.4, 6 + j * 5, 7, 4);
+  B(x, '#c8b8a8', 44, 1, 26, 5);
+  B(x, LINE, 48, 2, 18, 2);
+});
+const bed = outline(
+  mk(28, 42, (x) => {
+    B(x, '#94552f', 2, 4, 24, 10);
+    B(x, '#c8844a', 2, 4, 24, 3);
+    B(x, '#fff6e8', 3, 11, 22, 24);
+    B(x, '#d8ccc0', 3, 18, 22, 1);
+    B(x, '#ffffff', 6, 12, 16, 6);
+    B(x, '#4c78c0', 3, 20, 22, 15);
+    for (let j = 0; j < 3; j++)
+      for (let i = 0; i < 5; i++) if ((i + j) % 2) B(x, '#88b0e8', 4 + i * 4, 21 + j * 5, 4, 4);
+    B(x, '#94552f', 2, 34, 24, 5);
+    B(x, '#c8844a', 2, 34, 24, 1);
+  }),
+);
+const fire = [0, 1, 2].map((f) =>
+  outline(
+    mk(46, 46, (x) => {
+      for (let j = 0; j < 8; j++)
+        for (let i = 0; i < 6; i++)
+          B(x, (i * 3 + j) % 3 ? '#94847c' : '#aca094', 2 + i * 7 + (j % 2 ? 0 : 1), 3 + j * 5, 6, 4);
+      B(x, '#6a5a54', 1, 6, 44, 1);
+      B(x, '#94552f', 0, 6, 46, 4);
+      B(x, '#c8844a', 0, 6, 46, 1);
+      // things on the shelf
+      B(x, '#4c78c0', 6, 1, 4, 5);
+      B(x, '#e8b83c', 34, 2, 5, 4);
+      B(x, '#2a1418', 10, 18, 26, 25);
+      B(x, '#2a1418', 13, 16, 20, 2);
+      B(x, '#7a4426', 14, 38, 18, 4);
+      B(x, '#e8602c', 14 + f, 29 - f, 16 - f, 10 + f);
+      B(x, '#e8602c', 18 + ((f * 3) % 7), 24, 5, 8);
+      B(x, '#ffb03c', 17 + f, 32, 10, 7);
+      B(x, '#fff0a0', 20 + (f % 2) * 2, 35, 5, 4);
+    }),
+  ),
+);
+const shelf = outline(
+  mk(42, 44, (x) => {
+    B(x, '#7a4426', 2, 3, 38, 38);
+    B(x, '#c8844a', 2, 3, 38, 2);
+    const C = ['#d8483c', '#4c78c0', '#4a8a70', '#e8b83c', '#9a5cb0'],
+      r = rng(8);
+    for (let j = 0; j < 3; j++) {
+      B(x, '#3c2018', 4, 6 + j * 12, 34, 10);
+      for (let i = 0; i < 34;) {
+        const w = 2 + ((r() * 3) | 0),
+          h = 6 + ((r() * 3) | 0);
+        if (i + w > 34) break;
+        if (r() < 0.86) {
+          B(x, C[(r() * 5) | 0], 4 + i, 16 + j * 12 - h, w, h);
+          B(x, 'rgba(255,255,255,.35)', 4 + i, 16 + j * 12 - h, 1, h);
+        }
+        i += w;
+      }
+      B(x, '#c8844a', 3, 16 + j * 12, 36, 1);
+    }
+  }),
+);
+const table = outline(
+  mk(48, 34, (x) => {
+    // a chair on each side
+    for (const i of [2, 38]) {
+      B(x, '#94552f', i, 10, 8, 16);
+      B(x, '#d8483c', i + 1, 16, 6, 5);
+      B(x, '#7a4426', i, 26, 2, 5);
+      B(x, '#7a4426', i + 6, 26, 2, 5);
+    }
+    B(x, '#7a4426', 13, 20, 3, 12);
+    B(x, '#7a4426', 32, 20, 3, 12);
+    B(x, '#c8844a', 10, 8, 28, 14);
+    B(x, '#ecb068', 10, 8, 28, 2);
+    B(x, '#94552f', 10, 21, 28, 2);
+    // bread, a jug
+    B(x, '#a8602c', 14, 11, 10, 6);
+    B(x, '#e0a050', 15, 10, 8, 4);
+    B(x, '#4c78c0', 29, 6, 6, 9);
+    B(x, '#a8c8f0', 30, 7, 2, 5);
+  }),
+);
+// The tower. The sails turn in front of it
+const mill = outline(
+  mk(56, 88, (x) => {
+    for (let j = 0; j < 56; j++) {
+      const w = 26 + Math.floor(j * 0.24);
+      B(x, j % 7 === 6 ? '#b8a088' : '#f0e0c4', 28 - w / 2, 28 + j, w, 1);
+      B(x, j % 7 === 6 ? '#987c68' : '#ccb498', 28 + w / 2 - 9, 28 + j, 9, 1);
+    }
+    B(x, '#8c7464', 7, 80, 42, 5);
+    B(x, '#b0988a', 7, 80, 42, 1);
+    // cap
+    for (let j = 0; j < 20; j++) {
+      const w = 8 + j * 1.5;
+      B(x, j % 5 === 4 ? '#983838' : '#c84c3c', 28 - w / 2, 9 + j, w, 1);
+      B(x, '#f08850', 28 - w / 2, 9 + j, 3, 1);
+    }
+    B(x, '#7a2c30', 12, 28, 32, 2);
+    // door and window
+    B(x, LINE, 20, 64, 16, 21);
+    B(x, '#7a4426', 22, 66, 12, 19);
+    B(x, '#a86438', 23, 67, 4, 17);
+    B(x, '#ffd45c', 31, 75, 2, 2);
+    B(x, LINE, 23, 46, 10, 11);
+    B(x, '#ffe07c', 24, 47, 8, 9);
+    B(x, '#94552f', 27, 47, 1, 9);
+  }),
+);
+export const sails = outline(
+  mk(83, 83, (x) => {
+    for (const [a, b] of [
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+      [0, -1],
+    ]) {
+      x.setTransform(a, b, -b, a, 41, 41);
+      B(x, '#7a4426', -1, -39, 3, 38);
+      B(x, '#fff6e0', 2, -38, 9, 28);
+      B(x, '#e0c8a0', 2, -38, 9, 1);
+      for (let j = 0; j < 6; j++) B(x, '#c09468', 2, -34 + j * 5, 9, 1);
+      B(x, '#c09468', 6, -38, 1, 28);
+    }
+    B(x, '#54301f', -3, -3, 7, 7);
+    B(x, '#c8844a', -2, -2, 4, 4);
+    x.resetTransform();
+  }),
+);
+// a chair of cloth that hangs from a stand and swings a little
+const swing = [0, 1, 2, 1, 0, -1, -2, -1].map((s) =>
+  outline(
+    mk(56, 54, (x) => {
+      B(x, '#94552f', 8, 47, 40, 4);
+      B(x, '#c8844a', 8, 47, 40, 1);
+      for (let j = 0; j < 42; j++) {
+        const a = Math.sqrt(Math.max(0, 1 - ((42 - j) / 42) ** 2)) * 0;
+        B(x, '#94552f', 9 - a, 6 + j, 4, 1);
+        B(x, '#c8844a', 9 - a, 6 + j, 1, 1);
+      }
+      B(x, '#94552f', 9, 4, 24, 4);
+      B(x, '#c8844a', 9, 4, 24, 1);
+      for (let i = 0; i < 8; i++) B(x, '#94552f', 12 + i, 15 - i, 2, 2);
+      // ropes
+      for (let j = 0; j < 16; j++) {
+        B(x, '#f0dcb0', 30 - j * 0.65 + (s * j) / 14, 8 + j);
+        B(x, '#f0dcb0', 30 + j * 0.75 + (s * j) / 14, 8 + j);
+      }
+      // the cloth with stripes, deep in the middle
+      for (let i = 0; i < 24; i++) {
+        const deep = Math.round(Math.sin(((i + 1) / 25) * Math.PI) * 16);
+        B(x, ['#e8503c', '#fff2dc', '#3c90a8', '#fff2dc'][(i >> 1) % 4], 19 + s + i, 23, 1, 4 + deep);
+      }
+      for (let i = 0; i < 20; i++)
+        B(x, 'rgba(60,20,30,.28)', 21 + s + i, 25, 1, Math.sin(((i + 1) / 21) * Math.PI) * 8);
+      B(x, '#ffe054', 25 + s, 25, 9, 5);
+      B(x, '#fff6c0', 25 + s, 25, 9, 1);
+      B(x, '#f0dcb0', 19 + s, 23, 24, 1);
+    }),
+  ),
+);
+// the rail of a bridge
+const rail = outline(
+  mk(88, 18, (x) => {
+    B(x, '#b8743c', 2, 5, 84, 3);
+    B(x, '#e0a058', 2, 5, 84, 1);
+    B(x, '#b8743c', 2, 11, 84, 2);
+    for (let i = 0; i < 6; i++) {
+      B(x, '#94552f', 2 + i * 16, 2, 4, 15);
+      B(x, '#d8964c', 2 + i * 16, 2, 2, 14);
+    }
+  }),
+);
+const pickets = {};
+// a white garden fence of any size
+export const picket = (w, h) =>
+  (pickets[w + ' ' + h] ||= outline(
+    mk(Math.round(w) + 6, Math.round(h) + 18, (x) => {
+      if (w > h) {
+        B(x, '#d8ccc0', 2, 9, w, 2);
+        B(x, '#d8ccc0', 2, 15, w, 2);
+        for (let i = 0; i <= w - 4; i += 8) {
+          B(x, '#fffaf0', 2 + i, 5, 4, 15);
+          B(x, '#fffaf0', 3 + i, 4, 2, 1);
+          B(x, '#c8b8b0', 5 + i, 6, 1, 14);
+        }
+      } else
+        for (let j = 0; j <= h - 4; j += 10) {
+          B(x, '#d8ccc0', 4, 6 + j, 2, 10);
+          B(x, '#fffaf0', 2, 2 + j, 5, 13);
+          B(x, '#c8b8b0', 6, 3 + j, 1, 12);
+        }
+    }),
+  ));
+export const prop = {
+  scarecrow: [scarecrow],
+  torch,
+  tree: trees,
+  bush: three(bush, 60),
+  shed: [shed],
+  apple,
+  berry,
+  house: [house],
+  bed: [bed],
+  fire,
+  shelf: [shelf],
+  table: [table],
+  mill: [mill],
+  swing,
+  rail: [rail],
+};
 
 // ---------- crops ----------
 const cabbage = (r) =>
@@ -1179,7 +1616,7 @@ const noise = (seed) => {
     return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v;
   };
 };
-function fence(x, y) {
+function fence(x, y, FW) {
   B(x, 'rgba(70,30,20,.3)', 0, y + 17, FW, 3);
   for (const j of [4, 10]) {
     B(x, LINE, 0, y + j - 1, FW, 5);
@@ -1231,7 +1668,125 @@ function cabin(x, a, b) {
     B(x, '#ecb068', a + q + 3, b + 43, 16, 1);
   }
 }
-export function farm() {
+// what lies on the ground: the rooms of the house, flower beds, water lilies, and the bridges
+function home(x, house, garden, pond, river) {
+  const T = TILE,
+    r = rng(77),
+    a = house.x - house.w / 2,
+    b = house.y - house.h / 2,
+    { w, h } = house;
+  B(x, LINE, a - 1, b - 13, w + 2, h + 14);
+  // floor of wood
+  for (let j = 0; j < (h - T) / 8; j++) {
+    B(x, '#c08850', a + T, b + T + j * 8, w - T * 2, 8);
+    B(x, '#d8a468', a + T, b + T + j * 8, w - T * 2, 1);
+    B(x, '#94603a', a + T, b + T + j * 8 + 7, w - T * 2, 1);
+    for (let i = (j % 3) * 14; i < w - T * 2; i += 42) B(x, '#94603a', a + T + i, b + T + j * 8, 1, 8);
+  }
+  // the wall in the back shows its front, of the others we see the top
+  B(x, '#7a4426', a, b - 12, w, 6);
+  B(x, '#e8d0a0', a + T, b - 6, w - T * 2, 22);
+  for (let i = 0; i < w - T * 2; i += 8) B(x, '#d8bc88', a + T + i, b - 6, 3, 22);
+  B(x, '#94552f', a + T, b + 13, w - T * 2, 3);
+  for (const i of [0, w - T]) {
+    B(x, '#7a4426', a + i, b - 12, T, h + 12);
+    B(x, '#94552f', a + i + 2, b - 10, T - 4, h + 8);
+  }
+  for (const [i, l] of [
+    [0, 80],
+    [128, 80],
+  ]) {
+    B(x, '#7a4426', a + i, b + h - T, l, T);
+    B(x, '#94552f', a + i + 2, b + h - T + 2, l - 4, T - 6);
+  }
+  B(x, '#a8703c', a + 80, b + h - T, 48, T);
+  // a picture and a round rug
+  B(x, LINE, a + 48, b - 3, 18, 13);
+  B(x, '#e8b83c', a + 49, b - 2, 16, 11);
+  B(x, '#7cc4dc', a + 51, b, 12, 4);
+  B(x, '#4ca044', a + 51, b + 4, 12, 3);
+  for (const [k, c] of [
+    [27, '#7a2c38'],
+    [25, '#d8483c'],
+    [20, '#ffe0a0'],
+    [16, '#d8483c'],
+    [8, '#ffe0a0'],
+  ])
+    for (let j = -k; j <= k; j++) {
+      const q = Math.sqrt(k * k - j * j) * 1.35;
+      B(x, c, house.x - q, house.y + 12 + j * 0.62, q * 2, 1);
+    }
+  B(x, 'rgba(255,170,70,.16)', house.x - 34, b + T, 68, 34);
+  // steps in front of the door
+  B(x, LINE, a + 76, b + h, 56, 9);
+  B(x, '#b0988a', a + 77, b + h, 54, 4);
+  B(x, '#8c7464', a + 77, b + h + 4, 54, 4);
+  // flower beds along the house
+  for (const i of [2, 134])
+    for (let k = 0; k < 14; k++) {
+      const p = a + i + k * 5,
+        q = b + h + 3 + (k % 2) * 3;
+      if (!k) B(x, '#7a4426', a + i, b + h + 1, 71, 11);
+      B(x, '#3f8a3c', p, q, 3, 5);
+      B(x, ['#f880a0', '#ffe054', '#fff2f0', '#e8503c'][(k * 3) % 4], p, q - 2, 3, 3);
+    }
+  // apples in the grass
+  for (let k = 0; k < 16; k++) {
+    const p = garden.x + garden.w / 2 - 20 - r() * 110,
+      q = garden.y - garden.h / 2 + 70 + r() * 135;
+    B(x, '#6a1424', p, q, 4, 4);
+    B(x, '#e83a34', p, q, 3, 3);
+    B(x, '#ffb0a0', p, q);
+  }
+  // lilies on the pond, reed and stones around it
+  for (const [i, j] of [
+    [-12, -9],
+    [9, -14],
+    [13, 7],
+    [-6, 12],
+    [-17, 4],
+  ]) {
+    const p = pond.x + i,
+      q = pond.y + j;
+    B(x, '#2f7c3c', p - 4, q - 2, 9, 5);
+    B(x, '#5cb04c', p - 3, q - 3, 7, 5);
+    B(x, '#3488bc', p, q - 3, 2, 3);
+    if (i > 0) {
+      B(x, '#f8a0c0', p - 3, q - 2, 4, 3);
+      B(x, '#fff2f0', p - 2, q - 3, 2, 2);
+    }
+  }
+  for (let k = 0; k < 15; k++) {
+    const m = k * 0.42 + 0.2,
+      p = pond.x + Math.cos(m) * (pond.r + 4),
+      q = pond.y + Math.sin(m) * (pond.r + 4);
+    if (k % 3) {
+      B(x, LINE, p - 4, q - 3, 9, 7);
+      B(x, '#a8a09c', p - 3, q - 2, 7, 5);
+      B(x, '#d0c8c0', p - 3, q - 2, 5, 1);
+    } else
+      for (let i = 0; i < 4; i++) {
+        B(x, '#3f8a3c', p - 4 + i * 3, q - 11 - (i % 2) * 3, 1, 13);
+        if (i % 2) B(x, '#7a4426', p - 5 + i * 3, q - 17, 3, 6);
+      }
+  }
+  // bridges of wood
+  for (const g of river.bridges) {
+    const l = g.x - 44,
+      t = g.y - g.h / 2;
+    B(x, LINE, l - 1, t - 1, 90, g.h + 5);
+    for (let i = 0; i < 11; i++) {
+      B(x, i % 3 ? '#b8743c' : '#a86834', l + i * 8, t, 8, g.h);
+      B(x, '#dc9c58', l + i * 8, t, 1, g.h);
+      B(x, '#6a3a24', l + i * 8 + 7, t, 1, g.h);
+      B(x, '#6a3a24', l + i * 8 + 3, t + 5, 1, 2);
+      B(x, '#6a3a24', l + i * 8 + 3, t + g.h - 8, 1, 2);
+    }
+    B(x, '#54301f', l, t + g.h, 88, 4);
+  }
+}
+// the ground of a map, with the fields and the fences
+export function ground({ w: FW, h: FH, fields, edge, glades = [], start, house, garden, pond, river }) {
   return mk(FW, FH, (x) => {
     const n = noise(7),
       r = rng(21),
@@ -1240,11 +1795,49 @@ export function farm() {
       hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)),
       SAND = ['#eab054', '#e2a448', '#f2be66'].map(hex),
       GRASS = ['#68ac3c', '#5a9c38', '#80c048'].map(hex),
-      EDGE = hex('#3f7a34');
+      EDGE = hex('#3f7a34'),
+      // under the trees it is darker
+      DEEP = ['#3f8c40', '#347a3a', '#4c9c48'].map(hex),
+      SHADE = hex('#28603a'),
+      PATH = ['#a8783c', '#9a6c36', '#b88848'].map(hex),
+      WATER = ['#3c94c8', '#3488bc', '#58acd8'].map(hex),
+      FOAM = hex('#b8ecf4'),
+      BANK = hex('#5c4030');
+    const border = edge && Array.from({ length: FH + 2 }, (_, j) => edge(j));
+    const middle = river && Array.from({ length: FH }, (_, j) => river.mid(j));
+    // how far it is to the water; below 0 it is wet
+    const shore = (i, j) => {
+      const d = river && j > 70 && j < FH - 14 ? Math.abs(i - middle[j]) - river.half : 99,
+        q = pond && Math.abs(i - pond.x) < 60 ? Math.hypot(i - pond.x, j - pond.y) - pond.r : 99;
+      if (Math.min(d, q) > 14) return 99;
+      const wob = (n(i / 9 + 60, j / 9) - 0.5) * 5;
+      return Math.min(d + wob, q + wob * 0.6);
+    };
+    // a short lawn around the house, with a way to the door and out of the garden
+    const lawn = (i, j) => {
+      if (!garden || Math.abs(i - garden.x) > garden.w / 2 + 13 || Math.abs(j - garden.y) > garden.h / 2 + 13) return 0;
+      const wob = (n(i / 14 + 20, j / 14) - 0.5) * 16,
+        a = Math.abs(i - garden.x) - garden.w / 2 + wob,
+        b = Math.abs(j - garden.y) - garden.h / 2 + wob;
+      if (Math.max(a, b) > 4) return 0;
+      const door = house.y + house.h / 2,
+        way = Math.abs(i - start.x + wob * 0.5) < 22 && j > door - 8,
+        across = Math.abs(j - door - 48 + wob * 0.5) < 13;
+      return way || across ? 2 : 1;
+    };
     const isGreen = (i, j) => {
+      const l = lawn(i, j);
+      if (l) return l === 1;
       const v = n(i / 70, j / 60) * 0.7 + n(i / 17 + 9, j / 17) * 0.22 + n(i / 4, j / 4 + 5) * 0.08,
         side = Math.max(0, 1 - Math.min(i, FW - i, j - 50, FH - j) / 60);
-      return v + side * 0.25 > 0.57;
+      return v + side * 0.25 + (edge ? Math.max(-0.05, Math.min(0.14, (i - border[j]) / 500)) : 0) > 0.57;
+    };
+    // the light places between the trees have wobbly edges too
+    const deep = (i, j) => {
+      if (!edge || lawn(i, j)) return false;
+      if (i < border[j] - 36) return false;
+      const wob = (n(i / 22 + 3, j / 22) - 0.5) * 70;
+      return i > border[j] + wob && !glades.some((g) => Math.hypot(i - g.x, (j - g.y) * 1.15) < g.r + wob * 0.8);
     };
     // every point is asked for several times, so remember the answers
     const map = new Uint8Array(FW * (FH + 2));
@@ -1254,25 +1847,40 @@ export function farm() {
       for (let i = 0; i < FW; i++) {
         const g = green(i, j),
           w = n(i / 5 + 30, j / 3),
-          set = g ? GRASS : SAND,
-          c = g && !green(i, j + 2) ? EDGE : set[w > 0.7 ? 2 : w < 0.3 ? 1 : 0],
-          k = (i + j * FW) * 4;
-        d[k] = c[0];
-        d[k + 1] = c[1];
-        d[k + 2] = c[2];
+          dark = deep(i, j),
+          set = g ? (dark ? DEEP : GRASS) : dark ? PATH : SAND,
+          c = g && !green(i, j + 2) ? (dark ? SHADE : EDGE) : set[w > 0.7 ? 2 : w < 0.3 ? 1 : 0],
+          k = (i + j * FW) * 4,
+          s = river ? shore(i, j) : 99,
+          // small waves in the water, a light line at the edge, and wet earth next to it
+          v = s < 6 ? n(i / 11 + 5, j / 3.5) : 0,
+          e = s >= 6 ? c : s > 1.5 ? BANK : s > -1.5 ? FOAM : WATER[v > 0.68 ? 2 : v < 0.36 || s > -7 ? 1 : 0];
+        d[k] = e[0];
+        d[k + 1] = e[1];
+        d[k + 2] = e[2];
         d[k + 3] = 255;
       }
     x.putImageData(im, 0, 0);
     // tufts, flowers and pebbles
-    for (let k = 0; k < 6000; k++) {
+    for (let k = 0; k < (6000 * FW * FH) / 1843200; k++) {
       const i = (r() * FW) | 0,
         j = (r() * FH) | 0;
+      if (river && shore(i, j) < 9) continue;
       if (green(i, j)) {
-        const c = r() < 0.5 ? '#94d455' : '#428634';
+        const dark = deep(i, j),
+          c = r() < 0.5 ? (dark ? '#6cb850' : '#94d455') : dark ? '#28603a' : '#428634';
         B(x, c, i, j, 1, 3);
         B(x, c, i + 2, j - 1, 1, 4);
         B(x, c, i + 4, j, 1, 3);
-        if (r() < 0.07) {
+        if (dark && r() < 0.05) {
+          // a mushroom
+          B(x, 'rgba(20,40,30,.4)', i - 1, j + 4, 6, 1);
+          B(x, '#f6e6c4', i + 1, j + 1, 2, 3);
+          B(x, '#d8483c', i - 1, j - 1, 6, 2);
+          B(x, '#d8483c', i, j - 2, 4, 1);
+          B(x, '#fff', i + 1, j - 1);
+          B(x, '#fff', i + 3, j - 2);
+        } else if (r() < 0.07) {
           const f = ['#fff2f0', '#f880a0', '#ffe054'][(r() * 3) | 0];
           B(x, f, i - 1, j - 2, 3, 1);
           B(x, f, i, j - 3, 1, 3);
@@ -1285,7 +1893,7 @@ export function farm() {
     // tilled fields. Ten pictures of every crop are enough
     const crops = {};
     for (const k in CROPS) crops[k] = Array.from({ length: 10 }, () => CROPS[k](r));
-    for (const f of FIELDS) {
+    for (const f of fields) {
       const X = f.x * TILE,
         Y = f.y * TILE,
         w = f.w * TILE,
@@ -1313,8 +1921,19 @@ export function farm() {
     B(x, '#2f6a34', 0, 0, FW, 34);
     for (let i = 0; i < FW / 34; i++)
       x.drawImage(prop.tree[(i * 5 + (i >> 2)) % 3], i * 36 - 26, -30 + ((i * 7) % 3) * 5);
-    fence(x, 58);
-    cabin(x, FW / 2 - 65, 8);
-    fence(x, FH - 22);
+    fence(x, 58, FW);
+    if (house) home(x, house, garden, pond, river);
+    else cabin(x, start.x - 65, 8);
+    fence(x, FH - 22, FW);
   });
 }
+// a stick with a sharp end, for the bushes that are not bushes
+export const stick = outline(
+  mk(24, 7, (x) => {
+    B(x, '#7a4628', 1, 2, 17, 3);
+    B(x, '#a8703c', 1, 2, 15, 1);
+    B(x, '#7a4628', 7, 1, 2, 1);
+    B(x, '#f0dcb0', 17, 2, 4, 3);
+    B(x, '#f0dcb0', 20, 3, 3, 1);
+  }),
+);

@@ -34,7 +34,7 @@ The answers are `types` and `view` in `game.json`, and the filter on the start p
 | Part                                | File                                          | Used by                          |
 | ----------------------------------- | --------------------------------------------- | -------------------------------- |
 | Volume sliders                      | `src/volume.js`                               | all games                        |
-| Music                               | `src/music.js`                                | all games                        |
+| Music                               | `src/music.js`                                | all but Farm Survivors           |
 | Graphics: Low, Medium, High         | `src/graphics.js`                             | 3D games                         |
 | Button settings                     | `src/binds.js`                                | Nyrkki, Lapio, Kirves, new games |
 | Touch controls for phones           | `src/touch.js`                                | all but The Caves and Virus Wars |

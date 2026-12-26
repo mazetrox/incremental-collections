@@ -67,7 +67,7 @@ Try to work on different games at the same time.
 | Lapio                 | `src/main.js`, `src/sim.js`, `src/world.js`, `src/ui.js`, `src/audio.js`, `src/page.html` |
 | Kite-kuningas         | `src/kite/`                                                                               |
 | Kirves                | `src/axe/`                                                                                |
-| Jone's Survivors      | `src/survivors/`                                                                          |
+| Farm Survivors        | `src/survivors/`                                                                          |
 | The Caves             | `caves/`                                                                                  |
 | Virus Wars            | `virus/index.html`                                                                        |
 | Start page            | `src/home/`                                                                               |
