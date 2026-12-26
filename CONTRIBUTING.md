@@ -67,7 +67,7 @@ Try to work on different games at the same time.
 | Lapio                 | `src/main.js`, `src/sim.js`, `src/world.js`, `src/ui.js`, `src/audio.js`, `src/page.html` |
 | Kite-kuningas         | `src/kite/`                                                                               |
 | Kirves                | `src/axe/`                                                                                |
-| Jone's Survivors      | `src/survivors/`                                                                          |
+| Farm Survivors        | `src/survivors/`                                                                          |
 | Seinäliukuja          | `src/liuku/`                                                                              |
 | The Caves             | `caves/`                                                                                  |
 | Virus Wars            | `virus/index.html`                                                                        |
@@ -80,7 +80,7 @@ Try to work on different games at the same time.
 
 - `src/binds.js`, `src/music.js`, `src/volume.js`, `src/graphics.js` and `src/touch.js` are used by several games.
 - `src/shared/` is used by every game made with `/new-game`.
-- `src/shared/leaderboard.js`, `ranks.js` and `names.js` are used by every game but Jone's Survivors, and by the start page and `counter/`.
+- `src/shared/leaderboard.js`, `ranks.js` and `names.js` are used by every game but Farm Survivors, and by the start page and `counter/`.
 - `src/world.js` and `src/sim.js` belong to Lapio, but Nyrkki uses a few parts of them.
 
 ## So we do not clash

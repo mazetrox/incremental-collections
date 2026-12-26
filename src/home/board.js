@@ -3,7 +3,7 @@ import { clean as cleanJones, best as bestJones } from '../survivors/online.js';
 import { showList, top } from '../shared/leaderboard.js';
 import { clock, honest, RANKS } from '../shared/ranks.js';
 
-// Jone's Survivors has a list of its own in Firebase, one for every version. tools/build.mjs reads these from the game
+// Farm Survivors has a list of its own in Firebase, one for every version. tools/build.mjs reads these from the game
 /* global JONES */
 async function jones(limit) {
   const r = await fetch(

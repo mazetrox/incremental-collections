@@ -3,6 +3,16 @@ rules_version = '2';
 // Firestore Database, Rules, Publish. Keep the numbers the same as in online.js.
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Two players who look for each other leave a note under a secret code, and delete it when they are connected.
+    // Nobody can list the notes, and after 10 minutes nobody can read them
+    match /rooms/{id} {
+      allow get: if resource == null || resource.data.at > request.time - duration.value(10, 'm');
+      allow create: if id.matches('[A-HJ-NP-Z2-9]{6}-[ab]')
+        && request.resource.data.keys().hasOnly(['text', 'at'])
+        && request.resource.data.text is string && request.resource.data.text.size() <= 8000
+        && request.resource.data.at == request.time;
+      allow delete: if id.matches('[A-HJ-NP-Z2-9]{6}-[ab]');
+    }
     // one list for every version of the game, for example boards/0.09/scores
     match /boards/{version}/scores/{id} {
       function fits(d) {

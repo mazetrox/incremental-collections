@@ -192,13 +192,15 @@
         'Lapio Incremental': '#e3d6b4',
         'Kite-kuningas Incremental': '#ffd24a',
         'Kirves Incremental': '#a8663a',
-        "Jone's Survivors": '#8ad04a',
+        'Farm Survivors': '#8ad04a',
         'The Caves': '#2f8f88',
         'Virus Wars': '#22a950',
         Seinäliukuja: '#1d4fe0',
         'Start page or all games': '#7d8c92',
         'A new game': '#b98cff',
       };
+      // tickets from before a game got its new name
+      const RENAMED = { "Jone's Survivors": 'Farm Survivors' };
       $('bug').href = WEB + '/new?template=bug.yml';
       $('idea').href = WEB + '/new?template=idea.yml';
       for (const g in GAMES) $('game').add(new Option(g, g));
@@ -206,7 +208,8 @@
         view = 'open';
       function clean(q) {
         const tags = q.labels.map((l) => l.name),
-          pick = /^### Game\s+(.+?)\s*$/m.exec(q.body || '')?.[1],
+          said = /^### Game\s+(.+?)\s*$/m.exec(q.body || '')?.[1],
+          pick = RENAMED[said] || said,
           game =
             pick in GAMES
               ? pick

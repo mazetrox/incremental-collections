@@ -5,6 +5,7 @@ const PROJECT = 'survivors-7574e',
   DOCS = `projects/${PROJECT}/databases/(default)/documents`,
   // every version of the game has its own list, so the leaderboard starts empty after an update
   board = (version) => `${DOCS}/boards/${version}`;
+export { WEB, DOCS };
 export const PLACES = 100,
   LIMIT = 150, // a player can be in the database more than once, so ask for some more
   SHORT = 10; // rounds shorter than this are not sent
@@ -29,7 +30,7 @@ export const possible = ({ time, kills, lv, beaten }) =>
   beaten * 7200 <= time * (time + 60) &&
   // the last part is for the free levels from the golden circle, at most one every 70 seconds
   (lv - 1) * (6 + 5 * lv) <= 2 * (kills + 12 * beaten + 0.4 * time) + (time / 35) * (3 + 5 * lv);
-async function ask(what, body) {
+export async function ask(what, body) {
   const r = await fetch(`https://firestore.googleapis.com/v1/${what}?key=${WEB}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
