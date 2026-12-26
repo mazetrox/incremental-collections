@@ -1,7 +1,7 @@
 // Adverts inside Lapio: two billboards beside the hill, and an old plane that tows a banner.
 // They tell what the next hills give. The texts come from the rules in sim.js, so they stay true.
 import * as THREE from 'three';
-import { STRIKES, blastStep } from './sim.js';
+import { STRIKES, PRESTIGE, blastStep } from './sim.js';
 import { merged, box, cyl, paint } from './world.js';
 
 const W = 1024,
@@ -356,7 +356,7 @@ function dynamite(c, hill) {
   text(c, `Waiting on hill ${hill + 1}`, W / 2, 457, 98, '#fff4d6');
 }
 // Hill 10 and up: the leaderboard
-function leaders(c, hill) {
+function leaders(c, hill, prestige) {
   const g = c.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#141b3f');
   g.addColorStop(1, '#43306b');
@@ -392,27 +392,57 @@ function leaders(c, hill) {
   top(782, 142, 210, '#7d8fb0', '#ffffff', '1');
   text(c, 'HOW HIGH', 36, 82, 138, '#ffc928', { align: 'left', w: 560 });
   text(c, 'IS YOUR HILL?', 36, 214, 118, '#fff4d6', { align: 'left', w: 500 });
-  text(c, `You: hill ${hill}`, 38, 334, 90, '#8fe0ff', { align: 'left', w: 450 });
+  text(c, `You: ${prestige ? `prestige ${prestige}, ` : ''}hill ${hill}`, 38, 334, 90, '#8fe0ff', {
+    align: 'left',
+    w: 450,
+  });
   c.fillStyle = '#ffc928';
   c.fillRect(0, 404, W, 108);
   text(c, 'See the leaderboard', W / 2, 459, 94, '#141b3f');
 }
 
+// From hill 10: starting again, stronger
+function again(c, hill, prestige) {
+  rays(c, 760, 250, 20, '#4a1766', '#5c2180');
+  star(c, '#ffc928', 800, 232, 236, 5, 0.46, -Math.PI / 2);
+  star(c, '#fff0b8', 800, 232, 176, 5, 0.46, -Math.PI / 2);
+  text(c, String(prestige + 1), 800, 240, 170, '#4a1766', { w: 130 });
+  for (const [x, y, r] of [
+    [600, 60, 26],
+    [985, 80, 32],
+    [590, 372, 22],
+    [980, 372, 24],
+  ])
+    star(c, '#ffe9a8', x, y, r, 4, 0.22, 0.4);
+  text(c, 'PRESTIGE', 36, 92, 150, '#ffc928', { align: 'left', w: 560, line: '#26093a' });
+  text(c, `${PRESTIGE.money}x MONEY`, 38, 232, 128, '#fff4d6', { align: 'left', w: 520, line: '#26093a' });
+  text(c, 'for good, and you keep your skills', 40, 340, 66, '#e9c9ff', { align: 'left', w: 540 });
+  c.fillStyle = '#ffc928';
+  c.fillRect(0, 404, W, 108);
+  text(c, hill > PRESTIGE.hill ? 'Ready when you are' : `Opens after hill ${PRESTIGE.hill}`, W / 2, 459, 94, '#4a1766');
+}
+
 // Which advert is on the left and on the right, and what the banner says
-const ads = (hill) => (hill < AIR.hill ? [airAd, tooBig] : hill < NUKE.hill ? [pilots, nukeAd] : [dynamite, leaders]);
-function slogan(hill) {
-  const next = hill < AIR.hill ? AIR : hill < NUKE.hill ? NUKE : null;
-  if (!next) return hill % 2 ? 'CLIMB THE LEADERBOARD!' : `HILL ${hill + 1}: ${blastStep(hill + 1)}x DYNAMITE!`;
+const ads = (hill, high) =>
+  high < AIR.hill
+    ? [airAd, tooBig]
+    : high < NUKE.hill
+      ? [pilots, nukeAd]
+      : [hill > PRESTIGE.hill && hill % 2 ? dynamite : again, leaders];
+function slogan(hill, high) {
+  const next = high < AIR.hill ? AIR : high < NUKE.hill ? NUKE : null;
+  if (!next && hill > PRESTIGE.hill) return hill % 2 ? 'CLIMB THE LEADERBOARD!' : 'PRESTIGE IS READY!';
+  if (!next) return hill % 2 ? `PRESTIGE AFTER HILL ${PRESTIGE.hill}!` : 'CLIMB THE LEADERBOARD!';
   const name = next.name.toUpperCase();
   return next.hill - hill === 1 ? `NEXT HILL: ${name}!` : `${name} AT HILL ${next.hill}!`;
 }
-function banner(c, hill, w, h) {
+function banner(c, hill, high, w, h) {
   c.fillStyle = '#fff6dc';
   c.fillRect(0, 0, w, h);
   c.fillStyle = '#c4231b';
   c.fillRect(0, 0, w, 20);
   c.fillRect(0, h - 20, w, 20);
-  text(c, slogan(hill), w / 2, h / 2, 196, '#b81c15', { w: w - 330 });
+  text(c, slogan(hill, high), w / 2, h / 2, 196, '#b81c15', { w: w - 330 });
 }
 
 // ---------- the things in the world ----------
@@ -564,17 +594,18 @@ transformed.z+=sin(q)*far*1.1; transformed.y+=sin(position.x*.11+wave*2.3)*far*.
     this.plane.visible = false;
     scene.add(this.plane);
   }
-  draw(hill) {
+  draw({ hill, high, s: { prestige } }) {
     this.hill = hill;
-    ads(hill).forEach((ad, i) => ad(this.boards[i].c, hill));
-    banner(this.cloth.c, hill, 2048, 256);
+    this.prestige = prestige;
+    ads(hill, high).forEach((ad, i) => ad(this.boards[i].c, hill, prestige));
+    banner(this.cloth.c, hill, high, 2048, 256);
     for (const p of [...this.boards, this.cloth]) {
       p.tex.needsUpdate = true;
       this.r.initTexture(p.tex); // now, so the game does not stop for it when the plane comes
     }
   }
   update(dt, sim) {
-    if (sim.hill !== this.hill) this.draw(sim.hill);
+    if (sim.hill !== this.hill || sim.s.prestige !== this.prestige) this.draw(sim);
     if (!dt) return;
     if ((this.wait -= dt) <= 0) {
       this.wait += EVERY;

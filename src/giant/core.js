@@ -1,6 +1,8 @@
+import { withPrestige } from '../shared/ranks.js';
 // Rules only, no rendering. Your mass M (kg) is the single number; height follows from it.
 export const START = 10,
-  WORLD = 980;
+  WORLD = 980,
+  HEAVIEST = 1e13; // nobody gets heavier than this: without an end the weight became Infinity and the game stopped
 // The two rules the guide explains: one punch does .62 x your height in damage; things over 3.2 x your height do not budge.
 export const punchesFor = (size, H) => (size > H * 3.2 ? Infinity : Math.max(1, Math.ceil(size / (H * 0.62) - 1e-9))),
   weightFor = (size, tough = 1) => START * ((size * tough) / 3.2 / 0.5) ** 3;
@@ -87,7 +89,8 @@ export const POWERS = [
     req: 'fast',
     name: 'Quake punch',
     max: 2,
-    d: (n) => `Every ${n === 1 ? '4th' : '3rd'} punch hits everything around you, like a landing`,
+    top: 4,
+    d: (n) => `Every ${['4th ', '3rd ', '2nd '][n - 1] || ''}punch hits everything around you, like a landing`,
   },
   {
     id: 'runner',
@@ -102,7 +105,7 @@ export const POWERS = [
     req: 'runner',
     name: 'Bulldozer',
     max: 2,
-    d: (n) => `Sprint straight through things up to ${n === 1 ? '0.7x' : '1x'} your height`,
+    d: (n) => `Sprint straight through things up to ${+(0.4 + 0.3 * n).toFixed(1)}x${''} your height`,
   },
   {
     id: 'meteor',
@@ -117,7 +120,8 @@ export const POWERS = [
     req: 'meteor',
     name: 'Air jump',
     max: 2,
-    d: (n) => `Jump again while you are in the air${n === 1 ? '' : ', twice'}. Each one makes the landing harder`,
+    d: (n) =>
+      `Jump again while you are in the air${['', ', twice'][n - 1] ?? `, ${n} times`}. Each one makes the landing harder`,
   },
   {
     id: 'magnet',
@@ -147,7 +151,10 @@ export const POWERS = [
     req: 'skin',
     name: 'Payback',
     max: 2,
-    d: (n) => `${n === 1 ? 'Half the shells' : 'Every shell'} that hit you destroy the tank that fired`,
+    d: (n) =>
+      (n === 1 ? 'Half the shells that hit you destroy' : 'Every shell that hits you destroys') +
+      ' the tank that fired' +
+      (n > 2 ? ` and ${n - 2} more` : ''),
   },
   { id: 'lucky', branch: 'Luck', name: 'Lucky', max: 3, d: (n) => `Hard drives are ${3 ** n}x more likely` },
   {
@@ -156,17 +163,34 @@ export const POWERS = [
     req: 'lucky',
     name: 'Chain reaction',
     max: 3,
+    top: 6,
     d: (n) => `${15 * n}% of what you smash explodes and hits what is next to it`,
   },
 ];
+// Prestige lets a skill go over its max, one level each time. top = where that ends too, because more would do nothing
+export const topOf = (q) => q.top || q.max + 5,
+  maxOf = (q, over) => Math.min(topOf(q), q.max + (over?.[q.id] || 0)),
+  raised = (over) => POWERS.reduce((a, q) => a + maxOf(q, over) - q.max, 0), // how many times a max was raised
+  raisesOwed = (prestige, over) =>
+    Math.min(
+      prestige,
+      POWERS.reduce((a, q) => a + topOf(q) - q.max, 0),
+    ) - raised(over),
+  GAIN = 0.1, // more weight from everything, for each prestige
+  PRESTIGE_AT = 10, // the level that must be finished first, on either map
+  HARDER = 3; // each prestige makes every level as hard as the level this many steps up
 // Levels: bigger goal, more tanks, better hard drive odds. Big buildings grow (size) and weigh more (dense) so the map always holds enough for the goal.
 export const GOALS = [1e8, 1.5e8, 2.5e8, 4e8, 6e8, 9e8, 1.3e9, 2e9, 3e9, 4e9];
 // tough: you hit as if you were this many times smaller.
 const TOUGH = [1, 1.3, 1.6, 1.9, 2.2, 2.5, 2.7, 2.9, 3.1, 3.3];
-export const levelInfo = (mapId, level) => {
+// Levels never end. After level 10 the goal grows evenly, and what would make a level impossible (tough, size) stops.
+export const levelInfo = (mapId, level, prestige = 0) => {
+  level += HARDER * prestige;
+  if (level > GOALS.length) return endless(mapId, level);
   const goal = GOALS[level - 1],
     r = goal / GOALS[0];
   return {
+    start: START,
     goal,
     size: r ** 0.2333,
     dense: r ** 0.42,
@@ -180,16 +204,136 @@ export const levelInfo = (mapId, level) => {
     drop: MAPS[mapId].drop * 1.5 ** (level - 1),
   };
 };
+function endless(mapId, level) {
+  const last = levelInfo(mapId, GOALS.length),
+    n = level - GOALS.length,
+    some = Math.min(n, 10), // grows until level 20
+    more = Math.min(n, 50),
+    slow = more / (more + 40), // grows slower and slower, until level 60. After that only the goal grows
+    goal = Math.min(last.goal + 1e9 * n, HEAVIEST / 2),
+    size = last.size * 1.03 ** some,
+    tough = last.tough + 0.1 * some;
+  return {
+    goal,
+    start: Math.round(START * (1 + 0.7 * slow) ** 3), // as much heavier as tough grows, so the first stones still break
+    size,
+    dense: ((goal / GOALS[0]) ** 1.1199 / size ** 3) * 1.3,
+    tough: tough * (1 + 0.7 * slow),
+    tankAt: Math.max(60, Math.round(100 - 4 * n)),
+    tankV: last.tankV + 1.5 * slow,
+    lead: 0.95,
+    snack: last.snack * (1 - 0.6 * slow),
+    shell: last.shell * (1 + 1.5 * slow),
+    tanks: last.tanks + 1.5 * slow,
+    drop: Math.min(0.05, last.drop * 1.1 ** n),
+  };
+}
+const short = (n) => +n.toPrecision(3) + '';
+// 1234567 tonnes and up: 1.23 million. unit goes after the number
+export const huge = (t, unit) =>
+  t >= 1e12
+    ? short(t / 1e12) + ' trillion' + unit
+    : t >= 1e9
+      ? short(t / 1e9) + ' billion' + unit
+      : short(t / 1e6) + ' million' + unit;
 export const tonnes = (kg) =>
-  kg >= 1e9 ? kg / 1e9 + ' million tonnes' : (kg / 1000).toLocaleString('en-US') + ' tonnes';
+  kg >= 1e9 ? huge(kg / 1000, ' tonnes') : (kg / 1000).toLocaleString('en-US') + ' tonnes';
 const LATE = [
   [1e8, '100,000 tonnes', 'You weigh as much as an aircraft carrier'],
   [1e9, '1 million tonnes', 'You are heavier than any ship ever built'],
+  [1e10, '10 million tonnes', 'You are heavier than the Great Pyramid of Giza'],
+  [1e11, '100 million tonnes', 'You weigh as much as 16 Great Pyramids'],
+  [1e12, '1 billion tonnes', 'You are heavier than all people on Earth together'],
 ];
 const EAT = 14,
   TANK_S = 4;
 export const newSkills = () => Object.fromEntries(POWERS.map((q) => [q.id, 0])),
   SKILL_LEVELS = POWERS.reduce((a, q) => a + q.max, 0);
+// ---- the save. Everything that stays between runs is in here ----
+const ids = Object.keys(MAPS),
+  perMap = (make) => Object.fromEntries(ids.map((id) => [id, make(id)])),
+  whole = (v, min, max = 1e5) => Math.max(min, Math.min(max, Math.floor(v) || min)),
+  times = (d) => Object.fromEntries(Object.entries(d || {}).filter(([L, t]) => +L >= 1 && t > 0));
+export const newSave = () => ({
+  skills: newSkills(),
+  runs: {},
+  last: 'city',
+  top: perMap(() => 1), // the highest open level
+  sel: perMap(() => 1), // the level picked in the menu
+  best: perMap(() => ({})), // best times ever
+  prestige: 0,
+  over: {}, // how many levels over its max each skill may go
+  now: perMap(() => ({})), // best times in this prestige
+  raise: null, // the cards on the table after a prestige
+});
+// d: what was saved, from any version. first: { map: time }, from before there were levels
+export function readSave(d, first = {}) {
+  const p = newSave();
+  if (d && typeof d === 'object') {
+    p.prestige = whole(d.prestige, 0);
+    for (const q of POWERS) {
+      const n = whole(d.over?.[q.id], 0, topOf(q) - q.max);
+      if (n) p.over[q.id] = n;
+      p.skills[q.id] = whole(d.skills?.[q.id], 0, maxOf(q, p.over));
+    }
+    for (const id of ids) {
+      if (d.runs?.[id]?.v === 1 && (d.runs[id].prestige || 0) === p.prestige) p.runs[id] = d.runs[id];
+      p.best[id] = times(d.best?.[id]);
+      p.top[id] = whole(d.top?.[id], 1);
+      p.sel[id] = whole(d.sel?.[id], 1);
+      if (d.now) p.now[id] = times(d.now[id]);
+    }
+    if (ids.includes(d.last)) p.last = d.last;
+    if (Array.isArray(d.raise)) p.raise = d.raise;
+  }
+  for (const id of ids) {
+    if (first[id] && !p.best[id][1]) p.best[id][1] = first[id];
+    if (!d?.now && !p.prestige) p.now[id] = { ...p.best[id] }; // saves from before prestige
+    // level 10 was the last one once, so players who finished it have 11 open now
+    for (const old = p.top[id]; p.now[id][p.top[id]]; p.top[id]++) if (p.sel[id] === old) p.sel[id] = p.top[id] + 1;
+    p.sel[id] = Math.min(p.sel[id], p.top[id]);
+  }
+  return p;
+}
+export const canPrestige = (p) => ids.some((id) => p.now[id][PRESTIGE_AT] > 0);
+// Back to level 1 on every map. Skills, records and everything else stay.
+export function prestige(p) {
+  if (!canPrestige(p)) return false;
+  p.prestige++;
+  p.runs = {};
+  p.raise = null;
+  for (const id of ids) {
+    p.top[id] = p.sel[id] = 1;
+    p.now[id] = {};
+  }
+  return true;
+}
+// Three skills to choose from, the same three until one is taken. null when there is nothing to choose
+export function dealRaise(p, rand = Math.random) {
+  if (raisesOwed(p.prestige, p.over) < 1) return (p.raise = null);
+  const can = POWERS.filter((q) => maxOf(q, p.over) < topOf(q)).map((q) => q.id);
+  if (!p.raise?.length || p.raise.some((id) => !can.includes(id))) {
+    p.raise = [];
+    while (p.raise.length < 3 && can.length) p.raise.push(...can.splice(Math.floor(rand() * can.length), 1));
+  }
+  return p.raise;
+}
+export function takeRaise(p, id) {
+  if (raisesOwed(p.prestige, p.over) < 1 || !p.raise?.includes(id)) return false;
+  p.over[id] = (p.over[id] || 0) + 1;
+  p.raise = null;
+  return true;
+}
+// For the leaderboard: levels finished in this prestige, and their best times together
+export function score(p) {
+  const t = ids
+    .flatMap((id) => Object.values(p.now[id]))
+    .sort((a, b) => a - b)
+    .slice(0, 400);
+  return t.length || p.prestige
+    ? { main: withPrestige(Math.min(p.prestige, 999), t.length), extra: t.reduce((a, b) => a + b, 0) }
+    : null;
+}
 export class Core {
   snapshot() {
     const { seed, level, peak, t, stage, picks, offer, done, smashed, tanksDown, drive, p } = this;
@@ -197,6 +341,7 @@ export class Core {
       v: 1,
       seed,
       level,
+      prestige: this.prestige,
       M: this.M + this.pay.reduce((a, q) => a + q.m, 0),
       peak,
       t,
@@ -212,9 +357,10 @@ export class Core {
       dead: this.objs.flatMap((o, i) => (o.st === 2 ? [i] : [])),
     };
   }
-  static restore(mapId, d, skills) {
-    const c = new Core(mapId, { seed: d.seed, skills, level: d.level || 1 });
+  static restore(mapId, d, skills, over) {
+    const c = new Core(mapId, { seed: d.seed, skills, over, level: d.level || 1, prestige: d.prestige || 0 });
     for (const k of ['M', 'peak', 't', 'stage', 'picks', 'offer', 'done', 'smashed', 'tanksDown', 'drive']) c[k] = d[k];
+    for (const k of ['M', 'peak']) if (c[k] === null || !(c[k] <= HEAVIEST)) c[k] = HEAVIEST; // Infinity was saved as null
     c.met = c.peak >= c.lv.tankAt;
     c.p.x = d.x;
     c.p.z = d.z;
@@ -230,7 +376,10 @@ export class Core {
     return c; // skills may have changed on another map
   }
   // seed: same seed, same town, so a saved run only stores what is broken. skills: shared by every map and kept between runs.
-  constructor(mapId = 'city', { seed = Math.floor(Math.random() * 2 ** 31), skills, empty, level = 1 } = {}) {
+  constructor(
+    mapId = 'city',
+    { seed = Math.floor(Math.random() * 2 ** 31), skills, over, empty, level = 1, prestige = 0 } = {},
+  ) {
     let sd = seed;
     const rand = () => {
       sd = (sd + 0x6d2b79f5) | 0;
@@ -240,8 +389,10 @@ export class Core {
     };
     this.seed = seed;
     this.picks = 0;
-    const lv = (this.lv = levelInfo(mapId, level));
+    const lv = (this.lv = levelInfo(mapId, level, prestige));
     this.level = level;
+    this.prestige = prestige;
+    this.gain = 1 + GAIN * prestige;
     this.goal = lv.goal;
     const TYPES = (this.T = MAPS[mapId].types.map((q) => {
         const g = q.s >= 8 ? lv.size : 1;
@@ -252,7 +403,7 @@ export class Core {
     this.mapId = mapId;
     this.stages = [...MAPS[mapId].stages, ...LATE.filter((q) => q[0] < lv.goal)].map((q) => {
       if (q[0] === lv.tankAt) return [q[0], q[1], 'Tanks are coming for you'];
-      if (level === 1 || q[0] >= 1e8) return q; // level 1 has hand-written lines; tougher levels need the real numbers
+      if (level + prestige === 1 || q[0] >= 1e8) return q; // level 1 has hand-written lines; tougher levels need the real numbers
       const h = heightOf(q[0]) / lv.tough,
         b = this.T.findLast((o) => punchesFor(o.s, h) <= 4);
       return [
@@ -265,13 +416,14 @@ export class Core {
     this.drive = null; // drop = chance per smashed thing that the lost hard drive falls out, at most once per run
     this.rand = Math.random;
     this.pw = skills || newSkills();
+    this.over = over || {}; // levels over the max, from prestige
     this.booms = [];
     this.punches = 0;
     this.energy = 1;
     this.tired = false;
     this.sprinting = false;
     this.offer = null;
-    this.M = this.peak = START;
+    this.M = this.peak = lv.start;
     this.t = 0;
     this.stage = 0;
     this.done = false;
@@ -361,7 +513,7 @@ export class Core {
     return Math.min(1, this.drop * 3 ** this.pw.lucky);
   }
   open(q) {
-    return this.pw[q.id] < q.max && (!q.req || this.pw[q.req] > 0);
+    return this.pw[q.id] < maxOf(q, this.over) && (!q.req || this.pw[q.req] > 0);
   }
   deal() {
     if (this.offer) return this.offer;
@@ -391,11 +543,10 @@ export class Core {
     this.smashed++;
     this.combo++;
     this.comboT = 1.6;
-    const m =
-        Math.min(EAT * (o.s >= 5 ? this.lv.dense : 1) * o.s ** 3, this.M * 0.22) *
-          (o.tank ? 0 : 1) *
-          (1 + 0.25 * this.pw.feast) +
-        (o.tank ? this.M * this.lv.snack * (1 + 0.25 * this.pw.feast) : 0),
+    const more = (1 + 0.25 * this.pw.feast) * this.gain,
+      m =
+        Math.min(EAT * (o.s >= 5 ? this.lv.dense : 1) * o.s ** 3, this.M * 0.22) * (o.tank ? 0 : 1) * more +
+        (o.tank ? this.M * this.lv.snack * more : 0),
       q = o.s / this.H,
       n = q < 0.12 ? 2 : Math.min(16, 4 + Math.round(q * 9));
     if (o.tank) this.tanksDown++;
@@ -655,7 +806,8 @@ export class Core {
         this.pay.pop();
       }
     }
-    this.peak = Math.max(this.peak, this.M);
+    this.M = Math.min(this.M, HEAVIEST);
+    this.peak = Math.min(HEAVIEST, Math.max(this.peak, this.M));
     if (this.stage < this.stages.length && this.M >= this.stages[this.stage][0])
       this.ev.push({ t: 'stage', i: this.stage++ });
     if (!this.done && this.M >= this.goal) {
@@ -752,7 +904,13 @@ export class Core {
         const l = this.M * this.lv.shell * 0.5 ** this.pw.skin;
         this.M = Math.max(this.peak * 0.5, this.M - l);
         this.ev.push({ t: 'ouch', x: b.x, y: b.y, z: b.z, m: l });
-        if (b.k && this.pw.payback && this.rand() < 0.5 * this.pw.payback) this.kill(b.k);
+        if (b.k && this.pw.payback && this.rand() < 0.5 * this.pw.payback) {
+          this.kill(b.k);
+          for (let n = this.pw.payback - 2; n > 0; n--) {
+            const next = this.tanks.find((k) => !k.st);
+            if (next) this.kill(next);
+          }
+        }
       }
       if (hit || b.t <= 0 || b.y < -2) this.shells.splice(i, 1);
     }

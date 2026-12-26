@@ -68,6 +68,7 @@ Try to work on different games at the same time.
 | Kite-kuningas         | `src/kite/`                                                                               |
 | Kirves                | `src/axe/`                                                                                |
 | Jone's Survivors      | `src/survivors/`                                                                          |
+| Seinäliukuja          | `src/liuku/`                                                                              |
 | The Caves             | `caves/`                                                                                  |
 | Virus Wars            | `virus/index.html`                                                                        |
 | Start page            | `src/home/`                                                                               |

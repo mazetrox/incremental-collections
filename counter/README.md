@@ -16,6 +16,12 @@ Scores come from the player's own browser, so somebody can fake a believable one
 npx wrangler d1 execute incremental-visitors --remote --command "DELETE FROM scores WHERE game = 'kite' AND name = 'the name'"
 ```
 
+It knows nothing about the games. What a game ranks and which scores are possible is in `src/shared/ranks.js`, and the pages leave out scores that the game cannot give. A new game needs no change here: the first time a score comes for it, the program looks if the live site has a page with that name.
+
+To save a copy of everything on your own computer, run `npm run save-scores` in the main folder. The copies go to `counter/backups/`, and git leaves them out.
+
+A score that the game cannot give is not shown, but it stays in the list. To clear such ones, delete by the number: `... "DELETE FROM scores WHERE game = 'mountain' AND main > 1000000"`.
+
 ## Set it up once
 
 Make a free account at https://dash.cloudflare.com, then run these in this folder:
@@ -28,6 +34,6 @@ Make a free account at https://dash.cloudflare.com, then run these in this folde
 
 Then send the change like any other.
 
-## After a change here, or in `ranks.js` or `names.js` in `src/shared/`
+## After a change here, or in `src/shared/names.js`
 
-Run steps 3 and 5 again, in that order. `schema.sql` can be run as many times as you like: it only adds what is missing.
+Save a copy first (`npm run save-scores`), then run steps 3 and 5 again, in that order. `schema.sql` can be run as many times as you like: it only adds what is missing.

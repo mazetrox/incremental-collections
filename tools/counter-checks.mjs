@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import worker, { home } from '../counter/worker.js';
 import { clean, rude } from '../src/shared/names.js';
-import { better, possible, RANKS } from '../src/shared/ranks.js';
+import { better, honest, possible, RANKS, withPrestige } from '../src/shared/ranks.js';
 import { memory } from './counter-db.mjs';
 import { newGames } from './games.mjs';
 
@@ -13,7 +13,17 @@ const say = (what, ok) => {
 };
 const { db, DB } = memory(),
   SCHEMA = fs.readFileSync('counter/schema.sql', 'utf8');
-const env = { DB, SALT: 'test' },
+// a pretend site: null means that it does not answer
+let asked = 0,
+  site = ['giant', 'mountain', 'kite', 'axe', 'caves', 'virus'];
+const env = {
+    DB,
+    SALT: 'test',
+    async real(game) {
+      asked++;
+      return site && site.includes(game);
+    },
+  },
   SITE = 'https://mazetrox.github.io';
 async function ask(ip, query = '', Origin = SITE) {
   const request = new Request('https://counter.test/' + query, { headers: { 'CF-Connecting-IP': ip, Origin } });
@@ -106,20 +116,23 @@ say(
   'every game has its own winner',
   same((await ask('10.0.0.1')).leaders, {
     giant: { name: 'Ben', main: 3, extra: 700 },
-    mountain: { name: 'Ben', main: 9, extra: 0 },
     kite: { name: 'Ben', main: 4, extra: 300 },
+    mountain: { name: 'Ben', main: 9, extra: 0 },
   }),
 );
 for (const [what, bad] of Object.entries({
-  'a level that is not there': ['giant', 21, 5000],
-  'a time that is too fast': ['giant', 5, 1],
-  'half a hill': ['mountain', 3.5],
+  'a number without an end': ['mountain', 1e30],
+  'less than nothing': ['mountain', -5],
+  'a strange second number': ['giant', 3, -900],
+  'words as the second number': ['giant', 3, '1'],
   'words as a score': ['mountain', '9'],
-  'an unknown game': ['chess', 3],
-  'a trick name for a game': ['constructor', 3],
+  'a game that is not a word': [{}, 3],
+  'a path as a game': ['../kite', 3],
   'no score': ['mountain'],
 }))
   say('refused: ' + what, (await score(4, 'Dan', ...bad)).status === 400);
+for (const game of ['chess', 'constructor'])
+  say('refused game: ' + game, (await score(4, 'Dan', game, 3)).status === 404);
 for (const name of ['', '   ', '<>', 'sh1t', 'F u c k', 'VITTU'])
   say('refused name: ' + name, (await score(4, name, 'mountain', 3)).status === 400);
 for (const name of ['MaZe', 'Jone991', 'Grape', 'Peacock', 'Äijä 77', 'Shiva'])
@@ -170,6 +183,10 @@ say(
   (await ask('10.0.0.1')).visitors === db.prepare('SELECT COUNT(*) AS n FROM visitors').get().n,
 );
 say(
+  'the pages know what is possible in each game',
+  !possible('giant', 401, 5000) && !possible('giant', 5, 1) && !possible('mountain', 3.5) && !possible('chess', 3),
+);
+say(
   'possible() and better() agree with the list',
   possible('mountain', 9) &&
     !possible('mountain', NaN) &&
@@ -177,6 +194,56 @@ say(
     !better('kite', { main: 3, extra: 5 }, { main: 3, extra: 9 }),
 );
 
+{
+  const g = (p, n, extra = 0) => ({ main: withPrestige(p, n), extra });
+  say('prestige ranks before hills', better('mountain', g(1, 1), g(0, 400)) && better('mountain', g(1, 5), g(1, 4)));
+  say(
+    'prestige is shown',
+    RANKS.mountain.show(withPrestige(2, 14)) === 'Prestige 2, hill 14' &&
+      RANKS.mountain.show(14) === 'Hill 14' &&
+      RANKS.axe.show(withPrestige(1, 0)) === 'Prestige 1, just started again' &&
+      RANKS.giant.show(withPrestige(3, 2), 65) === 'Prestige 3, 2 levels in 1:05',
+  );
+  say(
+    'a fresh start after prestige is a score in every game',
+    ['giant', 'mountain', 'kite', 'axe'].every(
+      (q) => possible(q, withPrestige(1, 0)) && possible(q, withPrestige(1, 1)),
+    ),
+  );
+  say(
+    'but not without prestige',
+    !possible('mountain', 1) && !possible('axe', 0) && !possible('kite', withPrestige(1, 200)),
+  );
+}
+// new games need no change in the program
+{
+  site = null;
+  say(
+    'when the site does not answer, the score can come again later',
+    (await score(1, 'Anna', 'brand-new', 7)).status === 503,
+  );
+  site = ['brand-new'];
+  asked = 0;
+  say('a new game on the site gets a list by itself', (await score(1, 'Anna', 'brand-new', 7)).place === 1);
+  await score(3, 'Cid', 'brand-new', 8);
+  say('and the site is asked only once', asked === 1);
+  const low = (n, name, extra) => post({ do: 'score', id: id(n), name, game: 'brand-new', main: 9, extra, low: true });
+  await low(301, 'Slow', 90);
+  await low(302, 'Fast', 30);
+  await low(301, 'Slow', 95);
+  const { rows } = await list('brand-new');
+  say('less can be better in any game', rows[0].name === 'Fast' && rows[0].extra === 30 && rows[1].extra === 90);
+  const { tops, leaders } = await ask('10.0.0.1');
+  say('the start page gets it too', tops['brand-new'][0].name === 'Fast' && leaders['brand-new'].name === 'Fast');
+  say('at most twelve of each game', tops.virus.length === 12 && tops.virus[0].main >= tops.virus[11].main);
+  // one home fills a list with scores that the game cannot give
+  for (let i = 0; i < 12; i++) await score(400 + i, 'Fake' + i, 'mountain', 1e15 + i, 0, '10.7.0.1');
+  const won = honest('mountain', (await ask('10.0.0.1')).tops.mountain);
+  say('fakes from one home do not hide the winner', won[0]?.name === 'Cid' && won[0].main === 9);
+  const many = await post({ do: 'list', game: 'virus', more: true });
+  say('a page can ask for more places', many.rows.length === 100 && (await list('virus')).rows.length === 10);
+  say('a game without scores has an empty list', same((await list('nothing-here')).rows, []));
+}
 // every game on the start page has a leaderboard
 const page = fs.readFileSync('src/home/page.html', 'utf8');
 for (const [, file] of page.matchAll(/<a id="\w+"[^>]*href="([^"]+)"/g)) {

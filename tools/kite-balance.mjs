@@ -1,5 +1,6 @@
-// Bot careers: node tools/kite-balance.mjs [runs] [greed] [seed] [start level, with about what a player owns by then]
-import { Core, UPS, upCost, fmt, zero } from '../src/kite/core.js';
+// Bot careers: node tools/kite-balance.mjs [runs] [greed] [seed] [start level, with about what a player owns by then] [nova, bolts or prestige]
+// prestige: takes every prestige at once, for example node tools/kite-balance.mjs 40 30 0 0 prestige
+import { Core, UPS, upCost, fmt, zero, prestigeAt } from '../src/kite/core.js';
 import { Bot, BOLTS } from '../src/kite/bot.js';
 const runs = +process.argv[2] || 14,
   greed = +process.argv[3] || 30;
@@ -7,7 +8,8 @@ let money = 0,
   level = 1,
   ups = zero(UPS),
   total = 0,
-  keep = {};
+  keep = {},
+  since = 0;
 const buy = () => {
   let n = 0;
   for (;;) {
@@ -49,7 +51,7 @@ for (let r = 1; r <= runs; r++) {
     g.events.length = 0;
   }
   g.settleAll();
-  keep = { skills: g.skills, lv: g.lv, xp: g.xp, picks: g.picks };
+  keep = { prestige: keep.prestige || 0, skills: g.skills, lv: g.lv, xp: g.xp, picks: g.picks };
   money += g.credits;
   total += g.t;
   const bought = buy();
@@ -57,5 +59,13 @@ for (let r = 1; r <= runs; r++) {
     `run ${r} L${level} ${g.over || 'timeout'} ${g.t | 0}s kills ${g.kills} best ${g.best} hit ${fmt(g.bestHit)} lv ${g.lv} +${fmt(g.credits)} bought ${bought} (dmg ${ups.dmg}) crowd ${maxN} train ${maxT} worst ${worst.toFixed(1)}ms`,
   );
   if (g.over === 'win') level++;
+  if (process.argv[6] === 'prestige' && level > prestigeAt(keep.prestige)) {
+    keep.prestige++;
+    console.log(`prestige ${keep.prestige} after ${((total - since) / 60).toFixed(0)} minutes`);
+    since = total;
+    level = 1;
+    money = 0;
+    ups = zero(UPS);
+  }
 }
 console.log('minutes', (total / 60).toFixed(1));

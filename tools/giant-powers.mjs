@@ -1,5 +1,25 @@
 // Each power must do exactly what its card says, at level 1 and 2.
-import { Core, POWERS, newSkills, SKILL_LEVELS } from '../src/giant/core.js';
+import {
+  Core,
+  HEAVIEST,
+  POWERS,
+  SKILL_LEVELS,
+  canPrestige,
+  dealRaise,
+  levelInfo,
+  maxOf,
+  newSave,
+  newSkills,
+  prestige,
+  raisesOwed,
+  readSave,
+  score,
+  takeRaise,
+  tonnes,
+  topOf,
+} from '../src/giant/core.js';
+import { possible, RANKS, withPrestige } from '../src/shared/ranks.js';
+import { fullSkills, play } from './giant-balance.mjs';
 const ok = (n, v) => {
     console.log(v ? 'ok  ' : 'FAIL', n);
     if (!v) process.exitCode = 1;
@@ -237,3 +257,155 @@ ok('three different offers, stable', new Set(of).size === 3 && c.deal() === of);
 const no = POWERS.find((q) => !of.includes(q.id)).id;
 ok('cannot take one not offered', !c.take(no));
 ok('take works once', c.take(of[0]) && !c.take(of[0]) && c.owed === 0);
+
+// ---- endless levels ----
+{
+  let bad = 0;
+  for (const id of ['city', 'desert'])
+    for (const p of [0, 1, 7, 400])
+      for (let L = 1, prev = null; L <= 1000; L++) {
+        const v = levelInfo(id, L, p);
+        if (Object.values(v).some((n) => !(Number.isFinite(n) && n >= 0))) bad++;
+        if (v.tankAt <= v.start || v.goal >= HEAVIEST || /NaN|e\+|Infinity/.test(tonnes(v.goal))) bad++;
+        if (prev && !(v.goal > prev.goal && v.tough >= prev.tough && v.tanks >= prev.tanks)) bad++;
+        prev = v;
+      }
+  ok('levels 1 to 1000 have good numbers, also after prestige', !bad);
+  ok('levels 1 to 10 are what they were', levelInfo('city', 10).goal === 4e9 && levelInfo('city', 10).tankAt === 100);
+  ok('prestige makes every level harder', levelInfo('city', 1, 1).goal > levelInfo('city', 1).goal);
+  ok(
+    'big weights in words',
+    tonnes(1e8) === '100,000 tonnes' &&
+      tonnes(1.5e9) === '1.5 million tonnes' &&
+      tonnes(5.4e10) === '54 million tonnes' &&
+      tonnes(HEAVIEST) === '10 billion tonnes',
+  );
+  for (const id of ['city', 'desert'])
+    for (const L of [11, 17, 30, 60]) {
+      const c = new Core(id, { level: L }),
+        food = c.objs.reduce((a, o) => a + 14 * (o.s >= 5 ? c.lv.dense : 1) * o.s ** 3, 0);
+      // a player can get unlucky, so three tries
+      let t = 0;
+      for (let i = 0; i < 3 && !t; i++) {
+        const r = play(id, { level: L, skills: fullSkills(), longest: 420 });
+        if (r.c.done) t = r.c.t;
+      }
+      ok(`level ${L} of ${id} can be won, in ${Math.round(t)} s`, t > 0 && food > c.goal * 1.3);
+    }
+  const r = play('city', { level: 1, prestige: 1, skills: fullSkills() });
+  ok(`level 1 after prestige can be won, in ${Math.round(r.c.t)} s`, r.c.done);
+}
+{
+  const c = new Core('city', { level: 10, skills: fullSkills() });
+  c.M = c.peak = Infinity;
+  const w = Date.now();
+  for (let k = 0; k < 200; k++) c.tick(0.03, 1, 0);
+  ok('no hang at endless weight', c.M <= HEAVIEST && c.tanks.length < 400 && Date.now() - w < 5000);
+  const d = JSON.parse(JSON.stringify(c.snapshot()));
+  d.M = d.peak = null; // how Infinity was saved
+  const r = Core.restore('city', d, c.pw);
+  for (let k = 0; k < 50; k++) r.tick(0.03, 1, 0);
+  ok('a saved endless weight opens again', r.M > 0 && r.M <= HEAVIEST && Number.isFinite(r.H));
+}
+// ---- prestige ----
+{
+  // a save from version 0.14, by hand: everything done on City, a run waiting in the Desert
+  const run = new Core('desert', { level: 4, seed: 5, skills: newSkills() });
+  for (let k = 0; k < 40; k++) run.kill(run.objs[k]);
+  const snap = JSON.parse(JSON.stringify(run.snapshot()));
+  delete snap.prestige;
+  const old = JSON.parse(
+    JSON.stringify({
+      skills: { ...fullSkills(), chain: 1 },
+      runs: { desert: snap },
+      last: 'desert',
+      top: { city: 10, desert: 4 },
+      sel: { city: 10, desert: 2 },
+      best: {
+        city: Object.fromEntries([...Array(10)].map((_, i) => [i + 1, 50 + i])),
+        desert: { 1: 60, 2: 61, 3: 62 },
+      },
+    }),
+  );
+  const p = readSave(old);
+  ok(
+    'a 0.14 save opens with everything',
+    p.prestige === 0 &&
+      JSON.stringify(p.skills) === JSON.stringify(old.skills) &&
+      JSON.stringify(p.best) === JSON.stringify(old.best) &&
+      p.runs.desert.level === 4 &&
+      p.last === 'desert' &&
+      p.sel.desert === 2 &&
+      p.top.desert === 4,
+  );
+  ok('and level 11 is open after level 10', p.top.city === 11 && p.sel.city === 11);
+  const back = Core.restore('desert', p.runs.desert, p.skills, p.over);
+  ok(
+    'and its run goes on in the same place',
+    back.goal === run.goal &&
+      back.objs.every((o, i) => o.x === run.objs[i].x && (o.st === 2) === (run.objs[i].st === 2)),
+  );
+  const s0 = score(p);
+  ok('and its score is what it was', s0.main === 13 && s0.extra === 545 + 183 && possible('giant', s0.main, s0.extra));
+  const older = readSave({ skills: { arms: 9 }, runs: {} }, { city: 77 });
+  ok('older saves open too', older.top.city === 2 && older.best.city[1] === 77 && older.skills.arms === 3);
+  ok('no save and a broken save are a new game', !readSave(null).prestige && readSave('x').top.city === 1);
+  ok('no prestige before level 10', !canPrestige(newSave()) && !prestige(older) && older.prestige === 0);
+
+  const skills = p.skills,
+    before = JSON.stringify([p.skills, p.best]);
+  ok('prestige after level 10', canPrestige(p) && prestige(p) && p.prestige === 1);
+  ok('skills and records stay', p.skills === skills && JSON.stringify([p.skills, p.best]) === before);
+  ok(
+    'levels and runs start over',
+    p.top.city === 1 && p.top.desert === 1 && p.sel.city === 1 && !Object.keys(p.runs).length && !canPrestige(p),
+  );
+  const s1 = score(p);
+  ok('the leaderboard takes a fresh prestige', s1.main === withPrestige(1, 0) && possible('giant', s1.main, s1.extra));
+  const cards = dealRaise(p).join();
+  const again = readSave(JSON.parse(JSON.stringify(p)));
+  ok(
+    'three cards, the same after closing the page',
+    cards.split(',').length === 3 && dealRaise(again).join() === cards,
+  );
+  const id = p.raise[0],
+    q = POWERS.find((k) => k.id === id);
+  ok('one max goes up by one', takeRaise(p, id) && maxOf(q, p.over) === q.max + 1 && raisesOwed(1, p.over) === 0);
+  ok('and only one', !takeRaise(p, id) && dealRaise(p) === null);
+  p.skills[id] = q.max;
+  const c = new Core('city', { empty: true, skills: p.skills, over: p.over, prestige: 1 });
+  c.stage = 1;
+  ok('the raised skill is offered', c.deal().includes(id) && c.take(id) && p.skills[id] === q.max + 1);
+  const kept = readSave(JSON.parse(JSON.stringify(p)));
+  ok('and stays after a reload', kept.skills[id] === q.max + 1 && kept.prestige === 1 && kept.top.city === 1);
+  p.now.city[1] = 40;
+  const s2 = score(p);
+  ok(
+    'the leaderboard counts this prestige',
+    RANKS.giant.show(s2.main, s2.extra) === 'Prestige 1, 1 level in 0:40' && possible('giant', s2.main, s2.extra),
+  );
+  const a = bare(),
+    b = new Core('city', { empty: true, prestige: 2 });
+  a.kill(thing(0, 0, 0.2));
+  b.kill(thing(0, 0, 0.2));
+  ok('10% more weight for each prestige', near(b.pay[0].m * b.pay.length, a.pay[0].m * a.pay.length * 1.2, 1e-6));
+}
+{
+  // every raise there is, one prestige after another
+  const p = newSave();
+  let n = 0;
+  for (; n < 500; n++) {
+    p.now.city[10] = 60;
+    prestige(p);
+    if (!dealRaise(p)) break;
+    if (!takeRaise(p, p.raise[n % p.raise.length])) break;
+  }
+  ok(
+    `raises end after ${n}, and prestige goes on`,
+    POWERS.every((q) => maxOf(q, p.over) === topOf(q)) && p.prestige === n + 1 && dealRaise(p) === null,
+  );
+  ok(
+    'every raised skill has words',
+    POWERS.every((q) => !/undefined|NaN|\.\d{4}|  /.test(q.d(topOf(q)))),
+  );
+}

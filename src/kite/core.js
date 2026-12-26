@@ -129,7 +129,7 @@ export const UPS = [
     base: 150,
     grow: 1.42,
     max: 999,
-    text: (n) => `${fmt(100 * 1.22 ** n)} base damage`,
+    text: (n, p = 0) => `${fmt(100 * 1.22 ** n * bonus(p).dmg)} base damage`,
   },
   { id: 'pool', name: 'Nano pool', base: 120, grow: 1.5, max: 20, text: (n) => `${100 + 15 * n} nano` },
   {
@@ -149,7 +149,14 @@ export const UPS = [
     text: (n) => `${Math.round((1 - 0.93 ** n) * 100)}% faster casts and cooldowns`,
   },
   { id: 'size', name: 'Blast size', base: 220, grow: 1.8, max: 12, text: (n) => `${n * 5}% wider blasts` },
-  { id: 'hp', name: 'Body armour', base: 120, grow: 1.5, max: 30, text: (n) => `${100 + 20 * n} health` },
+  {
+    id: 'hp',
+    name: 'Body armour',
+    base: 120,
+    grow: 1.5,
+    max: 30,
+    text: (n, p = 0) => `${fmt(Math.round((100 + 20 * n) * bonus(p).hp))} health`,
+  },
   {
     id: 'boots',
     name: 'Running boots',
@@ -199,6 +206,51 @@ export function rng(s) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+// ---- prestige: levels, credits and upgrades start over, everything else stays, and these bonuses are for good ----
+export const PRESTIGE = { first: 10, last: 15, dmg: 2, hp: 1.25, pay: 1.5, xp: 1.5 };
+export const bonus = (p) => ({
+  dmg: PRESTIGE.dmg ** p,
+  hp: PRESTIGE.hp ** p,
+  pay: PRESTIGE.pay ** p,
+  xp: PRESTIGE.xp ** p,
+});
+// the level to clear before the next prestige: one more each time, but never past the wall at 15
+export const prestigeAt = (p) => Math.min(PRESTIGE.first + p, PRESTIGE.last);
+export const canPrestige = (save) => save.top > prestigeAt(save.prestige);
+export function prestige(save) {
+  if (!canPrestige(save)) return false;
+  save.high = Math.max(save.high, save.top);
+  save.prestige++;
+  save.credits = 0;
+  save.ups = zero(UPS);
+  save.level = save.top = 1;
+  return true;
+}
+// Reads a save from any version. What an old one does not have gets the value it starts with.
+export function openSave(old) {
+  const save = {
+    credits: 0,
+    ups: {},
+    skills: {},
+    lv: 1,
+    xp: 0,
+    picks: 0,
+    level: 1,
+    top: 1, // the highest open level in this prestige
+    high: 1, // and the highest ever
+    prestige: 0,
+    best: 0,
+    runs: 0,
+    tips: 0,
+    shake: 100,
+    glow: true,
+    ...old,
+  };
+  save.ups = { ...zero(UPS), ...save.ups };
+  save.skills = { ...zero(SKILLS), ...save.skills };
+  save.high = Math.max(save.high, save.top);
+  return save;
+}
 const F = () => new Float32Array(CAP),
   CELL = 2,
   G = Math.ceil(((R + 4) * 2) / CELL),
@@ -226,11 +278,13 @@ export class Core {
     lv = 1,
     xp = 0,
     picks = 0,
+    prestige = 0,
     seed = (Math.random() * 2 ** 31) | 0,
   } = {}) {
     this.rand = rng(seed);
     this.level = level;
     this.info = levelInfo(level);
+    this.bonus = bonus(prestige);
     this.ups = { ...zero(UPS), ...ups };
     this.skills = { ...zero(SKILLS), ...skills };
     this.t = 0;
@@ -289,14 +343,14 @@ export class Core {
   stats() {
     const u = this.ups,
       s = this.skills;
-    this.dmg = 100 * 1.22 ** u.dmg * (1 + 0.3 * s.over);
+    this.dmg = 100 * 1.22 ** u.dmg * (1 + 0.3 * s.over) * this.bonus.dmg;
     this.maxNano = 100 + 15 * u.pool;
     this.regen = 8 * (1 + 0.12 * u.regen);
     this.haste = 0.93 ** u.cast;
     this.size = (1 + 0.05 * u.size) * (1 + 0.15 * s.big);
-    this.maxHp = 100 + 20 * u.hp;
+    this.maxHp = Math.round((100 + 20 * u.hp) * this.bonus.hp);
     this.speed = 7.4 * (1 + 0.025 * u.boots);
-    this.payMul = this.info.pay * (1 + 0.15 * u.pay);
+    this.payMul = this.info.pay * (1 + 0.15 * u.pay) * this.bonus.pay;
   }
   costOf(n) {
     return NANOS[n].cost / (n ? 1 : 1 + 0.3 * this.skills.rapid);
@@ -606,7 +660,7 @@ export class Core {
       this.best = Math.max(this.best, c.kills);
       this.bestHit = Math.max(this.bestHit, c.dmg);
     }
-    this.xp += c.xp * m * this.info.xp;
+    this.xp += c.xp * m * this.info.xp * this.bonus.xp;
     while (this.xp >= xpFor(this.lv)) {
       this.xp -= xpFor(this.lv);
       this.lv++;

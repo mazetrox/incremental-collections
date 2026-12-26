@@ -115,7 +115,7 @@ function visitors() {
         name === 'index'
           ? script(
               url,
-              '.then((r)=>r.json()).then((r)=>{showVisitors(r);showLeaders(r.leaders)}).catch(()=>showLeaders(null))',
+              '.then((r)=>r.json()).then((r)=>{showVisitors(r);showLeaders(r.tops)}).catch(()=>showLeaders(null))',
             )
           : script(name === 'tickets' ? url : url + '?game=' + name);
     if (end < 0) throw new Error(file + ' has no </body>');

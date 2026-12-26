@@ -25,6 +25,8 @@ export const BUILDS = {
   sauna: { name: 'Sauna factory', cost: 9e4, after: 9, in: { plank: 150, coal: 25, chair: 6 }, out: 'sauna', time: 16 },
 };
 export const ROAD = 15;
+// Prestige: after this many orders you may start over with your skills, and every tree gives more logs for good
+export const PRESTIGE = { after: 12, more: 1.5 };
 export const UPS = {
   axe: { name: 'Axe', cost: 12, grow: 1.5, text: (n) => `${fmt(1.35 ** n)}x damage` },
   bag: { name: 'Backpack', cost: 18, grow: 1.7, text: (n, g) => `Holds ${fmt(g.bagCap)} logs` },
@@ -135,8 +137,10 @@ export class Core {
         felled: 0,
         pile: 0,
         played: 0,
+        prestige: 0,
       }),
     );
+    this.prestige = Math.min(Math.floor(this.prestige), 999);
     this.open = Math.min(this.open, 3);
     this.forest = Math.min(this.forest, this.open);
     this.goods = num(o.goods, zero(GOODS));
@@ -162,7 +166,8 @@ export class Core {
     this.plant();
   }
   save() {
-    const { money, earned, xp, lv, picks, order, forest, open, felled, goods, ups, skills, auto, played } = this;
+    const { money, earned, xp, lv, picks, order, forest, open, felled, goods, ups, skills, auto, played, prestige } =
+      this;
     return {
       money,
       earned,
@@ -174,6 +179,7 @@ export class Core {
       open,
       felled,
       played,
+      prestige,
       goods,
       ups,
       skills,
@@ -186,6 +192,13 @@ export class Core {
   // ---- numbers ----
   get F() {
     return FORESTS[this.forest];
+  }
+  // how many times the logs, thanks to prestige
+  get more() {
+    return PRESTIGE.more ** this.prestige;
+  }
+  logs(n = this.forest) {
+    return FORESTS[n].logs * this.more;
   }
   get dmg() {
     return 1.35 ** this.ups.axe * (1 + 0.4 * this.skills.sharp);
@@ -200,10 +213,10 @@ export class Core {
     return 0.42 / (1 + 0.18 * this.skills.quick);
   }
   get bagCap() {
-    return Math.round((12 * 1.4 ** this.ups.bag * this.F.logs) / 2);
+    return Math.round((12 * 1.4 ** this.ups.bag * this.logs()) / 2);
   }
   get trainCap() {
-    return Math.round((30 * 1.5 ** this.ups.wagon * this.F.logs) / 2);
+    return Math.round((30 * 1.5 ** this.ups.wagon * this.logs()) / 2);
   }
   get trip() {
     return 5 / 1.12 ** this.ups.engine / (1 + 0.25 * this.skills.rail);
@@ -351,6 +364,26 @@ export class Core {
     this.events.push({ t: 'order', v });
     return v;
   }
+  get canPrestige() {
+    return this.order >= PRESTIGE.after;
+  }
+  // The town and the forests start over. Skills, level, xp, waiting picks, roads and the Auto choices stay
+  again() {
+    if (!this.canPrestige) return false;
+    this.prestige++;
+    this.money = this.order = this.forest = this.open = this.pile = 0;
+    this.goods = zero(GOODS);
+    this.ups = zero(UPS);
+    this.builds = [];
+    this.crew = [];
+    this.pick = [];
+    this.sales = [];
+    this.events = [];
+    this.train = { at: 'forest', t: 0, load: 0, call: false };
+    Object.assign(this.p, { x: DROP.x, y: DROP.y + 46, bag: 0, sta: 4, tired: false });
+    this.plant();
+    return true;
+  }
   offer() {
     const l = SKILLS.filter(
         (q) =>
@@ -431,7 +464,7 @@ export class Core {
     q.dir = by === 'you' ? (q.x >= this.p.x ? 1 : -1) : this.rand() < 0.5 ? 1 : -1;
     q.claim = null;
     const mine = by === 'you';
-    let v = this.F.logs * (q.gold ? 20 : 1);
+    let v = this.logs() * (q.gold ? 20 : 1);
     if (mine && this.rand() < 0.12 * this.skills.twin) {
       v *= 2;
       q.twin = true;

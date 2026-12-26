@@ -65,13 +65,14 @@ export class Bot {
     if (g.ready) {
       say(`order ${g.order + 1} +${Math.round(g.pay)}`);
       g.deliver();
+      if (this.again && g.canPrestige && g.again()) return say('PRESTIGE ' + g.prestige);
     }
     const own = (t) => g.builds.filter((b) => b.t === t),
       need = g.need;
     // raw goods with no use yet are sold by hand
     const used = (t) => own(t).length;
-    g.sell('log', g.goods.log - (need.log || 0) - (used('saw') || (g.can('saw') && g.money >= 40) ? 60 * g.F.logs : 0));
-    g.sell('plank', g.goods.plank - (need.plank || 0) - (used('chair') ? (1500 * g.F.logs) / 9 + 60 : 0));
+    g.sell('log', g.goods.log - (need.log || 0) - (used('saw') || (g.can('saw') && g.money >= 40) ? 60 * g.logs() : 0));
+    g.sell('plank', g.goods.plank - (need.plank || 0) - (used('chair') ? (1500 * g.logs()) / 9 + 60 : 0));
     g.sell('coal', g.goods.coal - (need.coal || 0) - (used('bed') ? 800 : 0));
     if (!used('shop')) for (const k of ['chair', 'table']) g.sell(k, g.goods[k] - (need[k] || 0));
     for (let i = g.open + 1; i < 4; i++)
