@@ -7,6 +7,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { music, musicState } from '../music.js';
 import { graphics } from '../graphics.js';
 import { volume, volumeState } from '../volume.js';
+import { touch, touchControls } from '../touch.js';
 import {
   Core,
   NANOS,
@@ -27,7 +28,7 @@ import {
 import { Fx, HUE } from './fx.js';
 import { sfx, start, setVolume } from './sound.js';
 import { Bot } from './bot.js';
-const VERSION = '0.07',
+const VERSION = '0.08',
   KEY = 'kite-the-swarm';
 const $ = (id) => document.getElementById(id),
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
@@ -63,7 +64,7 @@ for (const c of 'QWERTFGZXCV') BTN['Key' + c] = c;
 const DEF = ['Mouse0', 'Space', 'Mouse2', 'KeyQ', 'KeyE'];
 if (!Array.isArray(save.binds) || save.binds.length !== 5) save.binds = [...DEF];
 save.binds = save.binds.map((c, i) => (c === '' || (c in BTN && save.binds.indexOf(c) === i) ? c : ''));
-const btn = (n) => BTN[save.binds[n]] || NANOS[n].key,
+const btn = (n) => (touch.on && NANOS[n].name) || BTN[save.binds[n]] || NANOS[n].key,
   nanoOf = (c) => (c.startsWith('Digit') ? '12345'.indexOf(c[5]) : save.binds.indexOf(c));
 const store = () => {
   try {
@@ -434,7 +435,8 @@ const proj = (x, y, z) => {
 };
 const TIPS = [
   [
-    () => `${save.binds.includes('KeyW') ? 'Arrow keys' : 'W A S D'} to run. Follow the dots on the map to a pack.`,
+    () =>
+      `${touch.on ? 'Slide your left thumb' : save.binds.includes('KeyW') ? 'Arrow keys' : 'W A S D'} to run. Follow the dots on the map to a pack.`,
     () => near() < 28,
   ],
   [() => `<b>${btn(0)}</b> at a pack to wake it. Everyone in it will chase you.`, () => g.train > 10],
@@ -443,12 +445,23 @@ const TIPS = [
     () => g.train > 28 || g.kills > 40,
   ],
   [
-    () => `<b>${btn(4)}</b> on the pack: Singularity sucks them together. Then <b>${btn(2)}</b> for the Meteor.`,
+    () =>
+      touch.on
+        ? '<b>Singularity</b> sucks the pack together. Then drop the <b>Meteor</b>.'
+        : `<b>${btn(4)}</b> on the pack: Singularity sucks them together. Then <b>${btn(2)}</b> for the Meteor.`,
     () => g.best >= 15,
   ],
-  [() => 'Hold <b>Shift</b> to sprint away. The green bar shows how long you can.', () => g.p.stamina < 60 || g.t > 60],
   [
-    () => `Too close? <b>${btn(3)}</b> freezes them, <b>${btn(1)}</b> throws a Nova that blasts them away.`,
+    () =>
+      (touch.on ? 'Push the stick <b>far out</b>' : 'Hold <b>Shift</b>') +
+      ' to sprint away. The green bar shows how long you can.',
+    () => g.p.stamina < 60 || g.t > 60,
+  ],
+  [
+    () =>
+      touch.on
+        ? 'Too close? <b>Root</b> freezes them, <b>Nova</b> blasts them away.'
+        : `Too close? <b>${btn(3)}</b> freezes them, <b>${btn(1)}</b> throws a Nova that blasts them away.`,
     () => g.t > 75 || g.lv > 6,
   ],
 ];
@@ -844,7 +857,50 @@ function draw(dt, real) {
   if (save.glow && !plain) comp.render();
   else renderer.render(scene, cam);
 }
-function look() {
+// On a phone nobody has a mouse to aim with: a finger on the ground points there, and the buttons find a target by themselves
+let finger = false;
+const spot = { t: -1, bolt: null, pack: null };
+function findTargets() {
+  if (Math.abs(g.t - spot.t) < 0.1) return;
+  spot.t = g.t;
+  g.grid();
+  const p = g.p,
+    boss = g.boss != null ? g.boss : -1;
+  let dBolt = 1e9,
+    many = 0;
+  spot.bolt = spot.pack = null;
+  for (let i = 0; i < g.n; i++) {
+    if (g.dead[i]) continue;
+    const d = Math.hypot(g.x[i] - p.x, g.y[i] - p.y);
+    if (d > 34) continue;
+    // sleeping ones only when nobody is awake near by
+    const far = i === boss ? d - 20 : g.awake[i] ? d : d + 40;
+    if (far < dBolt) {
+      dBolt = far;
+      spot.bolt = { x: g.x[i], y: g.y[i] };
+    }
+  }
+  for (let k = 0; k < 40 && g.n; k++) {
+    const i = (Math.random() * g.n) | 0;
+    if (g.dead[i] || Math.hypot(g.x[i] - p.x, g.y[i] - p.y) > 26) continue;
+    const c = g.count(g.x[i], g.y[i], 6) * (g.awake[i] ? 1 : 0.4) + (i === boss ? 15 : 0);
+    if (c > many) {
+      many = c;
+      spot.pack = { x: g.x[i], y: g.y[i] };
+    }
+  }
+}
+function look(n = 0) {
+  if (touch.on && !finger) {
+    findTargets();
+    const q = (n ? spot.pack : spot.bolt) || spot.bolt;
+    if (q) Object.assign(aim, { x: q.x, y: q.y });
+    else {
+      aim.x = g.p.x + touch.x * 12;
+      aim.y = g.p.y + touch.y * 12;
+    }
+    return;
+  }
   cam.updateMatrixWorld();
   V2.set((mouse.x / innerWidth) * 2 - 1, 1 - (mouse.y / innerHeight) * 2);
   ray.setFromCamera(V2, cam);
@@ -855,7 +911,7 @@ function look() {
 }
 function castNow(n) {
   if (mode !== 'play' || g.over) return;
-  look();
+  look(n);
   if (g.cast(n, aim.x, aim.y) === 'nano') {
     dryT = 0.8;
     if (n) sfx.no();
@@ -890,8 +946,9 @@ function frame(real) {
     }
     if (mode === 'play') {
       look();
-      let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0),
+      let mx = touch.x || (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0),
         my =
+          touch.y ||
           (keys.KeyS || keys.ArrowDown ? 1 : 0) - ((keys.KeyW && !save.binds.includes('KeyW')) || keys.ArrowUp ? 1 : 0);
       let sh = keys.ShiftLeft || keys.ShiftRight;
       if (bot && !g.over) {
@@ -1080,6 +1137,13 @@ $('all').onclick = $('pall').onclick = () => {
   if (mode === 'pause') bank();
   location.href = 'index.html';
 };
+document.querySelectorAll('[data-tickets]').forEach(
+  (b) =>
+    (b.onclick = () => {
+      if (mode === 'pause') bank();
+      location.href = 'tickets.html';
+    }),
+);
 function pause() {
   if (mode !== 'play') return;
   if (g.over) return;
@@ -1217,6 +1281,21 @@ addEventListener(
   true,
 );
 labels();
+touchControls({
+  canvas: $('view'),
+  playing: () => mode === 'play' && !bot,
+  point(x, y, down) {
+    if (down && !finger) spot.t = -1;
+    finger = down;
+    mouse.x = x;
+    mouse.y = y;
+    keys.Digit1 = down;
+  },
+  buttons: slots.map((el, i) => ({ el, code: 'Digit' + (i + 1) })),
+  run: 'ShiftLeft',
+  menu: [{ name: 'Menu', code: 'Escape' }],
+  menuAt: 'top:14px;right:16px',
+});
 addEventListener('keydown', (e) => {
   if (e.code === 'Escape') {
     if (mode === 'play') pause();

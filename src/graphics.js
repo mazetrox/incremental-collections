@@ -1,4 +1,5 @@
 // Graphics setting shared by the 3D games: Low, Medium, High. Goes to Low by itself when a game runs slowly.
+import { small } from './touch.js';
 const KEY = 'maze-graphics',
   LEVELS = {
     low: ['Low', 'Fastest, no shadows'],
@@ -38,7 +39,7 @@ const dropped = (game) => {
 };
 export const startLevel = (game) => {
   const v = all()[game];
-  return v in LEVELS ? v : noCard() || dropped(game) ? 'low' : 'high';
+  return v in LEVELS ? v : noCard() || dropped(game) ? 'low' : small() ? 'medium' : 'high';
 };
 // The first frames are always uneven, so the middle one of many is what counts
 export function slowWatch({ limit = 40, need = 3000, few = 5, rest = 1500 } = {}) {

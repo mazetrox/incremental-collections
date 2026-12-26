@@ -724,6 +724,76 @@
         background: #ffd24a;
         color: #1a1505;
       }
+      /* on a phone the five nanos are buttons for the right thumb */
+      html.touch #bt {
+        position: static;
+        transform: none;
+      }
+      html.touch .v,
+      html.touch #sta {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 34vw;
+        bottom: 26px;
+        margin: 0;
+      }
+      html.touch #sta {
+        bottom: 14px;
+      }
+      html.touch #bar {
+        position: absolute;
+        right: calc(var(--u) * 14);
+        bottom: calc(var(--u) * 14);
+        width: calc(var(--u) * 224);
+        display: flex;
+        flex-wrap: wrap-reverse;
+        flex-direction: row-reverse;
+        gap: calc(var(--u) * 7);
+      }
+      html.touch .slot {
+        width: calc(var(--u) * 70);
+        height: calc(var(--u) * 66);
+        padding: calc(var(--u) * 7) 0 0;
+        pointer-events: auto;
+        touch-action: none;
+        border-radius: 8px;
+      }
+      html.touch .slot.down {
+        outline: 3px solid #fff;
+      }
+      html.touch .slot kbd {
+        display: none;
+      }
+      html.touch #radar {
+        right: 16px;
+        top: calc(var(--u) * 60);
+        bottom: auto;
+        width: 120px;
+        height: 120px;
+      }
+
+      html.touch #tip {
+        bottom: auto;
+        top: 92px;
+        max-width: 56vw;
+        font-size: 19px;
+      }
+      @media (orientation: portrait) {
+        html.touch .v,
+        html.touch #sta {
+          bottom: auto;
+          top: 112px;
+          width: 44vw;
+        }
+        html.touch #sta {
+          top: 150px;
+        }
+        html.touch #tip {
+          top: 240px;
+          max-width: 84vw;
+        }
+      }
     </style>
   </head>
   <body>
@@ -768,9 +838,13 @@
         <button id="go"></button>
         <div class="row">
           <button class="g" id="mu">Upgrades</button><button class="g" id="mset">Settings</button
-          ><button class="g" id="all">All games</button>
+          ><button class="g" id="all">All games</button><button class="g" data-tickets>Tickets</button>
         </div>
-        <dl id="keys"></dl>
+        <p class="only-touch">
+          <b>Left thumb:</b> run. Push far out to sprint. <b>Right thumb:</b> the five nanos. They find a target by
+          themselves. Touch the ground on the right to shoot there.
+        </p>
+        <dl id="keys" class="no-touch"></dl>
       </div>
     </div>
     <div id="pick" class="scr" hidden>
@@ -810,7 +884,8 @@
         <ul id="psk"></ul>
         <div class="row">
           <button id="pgo">Keep running</button><button class="g" id="pset">Settings</button
-          ><button class="g" id="pend">End run and upgrade</button><button class="g" id="pall">All games</button>
+          ><button class="g" id="pend">End run and upgrade</button><button class="g" id="pall">All games</button
+          ><button class="g" data-tickets>Tickets</button>
         </div>
       </div>
     </div>
@@ -826,7 +901,7 @@
         <div id="volume"></div>
         <h2>Music</h2>
         <div id="music"></div>
-        <h2>Buttons</h2>
+        <h2 class="no-touch">Buttons</h2>
         <p id="bnote"></p>
         <div id="binds"></div>
         <div class="row"><button id="sb">Back</button><button class="g" id="breset">Reset buttons</button></div>

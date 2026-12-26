@@ -437,6 +437,8 @@ export function music(o) {
   def = o.track;
   read();
   addEventListener('pointerdown', wake, true);
+  addEventListener('click', wake, true); // on phones only a whole tap may start sound
+  addEventListener('touchend', wake, true);
   addEventListener('keydown', wake, true);
   document.addEventListener('visibilitychange', () => {
     if (ac) document.hidden ? ac.suspend() : ac.resume();

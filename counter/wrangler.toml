@@ -1,0 +1,8 @@
+name = "incremental-visitors"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "incremental-visitors"
+database_id = "PUT THE ID HERE"

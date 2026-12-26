@@ -315,6 +315,17 @@
         background: #31533a;
         color: #d8efcb;
       }
+      #stop {
+        position: absolute;
+        left: 50%;
+        bottom: 18px;
+        transform: translateX(-50%);
+        background: var(--g);
+        color: #2a1c08;
+        font-weight: 700;
+        font-size: 19px;
+        padding: 14px 24px;
+      }
       #low {
         position: absolute;
         left: 12px;
@@ -734,6 +745,51 @@
           }
         }
       }
+
+      html.touch #swap::after {
+        content: 'Go to town';
+      }
+      html.touch [data-area='town'] #swap::after {
+        content: 'Go to forest';
+      }
+      html.touch #low > div {
+        justify-content: safe center;
+        overflow-x: auto;
+        pointer-events: auto;
+        padding: 2px;
+      }
+      html.touch .it {
+        flex-shrink: 0;
+        touch-action: pan-x;
+      }
+      html.touch .place span {
+        font-size: 13px;
+      }
+      @media (orientation: landscape) {
+        html.touch #market {
+          max-height: calc(100vh - 200px);
+        }
+      }
+      @media (orientation: portrait) {
+        html.touch #side,
+        html.touch [data-area='town'] #side {
+          width: 236px;
+        }
+        html.touch #order {
+          left: 14px;
+          top: 150px;
+          transform: none;
+          padding: 8px 10px;
+          gap: 8px;
+          flex-wrap: wrap;
+          width: 226px;
+          white-space: normal;
+        }
+        html.touch #hint {
+          top: 310px;
+          max-width: 90vw;
+        }
+      }
     </style>
   </head>
   <body data-area="forest">
@@ -769,6 +825,7 @@
           ><button id="cx">Close</button>
         </div>
       </div>
+      <button id="stop" hidden>Stop building</button>
       <div id="low">
         <div id="ups"></div>
         <div id="builds"></div>
@@ -784,9 +841,14 @@
           cheap. Furniture does not.
         </p>
         <div class="row">
-          <button class="main" id="go"></button><button data-set>Settings</button><button data-all>All games</button>
+          <button class="main" id="go"></button><button data-set>Settings</button><button data-all>All games</button
+          ><button data-tickets>Tickets</button>
         </div>
-        <dl>
+        <p class="only-touch">
+          <b>Left thumb:</b> walk. Push far out to run. <b>Right thumb:</b> hold Chop. The axe finds the closest tree.
+          In town, tap to build.
+        </p>
+        <dl class="no-touch">
           <dt data-walk></dt>
           <dd>Walk</dd>
           <dt>Hold <span data-btn="0" data-num></span></dt>
@@ -807,7 +869,7 @@
         <p>Your game saves by itself.</p>
         <div class="row">
           <button class="main" id="resume">Back to work</button><button data-set>Settings</button
-          ><button data-all>All games</button>
+          ><button data-all>All games</button><button data-tickets>Tickets</button>
         </div>
         <h2>Your skills</h2>
         <ul id="psk"></ul>
@@ -822,7 +884,7 @@
         <div id="volume"></div>
         <h2>Music</h2>
         <div id="music"></div>
-        <h2>Buttons</h2>
+        <h2 class="no-touch">Buttons</h2>
         <p id="bnote"></p>
         <div id="binds"></div>
         <div class="row">

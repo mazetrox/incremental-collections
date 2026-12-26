@@ -19,6 +19,7 @@ import * as snd from './sound.js';
 import { Binds, same } from '../binds.js';
 import { music, muteMusic, musicState } from '../music.js';
 import { volume, volumeState } from '../volume.js';
+import { touch, touchControls } from '../touch.js';
 import { graphics, startLevel } from '../graphics.js';
 const { sfx } = snd,
   $ = (id) => document.getElementById(id),
@@ -1133,7 +1134,7 @@ const prog = {
   best: { city: {}, desert: {} },
 }; // top = highest open level, sel = level picked in the menu
 const LV = GOALS.length,
-  VERSION = '0.11';
+  VERSION = '0.12';
 $('ver').textContent = 'Version ' + VERSION; // raise this with every update
 try {
   const d = JSON.parse(localStorage.getItem('giant-progress') || 'null');
@@ -1421,8 +1422,8 @@ function step(raw) {
   const p = core.p;
   if (playing) {
     const k = (c) => (keys.has(c) ? 1 : 0),
-      f = clamp((B.noW ? 0 : k('KeyW')) + k('ArrowUp') - k('KeyS') - k('ArrowDown'), -1, 1),
-      r = k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'),
+      f = -touch.y || clamp((B.noW ? 0 : k('KeyW')) + k('ArrowUp') - k('KeyS') - k('ArrowDown'), -1, 1),
+      r = touch.x || k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'),
       n = Math.hypot(f, r) || 1,
       s = Math.sin(yaw),
       c = Math.cos(yaw),
@@ -1643,7 +1644,12 @@ function nowList() {
       : '<p>Goal: ' + tonnes(core.goal) + '</p>';
   const pw = owned();
   if (pw.length)
-    html += '<p><b>Skills</b>' + (pw.length > 4 ? pw.length + ' skills. Press K to see them' : pw.join(', ')) + '</p>';
+    html +=
+      '<p><b>Skills</b>' +
+      (pw.length > 4
+        ? pw.length + ' skills. ' + (touch.on ? 'Tap Skills' : 'Press K') + ' to see them'
+        : pw.join(', ')) +
+      '</p>';
   if (html !== lastNow) $('now').innerHTML = lastNow = html;
   $('now').hidden = !showNow;
 }
@@ -1786,6 +1792,7 @@ $('tr').onclick = () => {
 $('mall').onclick = () => {
   location.href = 'index.html';
 };
+document.querySelector('[data-tickets]').onclick = () => (location.href = 'tickets.html');
 $('mset').onclick = () => overlay('set');
 $('mtree').onclick = $('pt').onclick = showTree;
 function guide() {
@@ -1891,6 +1898,7 @@ function hud(dt) {
 }
 // ---------- input ----------
 function lock() {
+  if (touch.on) return;
   try {
     canvas.requestPointerLock()?.catch?.(() => {});
   } catch {
@@ -2017,6 +2025,27 @@ const B = new Binds({
   note: $('bnote'),
   reset: $('breset'),
   button: 'b',
+});
+touchControls({
+  canvas,
+  playing: () => playing,
+  look(dx, dy) {
+    const v = (0.0055 * opt.mouse) / 100;
+    yaw -= dx * v;
+    pitch = clamp(pitch - dy * v, -1.5, 1.5);
+  },
+  buttons: [
+    { name: 'Punch', code: 'Digit1' },
+    { name: 'Jump', code: 'Digit2' },
+  ],
+  run: 'Digit3',
+  menu: [
+    { name: 'Menu', code: 'Escape' },
+    { name: 'Guide', code: 'Tab' },
+    { name: 'Skills', code: 'KeyK' },
+  ],
+  menuAt: 'top:12px;right:14px',
+  changed: () => B.draw(),
 });
 function press(c) {
   if (B.of(c) === 1 && core.p.air) {

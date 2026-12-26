@@ -7,9 +7,10 @@ import { Binds, same } from './binds.js';
 import { music, muteMusic, musicState } from './music.js';
 import { graphics } from './graphics.js';
 import { volume, volumeState } from './volume.js';
+import { touch, touchControls } from './touch.js';
 
 const KEY = 'move-the-mountain-2',
-  VERSION = '0.08',
+  VERSION = '0.09',
   START = { x: -4, z: 37 },
   $ = (id) => document.getElementById(id),
   canvas = $('view'),
@@ -271,7 +272,7 @@ function save() {
 }
 let lockAt = 0;
 function lock() {
-  if (locked) return;
+  if (locked || touch.on) return;
   lockAt = performance.now();
   try {
     canvas.requestPointerLock()?.catch?.(() => {});
@@ -312,6 +313,7 @@ document.querySelectorAll('[data-all]').forEach(
       location.href = 'index.html';
     }),
 ); // pausing has already saved
+document.querySelectorAll('[data-tickets]').forEach((b) => (b.onclick = () => (location.href = 'tickets.html')));
 function pause() {
   if (!playing) return;
   playing = false;
@@ -331,6 +333,26 @@ addEventListener('mousemove', (e) => {
   const k = 0.0022;
   P.yaw -= Math.max(-200, Math.min(200, e.movementX)) * k;
   P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch - Math.max(-200, Math.min(200, e.movementY)) * k));
+});
+touchControls({
+  canvas,
+  playing: active,
+  look(dx, dy) {
+    P.yaw -= dx * 0.0055;
+    P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch - dy * 0.0055));
+  },
+  buttons: [
+    { name: 'Dig', code: 'Digit1' },
+    { name: 'Dynamite', code: 'Digit2' },
+    { name: 'Jump', code: 'Digit3' },
+  ],
+  run: 'Digit4',
+  menu: [
+    { name: 'Shop', code: 'Tab' },
+    { name: 'Menu', code: 'Escape' },
+  ],
+  menuAt: 'left:14px;top:92px',
+  changed: () => B.draw(),
 });
 function press(c) {
   if (B.of(c) === 1 || (c === 'KeyG' && B.of(c) < 0)) throwStick();
@@ -414,14 +436,16 @@ function hint() {
     if (s.sticks >= sim.maxSticks && s.time > 12) return `Throw dynamite with ${B.name(1)}`;
   }
   if (sim.hill === 1 && Object.values(s.up).every((v) => !v) && s.money >= 200)
-    return 'Press Tab to buy your first upgrade';
+    return touch.on ? 'Tap Shop to buy your first upgrade' : 'Press Tab to buy your first upgrade';
   return '';
 }
 function movePlayer(dt) {
   const k = (c) => (keys.has(c) ? 1 : 0),
     w = B.noW,
-    f = w ? Math.min(1, k('ArrowUp')) - Math.min(1, k('KeyS') + k('ArrowDown')) : k('KeyW') - k('KeyS'),
-    r = w ? Math.min(1, k('KeyD') + k('ArrowRight')) - Math.min(1, k('KeyA') + k('ArrowLeft')) : k('KeyD') - k('KeyA'),
+    f = -touch.y || (w ? Math.min(1, k('ArrowUp')) - Math.min(1, k('KeyS') + k('ArrowDown')) : k('KeyW') - k('KeyS')),
+    r =
+      touch.x ||
+      (w ? Math.min(1, k('KeyD') + k('ArrowRight')) - Math.min(1, k('KeyA') + k('ArrowLeft')) : k('KeyD') - k('KeyA')),
     n = Math.hypot(f, r) || 1;
   if (!w) P.yaw += (k('ArrowLeft') - k('ArrowRight')) * dt * 1.8;
   if (!w) P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch + (k('ArrowUp') - k('ArrowDown')) * dt * 1.3));
