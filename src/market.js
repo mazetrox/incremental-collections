@@ -1,4 +1,4 @@
-// The ore market in Lapio: an open tavern where the player sells ore, with a big price screen on the roof.
+// The ore market in Lapio: a big open barn, only a roof on posts, where the player sells ore. The price screen stands on it.
 // The rules are in sim.js (quote and sell). Here they are only shown.
 import * as THREE from 'three';
 import { MARKET, MATS, ORE } from './sim.js';
@@ -7,13 +7,18 @@ import { fmt } from './ui.js';
 
 const FONT = 'Impact, "Haettenschweiler", "Arial Black", Bahnschrift, sans-serif',
   KINDS = MATS.length - ORE,
-  FACE = Math.atan2(-0.82, -0.56), // the front looks between the hill and the place where the player starts
-  TOP = 7.6, // height of the ridge
-  EAVE = 3.2,
-  OUT = 5.7, // from the ridge to the edge of the roof, seen from above
-  SW = 16,
-  SH = 9.4,
-  LOW = 8.1, // the screen: size, and its lower edge
+  FACE = Math.atan2(-1, -0.1), // the front looks to the place where the player starts
+  // the roof seen from the front, from the ridge to the edge: how far to the side, how high
+  RIDGE = [0, 14.2],
+  KNEE = [7.4, 10.6],
+  EAVE = [11.4, 5.4],
+  WIDE = 10, // the posts stand this far to both sides
+  LONG = 11.5, // and this far to the front and back
+  SW = 21,
+  SH = 12.3,
+  LOW = 15, // the screen: size, and its lower edge
+  AT = 12.3, // and how far to the front it stands
+  BIG = 1.25, // the counter and everything on the floor
   CW = 1024,
   CH = 600,
   HEAD = 152, // height of the status on the canvas
@@ -22,7 +27,9 @@ const FONT = 'Impact, "Haettenschweiler", "Arial Black", Bahnschrift, sans-serif
   RED = '#ff6a55',
   CRATES = [-5.1, -3.65, 3.65, 5.1],
   FULL = 1.5; // a cheer after a sale takes this long
-const W1 = 0x6b4526,
+const RED_WOOD = 0xa8281c,
+  WHITE = 0xf1ebdc,
+  W1 = 0x6b4526,
   W2 = 0x8a5d34,
   W3 = 0xa97a48,
   IRON = 0x2b2f33,
@@ -58,77 +65,169 @@ const mug = (x, y, z) => [
   [cyl(0.07, 0.07, 0.05, 9), 0xfff6e0, x, y + 0.19, z],
   [box(0.07, 0.1, 0.025), BRASS, x + 0.09, y + 0.09, z],
 ];
+// How high the roof is at this distance from the middle
+const under = (x) => {
+  const [a, b] = Math.abs(x) < KNEE[0] ? [RIDGE, KNEE] : [KNEE, EAVE];
+  return a[1] + ((Math.abs(x) - a[0]) / (b[0] - a[0])) * (b[1] - a[1]);
+};
 function roof() {
   const p = [],
-    a = Math.atan2(TOP - EAVE, OUT),
-    long = Math.hypot(TOP - EAVE, OUT),
-    wood = [0x7a4a2c, 0x8a5633, 0x6c4027, 0x94613a, 0x7f5030],
-    rows = 10,
-    many = 22;
+    tiles = [0x4d4a4c, 0x5a5557, 0x444247, 0x625a58, 0x514c50],
+    long = 2 * LONG + 2.4,
+    many = 17;
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (const s of [1, -1]) {
-    const at = (d, up) => [TOP - d * Math.sin(a) + up * Math.cos(a), s * (d * Math.cos(a) + up * Math.sin(a))];
-    p.push([box(14.6, 0.1, long), W1, 0, ...at(long / 2, 0), s * a]);
-    for (let r = 0; r < rows; r++)
-      for (let i = 0; i < many; i++) {
-        const w = 14.9 / many,
-          d = ((r + 0.5) * long) / rows + rnd() * 0.07;
-        p.push([
-          box(w - 0.03, 0.07, long / rows + 0.24),
-          wood[(rnd() * 5) | 0],
-          (i + 0.5 + (r % 2 ? 0.2 : -0.2)) * w - 7.45,
-          ...at(d, 0.13 + rnd() * 0.025),
-          s * (a - 0.09),
-        ]);
-      }
-    for (const x of [-7.35, 7.35]) p.push(beam(W1, 0.24, x, TOP + 0.02, 0, x, EAVE - 0.12, s * (OUT + 0.12))); // the edge boards
-    for (const x of [-4.2, -1.4, 1.4, 4.2]) p.push(beam(W1, 0.16, x, TOP - 0.18, 0, x, EAVE - 0.1, s * OUT));
+  for (const s of [1, -1])
+    for (const [a, b, rows] of [
+      [RIDGE, KNEE, 7],
+      [KNEE, EAVE, 6],
+    ]) {
+      const dx = b[0] - a[0],
+        dy = b[1] - a[1],
+        len = Math.hypot(dx, dy),
+        tilt = Math.atan2(dy, dx),
+        at = (d, up) => [
+          s * (a[0] + d * Math.cos(tilt) - up * Math.sin(tilt)),
+          a[1] + d * Math.sin(tilt) + up * Math.cos(tilt),
+        ];
+      p.push([box(len + 0.1, 0.12, long), W2, ...at(len / 2, 0), 0, 0, 0, s * tilt]);
+      for (let i = 0; i < rows; i++)
+        for (let k = 0; k < many; k++) {
+          const w = (long + 0.3) / many;
+          p.push([
+            box(len / rows + 0.22, 0.09, w - 0.04),
+            tiles[(rnd() * 5) | 0],
+            ...at(((i + 0.5) * len) / rows + 0.06, 0.17 + rnd() * 0.03),
+            (k + 0.5 + (i % 2 ? 0.2 : -0.2)) * w - (long + 0.3) / 2,
+            0,
+            0,
+            s * (tilt + 0.05),
+          ]);
+        }
+      // rafters below, and white boards along the edge at the front and back
+      for (let z = -LONG + 2.3; z < LONG - 1; z += 2.3)
+        p.push(beam(W1, 0.2, s * a[0], a[1] - 0.15, z, s * b[0], b[1] - 0.15, z));
+      for (const z of [-long / 2 - 0.05, long / 2 + 0.05])
+        p.push(beam(WHITE, 0.42, s * a[0], a[1] + 0.05, z, s * b[0], b[1] + 0.05, z));
+    }
+  p.push([box(0.7, 0.3, long + 0.3), 0x444247, 0, RIDGE[1] + 0.25, 0]);
+  return p;
+}
+// The red wood under the roof at the front and back. Below it everything is open
+function gable(z) {
+  const p = [],
+    s = Math.sign(z),
+    low = 5.9,
+    w = 0.62;
+  for (let i = -17; i <= 17; i++) {
+    const x = i * w,
+      top = under(Math.abs(x) + w / 2) - 0.12;
+    if (top > low + 0.1) p.push([box(w - 0.04, top - low, 0.14), i % 3 ? RED_WOOD : 0x98231a, x, (top + low) / 2, z]);
   }
-  p.push([box(15, 0.26, 0.5), W1, 0, TOP + 0.16, 0]);
+  p.push([box(2 * WIDE + 1, 0.5, 0.4), WHITE, 0, low - 0.05, z]);
+  // the hay door
+  const d = z + s * 0.12,
+    y = 11.3;
+  p.push([box(2.7, 2.7, 0.1), 0x7f1c14, 0, y, d]);
+  for (const k of [-1, 1]) {
+    p.push([box(0.2, 2.9, 0.16), WHITE, k * 1.35, y, d], [box(2.9, 0.2, 0.16), WHITE, 0, y + k * 1.35, d]);
+    p.push(beam(WHITE, 0.16, -1.3, y - k * 1.3, d + s * 0.03, 1.3, y + k * 1.3, d + s * 0.03));
+  }
   return p;
 }
 // The frame of the big screen. It throws no shadow, or a part of the hill would be dark all day
 function frame() {
   const p = [];
+  for (const x of [-7.4, 7.4]) {
+    // the legs stand on the roof behind the front
+    p.push([box(0.6, SH + 4, 0.6), IRON, x, LOW + SH / 2 - 2.4, AT - 1.2]);
+    for (const y of [LOW + 1.6, LOW + SH - 1.6]) p.push([box(0.3, 0.3, 1.4), IRON, x, y, AT - 0.5]);
+  }
   const mid = LOW + SH / 2;
-  p.push([box(SW + 0.7, SH + 0.7, 0.4), 0x171b1f, 0, mid, 0.42]);
-  for (const y of [LOW + 1.6, mid, LOW + SH - 1.6]) p.push([box(SW - 0.4, 0.22, 0.2), IRON, 0, y, 0.12]);
+  p.push([box(SW + 0.7, SH + 0.7, 0.4), 0x171b1f, 0, mid, AT + 0.42]);
+  for (const y of [LOW + 1.6, mid, LOW + SH - 1.6]) p.push([box(SW - 0.4, 0.22, 0.2), IRON, 0, y, AT + 0.12]);
   for (const s of [-1, 1]) {
-    p.push([box(0.28, SH + 1, 0.6), BRASS, s * (SW / 2 + 0.36), mid, 0.45]);
-    p.push([box(SW + 1, 0.28, 0.6), BRASS, 0, mid + s * (SH / 2 + 0.36), 0.45]);
+    p.push([box(0.28, SH + 1, 0.6), BRASS, s * (SW / 2 + 0.36), mid, AT + 0.45]);
+    p.push([box(SW + 1, 0.28, 0.6), BRASS, 0, mid + s * (SH / 2 + 0.36), AT + 0.45]);
   }
   return p;
 }
-function tavern() {
+function barn() {
   const p = [];
   // floor: a stone edge and boards
-  p.push([box(14.2, 0.1, 10.2), STONE, 0, -0.01, 0]);
-  for (let i = 0; i < 20; i++)
-    p.push([box(0.675, 0.06, 9.7), i % 3 ? (i % 2 ? W3 : 0x9d7041) : W2, i * 0.69 - 6.55, 0.04]);
-  // posts, beams and braces
-  for (const z of [-4.5, 4.5]) {
-    for (const x of [-6.4, -3, 3, 6.4]) {
-      p.push([box(0.34, 3.9, 0.34), W1, x, 1.95, z], [box(0.56, 0.3, 0.56), STONE, x, 0.15, z]);
-      for (const s of [-1, 1]) if (Math.abs(x + s) < 6.4) p.push(beam(W2, 0.18, x, 2.75, z, x + s * 1.05, 3.75, z));
+  p.push([box(2 * WIDE + 1.4, 0.1, 2 * LONG + 1.4), STONE, 0, -0.01, 0]);
+  const n = 28,
+    w = (2 * WIDE + 0.8) / n;
+  for (let i = 0; i < n; i++)
+    p.push([
+      box(w - 0.02, 0.06, 2 * LONG + 0.8),
+      i % 3 ? (i % 2 ? W3 : 0x9d7041) : W2,
+      (i + 0.5) * w - WIDE - 0.4,
+      0.04,
+    ]);
+  // posts and beams along both sides, with braces
+  const rows = [-LONG, -LONG / 3, LONG / 3, LONG];
+  for (const x of [-WIDE, WIDE]) {
+    for (const z of rows) {
+      p.push([box(0.6, 6, 0.6), W1, x, 3, z], [box(1, 0.5, 1), STONE, x, 0.25, z]);
+      for (const s of [-1, 1]) if (Math.abs(z + s) < LONG) p.push(beam(W2, 0.28, x, 4.1, z, x, 5.7, z + s * 1.7));
+      p.push(beam(W2, 0.28, x, 4, z, x - Math.sign(x) * 1.9, 5.8, z));
     }
-    p.push([box(14, 0.32, 0.34), W1, 0, 3.86, z]);
+    p.push([box(0.5, 0.5, 2 * LONG + 1), W1, x, 5.85, 0]);
   }
-  for (const x of [-6.4, 6.4]) {
-    p.push([box(0.32, 0.32, 9.4), W1, x, 3.86, 0]);
+  // beams across, and what holds the roof up
+  for (const z of rows) {
+    p.push([box(2 * WIDE + 0.6, 0.45, 0.45), W1, 0, 5.9, z]);
+    if (Math.abs(z) === LONG) continue;
     for (const s of [-1, 1]) {
-      p.push(beam(W2, 0.18, x, 2.75, s * 4.5, x, 3.75, s * 3.45));
-      p.push(beam(W2, 0.2, x, 3.95, s * 2.6, x, 6.3, s * 0.2));
+      p.push([box(0.36, KNEE[1] - 6, 0.36), W1, s * 6.6, KNEE[1] / 2 + 2.9, z]);
+      p.push(beam(W2, 0.24, s * 6.6, 8, z, s * 3.4, 10.3, z));
     }
-    // these two go through the roof and carry the screen
-    p.push([box(0.46, LOW + SH - 0.6, 0.46), W1, x, (LOW + SH - 0.6) / 2, 0], [box(0.8, 0.4, 0.8), STONE, x, 0.2, 0]);
-    p.push(beam(IRON, 0.16, x, LOW + SH * 0.7, -0.4, x, 6, -2.6));
+    p.push([box(13.6, 0.36, 0.36), W1, 0, 10.4, z]);
   }
-  for (const x of [-3, 3]) p.push([box(0.24, 0.26, 9.2), W1, x, 3.9, 0]);
-  p.push(...roof());
+  p.push(...roof(), ...gable(LONG + 0.35), ...gable(-LONG - 0.35));
+  // the board with the name
+  p.push([box(12.2, 2.7, 0.2), W1, 0, 7.9, LONG + 0.62]);
+  for (const s of [-1, 1]) p.push([box(12.6, 0.2, 0.36), BRASS, 0, 7.9 + s * 1.4, LONG + 0.62]);
+  // hay
+  const bale = (x, y, z, a = 0) => {
+    p.push([box(1.7, 0.85, 0.95), 0xd9b04c, x, y, z, 0, a]);
+    for (const k of [-0.45, 0.45])
+      p.push([box(0.06, 0.88, 0.98), 0x8a5d34, x + Math.cos(a) * k, y, z - Math.sin(a) * k, 0, a]);
+  };
+  for (const [x, z] of [
+    [-8, -9.8],
+    [8, -9.8],
+  ]) {
+    for (const k of [-0.9, 0.9]) bale(x + k, 0.5, z);
+    bale(x, 1.35, z, 0.1);
+    bale(x + Math.sign(x) * 0.9, 0.5, z + 1.1, 0.05);
+  }
+  bale(8.6, 0.5, 8.6, 1.4);
+  bale(-8.7, 0.5, 8.9, 1.7);
+  bale(-8.7, 1.35, 8.9, 1.6);
+  // the lanterns hang from the beams
+  for (const [x, y, z] of LAMPS)
+    p.push(
+      beam(IRON, 0.05, x, y + 0.4, z, x, 5.8, z),
+      [new THREE.ConeGeometry(0.4, 0.3, 6), IRON, x, y + 0.5, z],
+      [cyl(0.3, 0.3, 0.08, 6), IRON, x, y - 0.38, z],
+      ...[0, 1, 2].map((i) => [
+        box(0.05, 0.76, 0.05),
+        IRON,
+        x + Math.cos(i * 2.1) * 0.28,
+        y,
+        z + Math.sin(i * 2.1) * 0.28,
+      ]),
+    );
+  return p;
+}
+// Everything that stands on the floor. It is drawn BIG times as large, a little to the back
+function inside() {
+  const p = [];
   // the small one under the roof hangs from chains
-  p.push([box(4.4, 2.67, 0.12), 0x171b1f, 0, 3.95, -2.88]);
-  for (const x of [-2, 2]) p.push(beam(IRON, 0.06, x, 5, -2.88, x, 5.6, -2.88));
+  p.push([box(6.6, 3.95, 0.14), 0x171b1f, 0, 4.9, -1.12]);
+  for (const x of [-3, 3]) p.push(beam(IRON, 0.08, x, 6.4, -1.12, x, 8.4, -1.12));
   // counter
   p.push([box(5.2, 0.98, 0.7), W2, 0, 0.55, -1.2], [box(5.6, 0.12, 1), W3, 0, 1.08, -1.2]);
   for (let i = 0; i < 7; i++) p.push([box(0.09, 0.9, 0.06), W1, i * 0.84 - 2.52, 0.55, -0.83]);
@@ -191,35 +290,15 @@ function tavern() {
   }
   p.push(...mug(-5.2, 0.91, 1.6), ...mug(-4.75, 0.91, 2.4), ...mug(-5.25, 0.91, 2.9));
   p.push([cyl(0.24, 0.17, 0.06, 12), 0xd8d2c2, -4.95, 0.94, 2], [ball(0.13, 8, 6), 0xc98a44, -4.95, 1.02, 2]);
-  // the board with the name stands on the edge of the roof
-  p.push(
-    [box(7.4, 1.6, 0.16), W1, 0, 4.12, 5.86],
-    [box(7.7, 0.14, 0.3), BRASS, 0, 4.95, 5.86],
-    [box(7.7, 0.14, 0.3), BRASS, 0, 3.29, 5.86],
-  );
-  // hooks and tops of the lanterns
-  for (const [x, y, z] of LAMPS)
-    p.push(
-      beam(IRON, 0.035, x, y + 0.25, z, x, 3.8, z),
-      [new THREE.ConeGeometry(0.21, 0.16, 6), IRON, x, y + 0.26, z],
-      [cyl(0.16, 0.16, 0.05, 6), IRON, x, y - 0.2, z],
-      ...[0, 1, 2].map((i) => [
-        box(0.025, 0.4, 0.025),
-        IRON,
-        x + Math.cos(i * 2.1) * 0.145,
-        y,
-        z + Math.sin(i * 2.1) * 0.145,
-      ]),
-    );
   return p;
 }
 const LAMPS = [
-  [-3, 2.85, 2.4],
-  [3, 2.85, 2.4],
-  [-3, 2.75, -1.6],
-  [3, 2.75, -1.6],
-  [-6.4, 2.9, 1.4],
-  [6.4, 2.9, 1.4],
+  [-5, 4.4, LONG / 3],
+  [5, 4.4, LONG / 3],
+  [-6, 4.4, -LONG / 3],
+  [6, 4.4, -LONG / 3],
+  [-5, 4.4, LONG],
+  [5, 4.4, LONG],
 ];
 
 // The light of the lanterns, worked out in the material: real lamps would make every other thing slower too
@@ -248,7 +327,7 @@ lampP=(modelMatrix*lampQ).xyz;`,
 float lamp=0.;
 for(int i=0;i<${SPOTS.length};i++){
   vec3 to=spots[i]-lampP; float far=dot(to,to);
-  lamp+=max(0.,dot(normal,normalize((viewMatrix*vec4(to,0.)).xyz))*.8+.2)/(1.+far*.55);
+  lamp+=max(0.,dot(normal,normalize((viewMatrix*vec4(to,0.)).xyz))*.8+.2)/(1.+far*.2);
 }
 totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.42)*lamp*2.6;`,
       );
@@ -346,18 +425,24 @@ export class Market {
       g.add(o);
       return o;
     };
-    put(merged(tavern()), wood);
+    const inner = (this.in = new THREE.Group());
+    inner.scale.setScalar(BIG);
+    inner.position.z = -2;
+    g.add(inner);
+    put(merged(barn()), wood);
+    const things = put(merged(inside()), wood);
+    inner.add(things);
     put(merged(frame()), wood).castShadow = false;
     // glass of the lanterns
     put(
-      merged(LAMPS.map(([x, y, z]) => [cyl(0.13, 0.13, 0.36, 6), 0xffc45a, x, y, z])),
+      merged(LAMPS.map(([x, y, z]) => [cyl(0.25, 0.25, 0.7, 6), 0xffc45a, x, y, z])),
       new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
       false,
     );
     this.words(put);
     this.screens(put);
-    this.heaps(g);
-    this.merchant(g, wood);
+    this.heaps(inner);
+    this.merchant(inner, wood);
     this.beacon(world.scene);
     g.updateMatrixWorld(true);
   }
@@ -371,21 +456,24 @@ export class Market {
     c.strokeRect(14, 14, 996, 192);
     text(c, 'ORE MARKET', 512, 112, 166, '#ffd86b', 900, 'center');
     // the second one is on the back of the big screen
-    const list = [
-      [7, 1.42, 0, 4.12, 5.95, 0, 0, 1, 220 / 384],
-      [-11, 2.2, 0, LOW + SH / 2 + 1.55, -0.01, 0, 0, 1, 220 / 384],
-    ];
+    const crates = [],
+      list = [
+        [12, 2.5, 0, 7.9, LONG + 0.74, 0, 0, 1, 220 / 384],
+        [-15, 3.1, 0, LOW + SH / 2 + 1.5, AT - 0.42, 0, 0, 1, 220 / 384],
+      ];
     CRATES.forEach((x, i) => {
       c.fillStyle = '#f3e6c6';
       c.fillRect(i * 256 + 6, 234, 244, 140);
       c.fillStyle = '#' + matColor[i + ORE].getHexString();
       c.fillRect(i * 256 + 18, 338, 220, 26);
       text(c, MATS[i + ORE].name.toUpperCase(), i * 256 + 128, 286, 84, '#2a1a0e', 216, 'center');
-      list.push([0.94, 0.5, x, 0.4, -0.37, (i * 256 + 6) / 1024, 234 / 384, (i * 256 + 250) / 1024, 374 / 384]);
+      crates.push([0.94, 0.5, x, 0.4, -0.37, (i * 256 + 6) / 1024, 234 / 384, (i * 256 + 250) / 1024, 374 / 384]);
     });
     const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, emissive: 0xffffff, emissiveMap: tex });
-    m.emissiveIntensity = 0.45; // the front is in the shade
-    put(labels(list), lamplight(m), false).receiveShadow = true;
+    m.emissiveIntensity = 0.8; // the front is in the shade
+    lamplight(m);
+    put(labels(list), m, false).receiveShadow = true;
+    this.in.add(put(labels(crates), m, false));
   }
   // The big screen above the roof and a small one over the counter show the same picture
   screens(put) {
@@ -398,11 +486,12 @@ export class Market {
         if (this.old) this.old = this.wait = 0;
       };
     for (const [w, y, z] of [
-      [SW, LOW + SH / 2, 0.64],
-      [4.2, 3.95, -2.8],
+      [SW, LOW + SH / 2, AT + 0.64],
+      [6.3, 4.9, -1.04],
     ]) {
       const o = put(new THREE.PlaneGeometry(w, (w * SH) / SW), m, false);
       o.position.set(0, y, z);
+      if (w !== SW) this.in.add(o);
       o.onBeforeRender = see; // nobody looks: no need to draw it again
     }
   }
@@ -492,7 +581,7 @@ export class Market {
     const pos = [],
       col = [],
       ix = [],
-      ys = [18.4, 24, 45, 80, 130],
+      ys = [30, 38, 56, 90, 145],
       al = [0.1, 0.75, 0.7, 0.55, 0];
     const c = new THREE.Color(0x12e86a);
     ys.forEach((y, j) => {
@@ -541,7 +630,7 @@ export class Market {
       ]),
       new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false }),
     );
-    this.down.position.y = 22;
+    this.down.position.y = 36;
     this.sign.add(beamM, this.down);
     scene.add(this.sign);
   }
@@ -684,10 +773,10 @@ export class Market {
       p = this.cam.position;
     if (this.sign.visible) {
       this.sign.rotation.y = Math.atan2(p.x - MARKET.x, p.z - MARKET.z);
-      this.down.position.y = 22.4 + Math.sin(t * 3.2) * 0.9;
+      this.down.position.y = 36 + Math.sin(t * 3.2) * 0.9;
     }
     // the merchant
-    const v = this.g.worldToLocal(this.v.copy(p)),
+    const v = this.in.worldToLocal(this.v.copy(p)),
       man = this.man,
       near = Math.hypot(v.x, v.z) < 16,
       to = near

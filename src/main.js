@@ -15,7 +15,7 @@ import { withPrestige } from './shared/ranks.js';
 import { leaderboard } from './shared/leaderboard.js';
 
 const KEY = 'move-the-mountain-2',
-  VERSION = '0.14',
+  VERSION = '0.15',
   START = { x: -4, z: 37 },
   $ = (id) => document.getElementById(id),
   canvas = $('view'),
@@ -336,6 +336,14 @@ function lock() {
     /* falls back to look-without-lock */
   }
 }
+// Who has never sold anything first sees where the market is, and then the hill. The mouse and thumbs work all the time
+let tour = null; // { t, turn: how much is left to turn }
+function showMarket() {
+  const a = Math.atan2(P.x - MARKET.x, P.z - MARKET.z);
+  tour = { t: 0, turn: P.yaw - a };
+  P.yaw = a;
+  P.pitch = 0.2;
+}
 function begin() {
   pickT = 1;
   audio.start();
@@ -351,6 +359,7 @@ const ui = new UI({
   play(fresh) {
     if (fresh) swap(new Sim());
     begin();
+    if (!sim.s.sales) showMarket();
   },
   resume: begin,
   closePanel() {
@@ -516,6 +525,7 @@ addEventListener('pagehide', () => {
 });
 
 function hint() {
+  if (tour) return 'This is the market. Bring your ore here and sell it when the price is green';
   const s = sim.s;
   if (s.cleared) return '';
   if (sim.left < sim.total * 0.03) return 'The rest is falling apart';
@@ -663,6 +673,13 @@ function step(dt) {
   actors.update(sim, t, dt);
   view(dt);
   market.update(live, sim);
+  if (tour && (P.moving || B.on(0) || B.on(1))) tour.t = 99; // already at work: turn to the hill at once
+  if (tour && live && (tour.t += live) > 2.4) {
+    const d = tour.turn * Math.min(1, live * (tour.t > 99 ? 14 : 2.5));
+    P.yaw += d;
+    P.pitch *= Math.exp(-live * 2);
+    if (Math.abs((tour.turn -= d)) < 0.01) tour = null;
+  }
   {
     // which way the market is, seen from where the player looks
     const x = MARKET.x - P.x,

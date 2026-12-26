@@ -5,7 +5,7 @@ export const N = 161,
   RHO = 2.2;
 export const HOPPER = { x: 0, z: 41 },
   DOCK = { x: 11, z: 41 },
-  MARKET = { x: 27, z: 43, r: 6.5 }; // the tavern where the player sells ore. r: how close is close enough
+  MARKET = { x: 39, z: 38, r: 12 }; // the barn where the player sells ore. r: how close is close enough
 export const MATS = [
   { name: 'Gravel', price: 10, color: [0.47, 0.42, 0.35] },
   { name: 'Stone', price: 18, color: [0.42, 0.43, 0.45] },

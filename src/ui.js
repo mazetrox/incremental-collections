@@ -275,9 +275,9 @@ export class UI {
     const q = (this.q = m.quote()),
       box = $('ore');
     box.className = q.sell ? 'good' : '';
-    box.hidden = q.value < 1;
-    set(box.children[1], 'Ore ' + fmt(q.value));
-    set(box.children[2], q.sell ? `Sell now! Market ${Math.round(this.far || 0)} m` : 'Wait for a price of 100%');
+    const way = `Market ${Math.round(this.far || 0)} m`;
+    set(box.children[1], q.value < 1 ? way : 'Ore ' + fmt(q.value));
+    set(box.children[2], q.sell ? 'Sell now! ' + way : q.value < 1 ? 'Sell your ore here' : 'Wait for green. ' + way);
     $('sellb').classList.toggle('good', q.sell);
     if ($('mkt').hidden) return;
     set($('mmoney'), fmt(m.s.money));
