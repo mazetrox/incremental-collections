@@ -1,7 +1,7 @@
-// Runs every check at the same time. Run: npm test
+// Runs every check at the same time, for at most a minute each. Run: npm test
 import { spawn } from 'node:child_process';
 
-const CHECKS = ['mountain-checks', 'giant-powers', 'kite-checks', 'axe-checks'];
+const CHECKS = ['mountain-checks', 'giant-powers', 'kite-checks', 'axe-checks', 'new-game-checks'];
 const results = await Promise.all(
   CHECKS.map(
     (name) =>
@@ -10,7 +10,14 @@ const results = await Promise.all(
         const child = spawn(process.execPath, [`tools/${name}.mjs`]);
         child.stdout.on('data', (part) => (text += part));
         child.stderr.on('data', (part) => (text += part));
-        child.on('exit', (code) => done({ name, code, text }));
+        const late = setTimeout(() => {
+          text += '\nStuck: stopped after a minute.';
+          child.kill('SIGKILL');
+        }, 60000);
+        child.on('exit', (code, signal) => {
+          clearTimeout(late);
+          done({ name, code: signal ? 1 : code, text });
+        });
       }),
   ),
 );

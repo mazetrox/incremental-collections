@@ -45,24 +45,38 @@
 
 Nobody can push straight to `main`.
 
+## Make a new game
+
+In Claude Code, open this folder and type `/new-game`. Claude asks what the game is and which parts use the general settings: audio, buttons, skills, graphics, saving and menus. Then it builds from the starter game.
+
+Without Claude:
+
+```
+npm run new-game -- my-game "My Game" "#5fd0b5"
+```
+
+This copies `src/starter/` to `src/my-game/`. The game is then at http://localhost:5178/my-game.html and on the start page.
+
 ## Who edits what
 
 Try to work on different games at the same time.
 
-| Game          | Files                                                                                     |
-| ------------- | ----------------------------------------------------------------------------------------- |
-| Nyrkki        | `src/giant/`                                                                              |
-| Lapio         | `src/main.js`, `src/sim.js`, `src/world.js`, `src/ui.js`, `src/audio.js`, `src/page.html` |
-| Kite-kuningas | `src/kite/`                                                                               |
-| Kirves        | `src/axe/`                                                                                |
-| The Caves     | `caves/`                                                                                  |
-| Virus Wars    | `virus/index.html`                                                                        |
-| Start page    | `src/home/`                                                                               |
-| Ticket list   | `tickets.html`                                                                            |
+| Game                  | Files                                                                                     |
+| --------------------- | ----------------------------------------------------------------------------------------- |
+| Nyrkki                | `src/giant/`                                                                              |
+| Lapio                 | `src/main.js`, `src/sim.js`, `src/world.js`, `src/ui.js`, `src/audio.js`, `src/page.html` |
+| Kite-kuningas         | `src/kite/`                                                                               |
+| Kirves                | `src/axe/`                                                                                |
+| The Caves             | `caves/`                                                                                  |
+| Virus Wars            | `virus/index.html`                                                                        |
+| Start page            | `src/home/`                                                                               |
+| Ticket list           | `tickets.html`                                                                            |
+| Starter for new games | `src/starter/`                                                                            |
 
 **Shared files.** Tell the other person before you change these, and test every game that uses them:
 
 - `src/binds.js`, `src/music.js`, `src/volume.js` and `src/graphics.js` are used by several games.
+- `src/shared/` is used by every game made with `/new-game`.
 - `src/world.js` and `src/sim.js` belong to Lapio, but Nyrkki uses a few parts of them.
 
 ## So we do not clash
@@ -97,6 +111,6 @@ Too messy? `git merge --abort` takes you back to where you were.
 ## Our rules
 
 - Player skills stay between runs, maps and levels. Never reset them.
-- Raise the game's `VERSION` when you change it.
+- Raise the game's version when you change it: `version` in `game.json`, or `VERSION` in the older games.
 - Do not break old saves.
 - The project is public. Never add passwords or private things.

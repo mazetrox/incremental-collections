@@ -244,6 +244,7 @@
           <span class="go">Play</span>
         </div></a
       >
+      <!--NEW GAMES-->
     </main>
     <script>
       const read = (k) => {
@@ -292,7 +293,15 @@
             : '',
         );
       }
-      addEventListener('pageshow', show);
+      // games made from the starter keep a few words about the progress in their save
+      function showNew() {
+        for (const a of document.querySelectorAll('[data-game]'))
+          put(a.id, read('maze-save-' + a.dataset.game)?.note || '');
+      }
+      addEventListener('pageshow', () => {
+        show();
+        showNew();
+      });
     </script>
   </body>
 </html>

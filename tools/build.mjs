@@ -2,6 +2,8 @@
 // Never edit files in dist/ by hand and never add them to git: GitHub builds them itself.
 import { build } from 'esbuild';
 import fs from 'node:fs';
+import { newGames } from './games.mjs';
+import { ink } from '../src/shared/ink.js';
 
 const OUT = 'dist/';
 const GAMES = {
@@ -27,15 +29,51 @@ async function game([name, folder]) {
   );
 }
 
+// games made from src/starter: found by their game.json, and shown on the start page unless they are hidden
+const NEW = newGames();
+// hidden games, like the starter, are for developers: npm start shows them, the live site does not have them
+const DEV = process.argv.includes('--dev');
+const safe = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+async function newGame({ id, name, folder, hidden }) {
+  const result = await build({ ...options, entryPoints: [folder + 'main.js'], write: false });
+  const code = result.outputFiles[0].text.replace(/<\/script/g, '<\\/script');
+  const read = (file, other = '') => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : other);
+  if (hidden && !DEV) return; // it was still built above, so a mistake in it is noticed
+  // a game with menus of its own brings its own page.html
+  const page = read(folder + 'page.html') || read('src/shared/page.html');
+  const parts = { NAME: safe(name), STYLE: read(folder + 'style.css'), GAME: code };
+  fs.writeFileSync(
+    OUT + id + '.html',
+    page.replace(/\/\*(NAME|STYLE|GAME)\*\//g, (_, part) => parts[part]),
+  );
+}
+function card({ id, name, about, colour, folder }) {
+  const file = folder + 'picture.jpg';
+  const picture = fs.existsSync(file)
+    ? `<i style="background-image: url(data:image/jpeg;base64,${fs.readFileSync(file).toString('base64')})"></i>`
+    : '';
+  return `<a id="game-${id}" data-game="${id}" href="${id}.html"><div class="pic" style="background: ${colour}">${picture}</div>
+        <div class="txt" style="background: ${colour}; color: ${ink(colour)}">
+          <h2>${safe(name)}</h2>
+          <p>${safe(about)}</p>
+          <p class="save"></p>
+          <span class="go">Play</span>
+        </div></a>`;
+}
+
 // the start page, with its pictures inside
 function home() {
   const page = fs.readFileSync('src/home/page.html', 'utf8').replace(/\/\*([A-Z]+)\*\//g, (_, name) => {
     return 'data:image/jpeg;base64,' + fs.readFileSync(`src/home/${name.toLowerCase()}.jpg`).toString('base64');
   });
-  fs.writeFileSync(OUT + 'index.html', page);
+  const cards = NEW.filter((g) => !g.hidden).map(card);
+  fs.writeFileSync(
+    OUT + 'index.html',
+    page.replace('<!--NEW GAMES-->', () => cards.join('\n')),
+  );
 }
 
-await Promise.all(Object.entries(GAMES).map(game));
+await Promise.all([...Object.entries(GAMES).map(game), ...NEW.map(newGame)]);
 await build({ ...options, entryPoints: ['src/music-corner.js'], outfile: OUT + 'music.js' });
 home();
 fs.copyFileSync('tickets.html', OUT + 'tickets.html');
