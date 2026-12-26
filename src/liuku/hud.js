@@ -146,6 +146,10 @@ export function hud(el) {
         );
       }
     },
+    // the words about the last run are on the screen
+    get ended() {
+      return dead > 0;
+    },
     // a hint under the clock for 5 seconds
     say(words) {
       hint = 5;

@@ -2,7 +2,7 @@
 
 GitHub Pages only serves files, so it cannot see or count visitors. This small program on Cloudflare (free) does it.
 
-It counts each IP address once, and once for each game it opens. The start page shows both. It saves a scrambled form of the address, never the address itself.
+It counts each IP address once, and once for each game it opens. The start page shows the visitors. The players of each game are only counted, not shown. It saves a scrambled form of the address, never the address itself.
 
 While `url` in `address.json` is empty, the site asks nobody and shows no counter.
 

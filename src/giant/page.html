@@ -241,6 +241,137 @@
           sans-serif;
         margin-top: auto;
       }
+      /* the cards that come up while playing. The bars and the hint move up from under them */
+      #picks {
+        position: fixed;
+        left: 50%;
+        bottom: 12px;
+        width: min(750px, calc(96vw / var(--fit, 1)));
+        transform: translateX(-50%);
+        visibility: hidden;
+        pointer-events: none;
+      }
+      #picks.up {
+        visibility: visible;
+        animation: pin 0.22s ease-out;
+      }
+      #picks.up button {
+        pointer-events: auto;
+      }
+      #picks.out {
+        visibility: visible;
+        animation: pout 0.36s ease-in forwards;
+      }
+      @keyframes pin {
+        from {
+          opacity: 0;
+          translate: 0 40px;
+        }
+      }
+      @keyframes pout {
+        60% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0;
+          visibility: hidden;
+        }
+      }
+      #picks p {
+        margin: 0 0 5px;
+        font-size: 17px;
+        font-weight: 700;
+        line-height: 1;
+      }
+      #picks p span {
+        display: inline-block;
+        background: #141b21d9;
+        padding: 5px 9px;
+      }
+      #pm:empty {
+        display: none;
+      }
+      #live {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+      }
+      #live button {
+        flex: 0 1 calc((100% - 20px) / 3);
+        min-width: 0;
+        min-height: 96px;
+        margin: 0;
+        padding: 8px 10px;
+        display: grid;
+        grid-template-columns: auto 1fr;
+        grid-template-rows: auto auto 1fr;
+        gap: 0 9px;
+        text-align: left;
+        background: #f3f1ea;
+        color: #1c2226;
+        font-weight: 400;
+        font-size: 15px;
+        line-height: 1.2;
+        box-shadow: 0 2px 10px #0008;
+      }
+      #live button:hover {
+        background: #ffe3cf;
+      }
+      #live kbd {
+        grid-row: 1 / 3;
+        align-self: center;
+        width: 32px;
+        font:
+          700 24px/34px Bahnschrift,
+          sans-serif;
+        text-align: center;
+        background: #ff6a1f;
+        color: #1c1208;
+      }
+      #live b {
+        font-size: 19px;
+        line-height: 1.05;
+      }
+      #live i {
+        font-style: normal;
+        font-weight: 700;
+        color: #8a3410;
+      }
+      #live span {
+        grid-column: 1 / -1;
+        margin-top: 4px;
+      }
+      #live .got {
+        background: #ff6a1f;
+        color: #1c1208;
+        animation: got 0.36s ease-out;
+      }
+      #live .got i {
+        color: inherit;
+      }
+      #picks.out button:not(.got) {
+        opacity: 0.35;
+      }
+      @keyframes got {
+        35% {
+          transform: translateY(-12px) scale(1.06);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #picks.up,
+        #live .got {
+          animation: none;
+        }
+      }
+      .picking #sta {
+        bottom: 132px;
+      }
+      .picking #chg {
+        bottom: 146px;
+      }
+      .picking #hint {
+        bottom: 164px;
+      }
       #sta {
         left: 50%;
         bottom: 26px;
@@ -845,6 +976,20 @@
         font-size: 19px;
         text-wrap: balance;
       }
+      html.touch #live kbd {
+        display: none;
+      }
+      html.touch #live button {
+        grid-template-columns: 1fr;
+        font-size: 16px;
+      }
+      /* between the stick and the round buttons */
+      html.touch #picks {
+        left: calc(var(--u) * 138);
+        right: calc(var(--u) * 156);
+        width: auto;
+        transform: none;
+      }
       @media (orientation: portrait) {
         html.touch #hint {
           left: 8%;
@@ -873,6 +1018,23 @@
           left: 22%;
           width: 30%;
         }
+        html.touch #picks {
+          left: 3%;
+          right: 3%;
+          bottom: calc(var(--u) * 176);
+        }
+        html.touch .picking #sta {
+          bottom: 26px;
+        }
+        html.touch .picking #chg {
+          bottom: 44px;
+        }
+        html.touch .picking #hint {
+          bottom: calc(var(--u) * 290);
+        }
+        html.touch .picking #way {
+          top: 52% !important;
+        }
         html.touch #cards {
           grid-template-columns: 1fr;
         }
@@ -900,6 +1062,10 @@
       <div class="hud" id="hint"></div>
       <div class="hud" id="chg"><i></i></div>
       <div class="hud" id="sta"><i></i></div>
+      <div id="picks">
+        <p><span>Pick a skill</span> <span id="pm"></span></p>
+        <div id="live"></div>
+      </div>
     </div>
     <div class="hud" id="stamp"><b></b><span></span></div>
     <div id="pick3" hidden>
@@ -915,7 +1081,8 @@
         <p id="gp"></p>
         <p>
           <b>Growing</b> makes you hit harder, walk faster, jump further and smash bigger things. At every 10x you also
-          pick one of three skills. Pick the same one again to make it stronger.
+          pick one of three skills, and the game goes on while you choose. Pick the same one again to make it stronger.
+          <span class="no-touch">When the cards are up, 1, 2 and 3 choose one.</span>
           <span class="no-touch">Press K for the whole skill tree.</span>
         </p>
         <p>

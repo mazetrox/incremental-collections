@@ -312,10 +312,6 @@
         font-size: 16px;
         margin-bottom: 10px;
       }
-      .players:not([hidden]) {
-        display: block;
-        font-weight: 700;
-      }
       main a[hidden] {
         display: none;
       }
@@ -474,21 +470,14 @@
         const kind = document.createElement('p');
         kind.className = 'kind';
         kind.textContent = a.dataset.types.split(',').join(', ') + ', ' + a.dataset.view;
-        kind.append(Object.assign(document.createElement('span'), { className: 'players', hidden: true }));
         a.querySelector('h2').after(kind);
       }
       filter();
       // the visitor counter calls this with its answer, see counter/README.md
-      function showVisitors({ visitors, players = {} }) {
+      function showVisitors({ visitors }) {
         const all = document.getElementById('visitors');
         all.textContent = 'Unique visitors: ' + (visitors || 0).toLocaleString('en');
         all.hidden = !visitors;
-        for (const a of cards) {
-          const n = players[a.getAttribute('href').replace(/(\/index)?\.html$/, '')] || 0,
-            e = a.querySelector('.players');
-          e.textContent = n.toLocaleString('en') + (n === 1 ? ' player' : ' players');
-          e.hidden = !n;
-        }
       }
       const read = (k) => {
           try {

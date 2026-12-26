@@ -75,6 +75,8 @@ For a 3D game use three.js in `main.js`, and give `menus()` a `graphics: { rende
 
 If a part is manual, leave its shared code out of the game. `menus()` hides the settings of a manual part by itself, and `extra(el)` is the place for the game's own settings.
 
+Skill cards stop the game. In a fast game `livePicks: true` in the options of `menus()` keeps it going: the cards come to the bottom of the screen, and 1, 2 and 3 choose.
+
 ## 5. Try it
 
 1. `npm run format` and `npm test`. Fix what fails. Never change a check just to make it pass.

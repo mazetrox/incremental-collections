@@ -215,6 +215,115 @@
         font-weight: 700;
         margin-top: auto;
       }
+      /* the cards while the game goes on, see livePicks in menus.js */
+      #pick.live {
+        inset: auto 0 calc(14px + var(--picks-up, 0px));
+        z-index: 5;
+        display: block;
+        overflow: visible;
+        padding: 0;
+        background: none;
+        pointer-events: none;
+      }
+      #pick.live > div {
+        width: min(740px, calc(100vw / var(--fit, 1) - 24px));
+        margin: 0 auto;
+      }
+      #picktitle {
+        display: flex;
+        gap: 12px;
+        margin: 0 0 5px 4px;
+        font-size: 16px;
+        font-weight: 700;
+        line-height: 1.2;
+        text-shadow:
+          0 0 3px #000,
+          0 1px 3px #000,
+          0 0 9px #000;
+      }
+      #pickmore:empty {
+        display: none;
+      }
+      .live #cards {
+        display: flex;
+        justify-content: center;
+        gap: 8px;
+        width: auto;
+      }
+      .live #cards button {
+        flex: 0 1 calc((100% - 16px) / 3);
+        min-width: 0;
+        min-height: 88px;
+        display: grid;
+        grid-template: auto 1fr auto / auto 1fr auto;
+        gap: 3px 9px;
+        align-items: start;
+        padding: 9px 12px;
+        line-height: 1.2;
+        pointer-events: auto;
+        animation: pick-in 0.22s ease-out backwards;
+      }
+      .live #cards button:nth-child(2) {
+        animation-delay: 0.04s;
+      }
+      .live #cards button:nth-child(3) {
+        animation-delay: 0.08s;
+      }
+      .live #cards kbd {
+        order: -1;
+        margin: 0;
+        width: 26px;
+        text-align: center;
+        font-size: 20px;
+        line-height: 26px;
+        background: var(--main);
+        color: var(--on-main);
+      }
+      .live #cards b {
+        font-size: 20px;
+      }
+      .live #cards i {
+        margin: 0;
+        font-size: 14px;
+      }
+      .live #cards span {
+        grid-column: 1 / -1;
+        font-size: 16px;
+      }
+      .live.done #cards button {
+        opacity: 0;
+        transition: opacity 0.15s;
+      }
+      .live.done #cards .chosen {
+        opacity: 1;
+        animation: pick-done 0.4s ease-out;
+      }
+      @keyframes pick-in {
+        from {
+          opacity: 0;
+          transform: translateY(60px);
+        }
+      }
+      @keyframes pick-done {
+        20% {
+          transform: scale(1.07);
+          filter: brightness(2);
+        }
+        70% {
+          opacity: 1;
+          transform: none;
+          filter: none;
+        }
+        to {
+          opacity: 0;
+          transform: translateY(-14px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .live #cards button {
+          animation: none !important;
+        }
+      }
       #perklist {
         list-style: none;
         margin: 0;
@@ -314,6 +423,7 @@
     <div id="pick" class="screen" hidden>
       <div>
         <h1>Pick a skill</h1>
+        <p id="picktitle" role="status" hidden><span>Pick a skill</span><span id="pickmore"></span></p>
         <div id="cards"></div>
       </div>
     </div>

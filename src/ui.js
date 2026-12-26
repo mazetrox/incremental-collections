@@ -91,6 +91,8 @@ export class UI {
     click('mclose', () => h.closePanel());
     click('sellgood', () => this.sell(this.q.rows.filter((q) => q.good).map((q) => q.i)));
     click('sellall', () => this.sell());
+    // the skill cards never take the focus, because Space would then press them
+    $('cards').addEventListener('mousedown', (e) => e.preventDefault());
     this.items = [];
     this.groups = [];
     for (const g of [...new Set(UPS.map((u) => u.g))]) {
@@ -118,7 +120,8 @@ export class UI {
     }
   }
   hideOverlays() {
-    for (const i of ['start', 'pause', 'cleared', 'picker', 'rise']) $(i).hidden = true;
+    for (const i of ['start', 'pause', 'cleared', 'rise']) $(i).hidden = true;
+    this.hidePicks();
     this.hud.hidden = false;
   }
   over(id) {
@@ -218,30 +221,83 @@ export class UI {
     void f.offsetWidth;
     f.className = 'go';
   }
-  showPick() {
+  // Skill cards at the bottom of the screen while the game goes on. Called all the time; on: may they be up now?
+  picks(on) {
+    if (this.taken || on === !$('picks').hidden) return;
+    if (!on) return this.hidePicks();
     const m = this.h.sim(),
+      fresh = !m.s.offer,
       ids = m.deal();
-    this.over('picker');
+    if (fresh) this.h.dealt(); // the same three are there after a reload too
     this.pickAt = performance.now();
+    this.armed = null;
     $('cards').replaceChildren(
       ...ids.map((id, i) => {
         const q = SKILLS.find((q) => q.id === id),
           n = m.K(id),
-          k = SKILLS.filter((k) => k.req === id && !n),
-          b = el('button');
+          b = el('button'),
+          text = el('span');
+        b.type = 'button';
+        b.tabIndex = -1;
         b.dataset.pick = id;
-        b.append(el('b', '', q.name), el('i', '', n ? `Level ${n} to ${n + 1}` : 'New'), el('span', '', q.d(n + 1)));
-        if (k.length) b.append(el('span', '', 'Opens ' + k.map((k) => k.name).join(' and ')));
-        b.append(el('small', 'no-touch', 'Press ' + (i + 1)));
-        b.onclick = () => this.pick(id);
+        text.append(el('i', '', n ? `Level ${n} to ${n + 1}` : 'New'), ' ' + q.d(n + 1));
+        b.append(el('kbd', '', String(i + 1)), el('b', '', q.name), text);
+        // A press that began before the cards were there does not count, and neither does a thumb that slides
+        let at = null;
+        b.onpointerdown = (e) => {
+          this.armed = this.early ? null : id;
+          at = [e.clientX, e.clientY];
+        };
+        // A second finger makes no click while the first one holds the stick
+        b.onpointerup = (e) => {
+          if (e.pointerType !== 'touch') return;
+          if (Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 14) this.armed = null;
+          if (this.armed === id) this.pick(id);
+        };
+        b.onclick = (e) => {
+          if (!e.detail || this.armed === id) this.pick(id);
+        };
         return b;
       }),
     );
+    $('picks').hidden = false;
+    this.hud.classList.add('picking');
+    this.pickRoom();
+    sfx.offer();
+  }
+  // How much of the bottom the cards take, so that the hint and the Sell button go above them
+  pickRoom() {
+    const box = $('picks');
+    if (box.hidden) return;
+    const more = this.h.sim().owed - 1;
+    if (!this.taken) set(box.firstElementChild, 'Pick a skill' + (more > 0 ? `, ${more} more` : ''));
+    const a = this.hud.getBoundingClientRect(),
+      p = (((a.bottom - box.getBoundingClientRect().top) / a.height) * 100).toFixed(2) + '%';
+    if (p !== this.room) this.hud.style.setProperty('--low', (this.room = p));
+  }
+  get early() {
+    return performance.now() - this.pickAt < 350;
+  }
+  // The keys 1, 2 and 3. True: the cards are up, so the key has no other job now
+  pickKey(code) {
+    const k = /^(?:Digit|Numpad)([123])$/.exec(code);
+    if (!k || $('picks').hidden) return false;
+    const b = $('cards').children[k[1] - 1];
+    if (b && !this.early) this.pick(b.dataset.pick);
+    return true;
   }
   pick(id) {
-    if (performance.now() - this.pickAt < 350 || !this.h.sim().take(id)) return;
+    if (this.taken || this.early || $('picks').hidden || !this.h.sim().take(id)) return;
+    for (const b of $('cards').children) b.className = b.dataset.pick === id ? 'got' : 'gone';
+    this.taken = setTimeout(() => this.hidePicks(), 300);
     sfx.find();
-    this.h.resume();
+    this.h.picked();
+  }
+  hidePicks() {
+    clearTimeout(this.taken);
+    this.taken = 0;
+    $('picks').hidden = true;
+    this.hud.classList.remove('picking');
   }
   stamp(a, b, gold) {
     const s = $('stamp');
@@ -252,11 +308,13 @@ export class UI {
     s.className = gold ? 'go gold' : 'go';
   }
   openPanel() {
+    this.hidePicks();
     this.panelOpen = true;
     $('panel').hidden = false;
     this.refresh();
   }
   openMarket() {
+    this.hidePicks();
     this.panelOpen = true;
     $('mkt').hidden = false;
     this.refresh();
@@ -367,6 +425,7 @@ export class UI {
     );
     this.strikes(m);
     this.market(m);
+    this.pickRoom();
     if (!this.panelOpen) return;
     set($('pmoney'), fmt(s.money));
     set($('pinc'), fmt(m.income) + ' per second');

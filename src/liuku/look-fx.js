@@ -560,6 +560,24 @@ export function effects(scene) {
         pixel(x, p.y + rnd(0, 1.5), z, p.vx * 0.9, rnd(3, 11), p.vz * 0.9, WHITE, rnd(0.5, 1.1), rnd(0.04, 0.09), 0);
       }
     },
+    pick(e, p) {
+      ring(p.x, p.y + 0.1, p.z, 0, 1, 0, RED, 0.5, 0.4, 3.4, 1);
+      for (let i = some(16); i > 0; i--) {
+        const a = rnd(0, 6.3);
+        pixel(
+          p.x + Math.cos(a) * 0.6,
+          p.y + rnd(0, 1.2),
+          p.z + Math.sin(a) * 0.6,
+          p.vx * 0.9,
+          rnd(3, 8),
+          p.vz * 0.9,
+          WHITE,
+          rnd(0.4, 0.8),
+          0.07,
+          0,
+        );
+      }
+    },
     // the next run has already begun: the hero lights up in the new city
     dead(e, p) {
       reset();

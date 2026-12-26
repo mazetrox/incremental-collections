@@ -15,7 +15,7 @@ import { withPrestige } from './shared/ranks.js';
 import { leaderboard } from './shared/leaderboard.js';
 
 const KEY = 'move-the-mountain-2',
-  VERSION = '0.15',
+  VERSION = '0.16',
   START = { x: -4, z: 37 },
   $ = (id) => document.getElementById(id),
   canvas = $('view'),
@@ -362,6 +362,11 @@ const ui = new UI({
     if (!sim.s.sales) showMarket();
   },
   resume: begin,
+  dealt: () => save(),
+  picked() {
+    save();
+    pickT = 0.4; // the next cards, if there are more
+  },
   closePanel() {
     ui.closePanel();
     lock();
@@ -472,12 +477,6 @@ addEventListener('keydown', (e) => {
     if (e.code === 'Escape') settings(false);
     return;
   }
-  if (!$('picker').hidden) {
-    const b = $('cards').children['123'.indexOf(e.key)];
-    if (b && e.key && !e.repeat) b.click();
-    if (e.code === 'Tab') e.preventDefault();
-    return;
-  }
   if (e.code === 'Tab') {
     e.preventDefault();
     if (e.repeat || !playing || sim.s.cleared) return;
@@ -513,6 +512,8 @@ addEventListener('keydown', (e) => {
     }
     return;
   }
+  // only real keys choose a skill: the round buttons on a phone send made up ones, and those keep their own job
+  if (e.isTrusted && ui.pickKey(e.code)) return;
   if (e.code === 'Space') e.preventDefault();
   press(same(e.code));
 });
@@ -649,13 +650,9 @@ function step(dt) {
       );
       floatV = 0;
     }
-    if (sim.owed > 0 && !sim.s.cleared && !sim.strikes.length && active() && (pickT -= dt) < 0) {
-      playing = false;
-      keys.clear();
-      document.exitPointerLock?.();
-      save();
-      ui.showPick();
-    }
+    const free = sim.owed > 0 && !sim.s.cleared && !sim.strikes.length && !tour && active();
+    if (free) pickT -= dt;
+    ui.picks(free && pickT < 0);
     if ((saveT += dt) > 10) {
       saveT = 0;
       save();

@@ -1145,7 +1145,7 @@ try {
   /* start clean */
 }
 const prog = readSave(saved, best),
-  VERSION = '0.15';
+  VERSION = '0.16';
 $('ver').textContent = 'Version ' + VERSION; // raise this with every update
 let saveT = 0;
 function keep() {
@@ -1167,6 +1167,7 @@ function reset(id = mapId, level = prog.sel[id]) {
   }
   core ||= new Core(id, { skills: prog.skills, over: prog.over, level, prestige: prog.prestige });
   goal = null;
+  hidePick();
   pickT = 0.8;
   puffs.forEach((u) => {
     u.l = 0;
@@ -1331,7 +1332,8 @@ function events() {
       slow = 0.55;
       shake = 0.8;
       buildFists(e.i + 1);
-      pickT = 1.1;
+      pickT = Math.max(pickT, 1.1);
+      more();
       if (e.i === 3) hintT = 9;
     } else if (e.t === 'boom') {
       if (e.s > h * 0.1) {
@@ -1387,6 +1389,8 @@ function events() {
       stamp(tonnes(core.goal), 'Level ' + L + ' done in ' + clock(core.t));
       sfx.stage();
       slow = 1.2;
+      hidePick(); // they come back if the player keeps smashing
+      pickT = 4;
       if (!old || core.t < old) prog.best[mapId][L] = core.t;
       if (!(prog.now[mapId][L] <= core.t)) prog.now[mapId][L] = core.t;
       if (opened) prog.top[mapId] = L + 1;
@@ -1675,6 +1679,7 @@ function step(raw) {
   // The hands scale with you, so they always look like your own.
   uH.value = H;
   hands.scale.setScalar(H);
+  lift += ((picking ? 1 : 0) - lift) * Math.min(1, wall * 9);
   fists.forEach((m, i) => {
     sw[i] = Math.min(1, sw[i] + dt / 0.24);
     const u = Math.sin(Math.sqrt(sw[i]) * Math.PI),
@@ -1683,7 +1688,7 @@ function step(raw) {
     m.a = (m.a || 0) + (a - (m.a || 0)) * Math.min(1, dt * 10);
     m.position.set(
       m.sd * (0.25 - u * 0.17),
-      -0.23 + b + u * 0.12 + m.a - charge * 0.1 - Math.sin(land * Math.PI) * 0.12,
+      -0.23 + b + u * 0.12 + lift * 0.075 * (1 - u) + m.a - charge * 0.1 - Math.sin(land * Math.PI) * 0.12,
       -0.42 - u * 0.36 * (1 + 0.9 * core.pw.arms) + charge * 0.08,
     );
     m.rotation.set(0.25 - u * 0.2 - m.a, m.sd * (0.15 + u * 0.2), -m.sd * u * 0.5);
@@ -1717,7 +1722,7 @@ function step(raw) {
     keep();
   }
   if (playing) hud(wall);
-  if (playing && core.owed > 0 && (pickT -= wall) <= 0) showPick();
+  if (playing && !picking && core.owed > 0 && (pickT -= wall) <= 0) showPick();
 }
 let hudT = 0,
   ns = 1;
@@ -1760,42 +1765,66 @@ function nowList() {
 }
 const owned = () =>
   POWERS.filter((q) => core.pw[q.id]).map((q) => q.name + (core.pw[q.id] > 1 ? ' ' + core.pw[q.id] : ''));
+// ---------- picking a skill: the cards come up while the game goes on ----------
 let pickT = 0,
-  pickAt = 0;
+  pickAt = 0,
+  picking = false, // the cards are up, and 1 2 3 choose
+  lift = 0; // the fists move up from behind the cards
+const more = () => ($('pm').textContent = core.owed > 1 ? core.owed - 1 + ' more' : '');
 function showPick() {
-  playing = false;
-  keys.clear();
-  charge = 0;
+  picking = true;
   pickAt = performance.now();
-  $('stamp').className = 'hud';
-  document.exitPointerLock?.();
-  $('pick3').firstElementChild.textContent = 'Pick a skill';
-  $('cards').innerHTML = core
+  $('live').innerHTML = core
     .deal()
     .map((id, i) => {
       const q = POWERS.find((q) => q.id === id),
         n = core.pw[id];
-      return `<button data-pw="${id}"><b>${q.name}</b><i>${n ? 'Level ' + n + ' to ' + (n + 1) : 'New'}</i><span>${q.d(n + 1)}</span>${((k) => (k && !n ? `<span>Opens ${k.name}</span>` : ''))(POWERS.find((k) => k.req === id))}<kbd>Press ${i + 1}</kbd></button>`;
+      return `<button type="button" tabindex="-1" data-i="${i}"><kbd>${i + 1}</kbd><b>${q.name}</b><i>${n ? 'Level ' + n + ' to ' + (n + 1) : 'New'}</i><span>${q.d(n + 1)}</span></button>`;
     })
     .join('');
-  document.querySelectorAll('[data-pw]').forEach((b) => (b.onclick = () => choose(b.dataset.pw)));
-  $('pick3').hidden = false;
+  more();
+  $('picks').className = 'up';
+  $('hud').classList.add('picking');
 }
-function choose(id) {
-  if ($('pick3').hidden || performance.now() - pickAt < 350) return;
-  if (raising) {
-    if (takeRaise(prog, id)) {
-      sfx.found();
-      raiseDone();
-    }
-    return;
-  }
-  if (!core.take(id)) return;
-  $('pick3').hidden = true;
+function hidePick() {
+  picking = false;
+  $('picks').className = '';
+  $('hud').classList.remove('picking');
+}
+function take(i) {
+  if (!picking || !playing || performance.now() - pickAt < 350 || !core.take(core.offer?.[i])) return;
+  picking = false;
+  pickT = 0.4;
+  $('live').children[i].className = 'got';
+  $('picks').className = 'out';
+  if (!core.owed) $('hud').classList.remove('picking');
   keep();
   sfx.drop();
-  pickT = 0.25;
-  begin();
+}
+{
+  // Never focused, or Space would press the card. A finger counts by itself, because phones send no click while another one is on the stick
+  const box = $('live');
+  let down = null;
+  box.onmousedown = (e) => e.preventDefault();
+  box.addEventListener('touchstart', (e) => e.cancelable && e.preventDefault(), { passive: false });
+  box.onclick = (e) => {
+    const b = e.target.closest('button');
+    if (b) take(+b.dataset.i);
+  };
+  box.onpointerdown = (e) => {
+    if (e.pointerType !== 'mouse')
+      down = { id: e.pointerId, x: e.clientX, y: e.clientY, b: e.target.closest('button') };
+  };
+  box.onpointerup = (e) => {
+    if (down?.id !== e.pointerId) return;
+    if (down.b?.isConnected && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 24) take(+down.b.dataset.i);
+    down = null;
+  };
+}
+function choose(id) {
+  if ($('pick3').hidden || performance.now() - pickAt < 350 || !takeRaise(prog, id)) return;
+  sfx.found();
+  raiseDone();
 }
 // ---------- skill tree and settings: opened from the game, the menu or the pick screen, and "Back" returns there ----------
 let backTo = null;
@@ -2104,6 +2133,11 @@ function begin() {
   snd.hush(false);
   $('menu').hidden = true;
   $('hud').hidden = false;
+  if (picking) {
+    // back from a menu: the same cards come up again
+    hidePick();
+    pickT = 0.4;
+  }
   playing = true;
   lock();
 }
@@ -2225,7 +2259,7 @@ addEventListener('keydown', (e) => {
     return showTree();
   if (!$('pick3').hidden) {
     const i = ['1', '2', '3'].indexOf(e.key);
-    if (i >= 0 && !e.repeat) choose((raising ? prog.raise : core.offer)[i]);
+    if (i >= 0 && !e.repeat) choose(prog.raise[i]);
     return;
   }
   if (e.code === 'Tab' && !e.repeat && (playing || !$('guide').hidden)) {
@@ -2235,6 +2269,13 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (!playing || e.ctrlKey || e.metaKey) return;
+  // the round buttons on a phone send the same codes, but those are not real key presses
+  const card = picking && e.isTrusted ? /^(?:Digit|Numpad)([123])$/.exec(e.code) : null;
+  if (card) {
+    e.preventDefault();
+    if (!e.repeat) take(card[1] - 1);
+    return;
+  }
   if (['Space', 'Tab'].includes(e.code)) e.preventDefault();
   if (e.code === 'Escape' && !locked) return pause();
   if (e.repeat) return;

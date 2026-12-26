@@ -91,6 +91,12 @@ export function sounds(sound) {
       tone({ from: 82, to: 165, time: 0.45, volume: 0.3 });
       noise({ from: 900, to: 9000, time: 0.5, volume: 0.09, type: 'bandpass' });
     },
+    pick() {
+      if (!ready('pick', 100)) return;
+      tone({ from: 494, time: 0.12, volume: 0.16, type: 'triangle' });
+      tone({ from: 988, to: 1480, time: 0.24, volume: 0.16, type: 'triangle', wait: 0.07 });
+      noise({ from: 1200, to: 6000, time: 0.18, volume: 0.12, type: 'bandpass' });
+    },
     dead() {
       if (!ready('dead', 500)) return;
       tone({ from: 330, to: 36, time: 1.1, volume: 0.32, type: 'sawtooth' });
