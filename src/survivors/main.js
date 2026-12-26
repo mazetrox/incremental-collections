@@ -3,8 +3,9 @@ import * as art from './art.js';
 import { bot } from './bot.js';
 import { sfx, start as soundOn, setVolume } from './sound.js';
 import { music } from '../music.js';
+import { volume, volumeState } from '../volume.js';
 const KEY = 'jones-survivors',
-  VERSION = '0.06',
+  VERSION = '0.07',
   $ = (id) => document.getElementById(id),
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
   set = (e, t) => {
@@ -12,6 +13,7 @@ const KEY = 'jones-survivors',
   },
   calm = matchMedia('(prefers-reduced-motion: reduce)');
 // best: goblins, time: seconds. wins is from the time when a round ended after a minute or two
+// vol is the sound volume from before 0.07, now it is in volume.js
 const save = { best: 0, time: 0, wins: 0, runs: 0, vol: 70 };
 let who = 'sword';
 try {
@@ -567,15 +569,16 @@ function tick(dt) {
 $('go').onclick = () => (mode === 'pause' ? resume() : play());
 $('again').onclick = play;
 $('home').onclick = () => (location.href = 'index.html');
-$('vol').value = save.vol;
-$('vol').oninput = () => {
-  save.vol = +$('vol').value;
-  setVolume(save.vol / 100);
-  set($('volout'), save.vol + '%');
-  store();
-};
-setVolume(save.vol / 100);
-set($('volout'), save.vol + '%');
+volume({
+  game: 'survivors',
+  old: save.vol === 70 ? undefined : save.vol, // from saves before 0.07. 70 was the old default
+  el: $('volume'),
+  apply: setVolume,
+  test: () => {
+    soundOn();
+    sfx.kill();
+  },
+});
 music({ game: 'survivors', track: 'drums', el: $('music') });
 addEventListener('keydown', (e) => {
   if (mode === 'pick') {
@@ -605,6 +608,7 @@ menu();
 requestAnimationFrame(frame);
 // for testing in the browser console
 window.__survivors = {
+  volumeState,
   get g() {
     return g;
   },
