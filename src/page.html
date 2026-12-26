@@ -78,7 +78,7 @@
         top: 18px;
         left: 50%;
         transform: translateX(-50%);
-        width: min(36vw, 400px);
+        width: min(calc(36vw / var(--fit, 1)), 400px);
         text-align: center;
       }
       #mount b {
@@ -115,7 +115,7 @@
         bottom: 96px;
         transform: translateX(-50%);
         width: max-content;
-        max-width: min(560px, 60vw);
+        max-width: min(560px, calc(60vw / var(--fit, 1)));
         text-align: center;
         font-size: 19px;
         text-wrap: balance;
@@ -155,7 +155,7 @@
         position: absolute;
         right: 24px;
         top: 20px;
-        width: min(270px, 27vw);
+        width: min(270px, calc(27vw / var(--fit, 1)));
         text-align: right;
       }
       #toasts div {
@@ -186,7 +186,7 @@
       }
       #stamp b {
         display: block;
-        font-size: clamp(38px, 7vw, 84px);
+        font-size: clamp(38px, calc(7vw / var(--fit, 1)), 84px);
         line-height: 1;
       }
       #stamp span {
@@ -224,7 +224,7 @@
         display: grid;
         grid-template-columns: repeat(3, 1fr);
         gap: 14px;
-        width: min(820px, 95vw);
+        width: min(820px, calc(95vw / var(--fit, 1)));
       }
       #cards button {
         background: var(--paper);
@@ -644,20 +644,32 @@
         top: 18px;
       }
       @media (orientation: portrait) {
+        html.touch #mount {
+          left: auto;
+          right: 18px;
+          transform: none;
+          width: 330px;
+        }
+        html.touch #mount b {
+          font-size: 22px;
+        }
+        html.touch #ups {
+          order: -1;
+        }
         html.touch #cols > div {
           flex: none;
           overflow: visible;
         }
         html.touch #cols {
           display: flex;
-          flex-direction: column-reverse;
-          justify-content: flex-end;
+          flex-direction: column;
+          justify-content: flex-start;
           align-items: stretch;
           overflow: auto;
         }
         html.touch #hint {
           bottom: calc(var(--u) * 220);
-          max-width: 84vw;
+          max-width: calc(84vw / var(--fit, 1));
         }
         html.touch #dyn {
           top: 120px;

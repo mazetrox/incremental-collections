@@ -2,27 +2,33 @@
 // The buttons send the same key presses as a keyboard, so a game needs no second set of rules for phones.
 const coarse = matchMedia('(pointer: coarse)');
 // on: is the player using a touch screen. x, y: where the stick points, 1 long or 0
-export const touch = { on: coarse.matches && navigator.maxTouchPoints > 0, x: 0, y: 0 };
+// fit: how small the menus and texts are drawn. A place on the screen divided by it is a place in them
+export const touch = { on: coarse.matches && navigator.maxTouchPoints > 0, x: 0, y: 0, fit: 1 };
 const root = document.documentElement;
 root.classList.toggle('touch', touch.on);
 
 const css = `
+:root{--u:1px;--fit:1}
+html.touch body>:not(canvas,#t-area,#t-pads,#t-turn){zoom:var(--fit);--u:calc(1px/var(--fit))}
 html.touch,html.touch body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 html.touch textarea,html.touch input{-webkit-user-select:auto;user-select:auto}
 html.touch button,html.touch a,html.touch label{touch-action:manipulation}
 p.only-touch{margin-top:16px}
 html.touch #binds,html.touch #bnote,html.touch #breset,html.touch #cards kbd,html:not(.touch) .only-touch,html.touch .no-touch{display:none!important}
+/* nothing smaller than a fingertip, and no text too small to read */
+html.touch :is(button,summary,input[type=range]){min-height:calc(var(--u)*30)}
+html.touch .mus small{font-size:max(14px,calc(var(--u)*10))}
 #t-area{position:fixed;inset:0;touch-action:none}
-#t-pads{position:fixed;inset:0;z-index:6;pointer-events:none;font:700 calc(var(--u)*15)/1 Bahnschrift,"Roboto Condensed","Segoe UI",sans-serif;color:#fff}
+#t-pads{position:fixed;inset:0;z-index:6;pointer-events:none;font:700 calc(var(--u)*14)/1 Bahnschrift,"Roboto Condensed","Segoe UI",sans-serif;color:#fff}
 #t-pads[hidden],#t-area[hidden],#t-turn[hidden]{display:none}
 #t-pads button{position:absolute;pointer-events:auto;touch-action:none;margin:0;padding:0;border:calc(var(--u)*2) solid #ffffffa0;border-radius:50%;background:#10161a90;color:#fff;font:inherit;text-shadow:0 1px 2px #000}
 #t-pads button.down{background:#ffffff70;transform:scale(.94)}
 #t-pads .t-menu{position:absolute;display:flex;gap:calc(var(--u)*8)}
-#t-pads .t-menu button{position:static;border-radius:calc(var(--u)*6);height:calc(var(--u)*40);min-width:calc(var(--u)*44);padding:0 calc(var(--u)*11);font-size:calc(var(--u)*14)}
-#t-stick{position:absolute;width:calc(var(--u)*116);height:calc(var(--u)*116);margin:calc(var(--u)*-58) 0 0 calc(var(--u)*-58);border-radius:50%;border:calc(var(--u)*2) solid #ffffff70;background:#10161a50}
+#t-pads .t-menu button{position:static;border-radius:calc(var(--u)*6);height:calc(var(--u)*34);min-width:calc(var(--u)*44);padding:0 calc(var(--u)*10);font-size:calc(var(--u)*13)}
+#t-stick{position:absolute;width:calc(var(--u)*100);height:calc(var(--u)*100);margin:calc(var(--u)*-50) 0 0 calc(var(--u)*-50);border-radius:50%;border:calc(var(--u)*2) solid #ffffff70;background:#10161a50}
 #t-stick.run{border-color:#7dff9b}
 #t-stick.rest{opacity:.5}
-#t-stick i{position:absolute;left:50%;top:50%;width:calc(var(--u)*50);height:calc(var(--u)*50);margin:calc(var(--u)*-25) 0 0 calc(var(--u)*-25);border-radius:50%;background:#ffffffb0}
+#t-stick i{position:absolute;left:50%;top:50%;width:calc(var(--u)*44);height:calc(var(--u)*44);margin:calc(var(--u)*-22) 0 0 calc(var(--u)*-22);border-radius:50%;background:#ffffffb0}
 #t-turn{position:fixed;inset:0;z-index:2000;display:grid;place-content:center;justify-items:center;gap:calc(var(--u)*16);padding:calc(var(--u)*24);text-align:center;background:#14191c;color:#fff;font:700 calc(var(--u)*22)/1.25 Bahnschrift,"Roboto Condensed","Segoe UI",sans-serif}
 #t-turn svg{width:calc(var(--u)*96)}
 #t-turn button{font:inherit;font-size:calc(var(--u)*17);color:#14191c;background:#fff;border:0;padding:calc(var(--u)*13) calc(var(--u)*22)}`;
@@ -31,18 +37,13 @@ style.textContent = css;
 document.head.append(style);
 
 const wide = matchMedia('(orientation: landscape)');
-let unit = 1; // page pixels for one pixel of the phone
-// Phones show the page a little smaller, so that a screen made for computers fits. Tablets are big enough as they are.
+// Phones show everything but the picture smaller, so that menus made for computers fit. Tablets are big enough as they are.
+// This is done with zoom, because phones forget the size in the viewport tag when a page fills the whole screen.
 function fit(height, width) {
-  if (!small()) unit = 1;
-  else if (!/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) {
-    // the shape of the window stays the same however big the page is
-    const w = wide.matches ? Math.round((height * innerWidth) / innerHeight) : width,
-      meta = document.querySelector('meta[name=viewport]');
-    if (Math.abs(w - innerWidth) > 12) meta.content = 'width=' + w;
-    unit = 1 / (visualViewport?.scale || 1);
-  }
-  root.style.setProperty('--u', unit + 'px');
+  // the keyboard of the phone makes the window low, and that is not a reason to shrink
+  if (/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) return;
+  touch.fit = small() ? Math.min(1, wide.matches ? innerHeight / height : innerWidth / width) : 1;
+  root.style.setProperty('--fit', touch.fit);
 }
 // For pages without a stick, such as a menu: only the size and the styles
 export const small = () => touch.on && Math.min(screen.width, screen.height) < 600;
@@ -102,7 +103,7 @@ export function touchAsMouse(el, when) {
 // o.look(dx, dy): a finger moved on the right side, in pixels of the phone
 // o.point(x, y, down): a finger is on the right side, for games where one points at things
 // o.lift: how much higher the stick and the buttons sit, when the game has something at the bottom of the screen
-// o.height, o.width: how many page pixels a phone shows, sideways and upright
+// o.height, o.width: how many pixels of a computer screen a phone has room for, sideways and upright
 // o.changed(): the player started or stopped using touch
 export function touchControls(o) {
   const area = document.createElement('div'),
@@ -119,11 +120,11 @@ export function touchControls(o) {
   const own = [],
     held = new Map(), // finger: { code, el, x, y } or { stick } or { look }
     SLOTS = [
-      [18, 24, 80],
-      [106, 14, 62],
-      [92, 86, 62],
-      [18, 114, 62],
-      [176, 20, 56],
+      [18, 22, 68],
+      [94, 14, 54],
+      [80, 76, 54],
+      [18, 98, 54],
+      [156, 18, 50],
     ],
     at = (e) => ({ x: e.clientX, y: e.clientY });
   // the finger belongs to this element until it is lifted
@@ -165,7 +166,7 @@ export function touchControls(o) {
       const [right, bottom, size] = SLOTS[i],
         u = (n) => `calc(var(--u)*${n})`;
       Object.assign(el.style, { right: u(right), bottom: u(bottom + (o.lift || 0)), width: u(size), height: u(size) });
-      if (b.name.length > 7) el.style.fontSize = u(12.5);
+      if (b.name.length > 7) el.style.fontSize = u(11);
       pads.append(el);
       own.push(el);
     }
@@ -205,7 +206,7 @@ export function touchControls(o) {
     touch.x = touch.y = 0;
     run(false);
     stick.className = 'rest';
-    stick.style.cssText = `left:calc(var(--u)*92);bottom:calc(var(--u)*${34 + (o.lift || 0)})`;
+    stick.style.cssText = `left:calc(var(--u)*80);bottom:calc(var(--u)*${70 + (o.lift || 0)})`;
     stick.firstChild.style.transform = '';
   }
   rest();
@@ -229,14 +230,14 @@ export function touchControls(o) {
     const f = held.get(e.pointerId);
     if (!f) return;
     const p = at(e),
-      dx = (p.x - f.x) / unit,
-      dy = (p.y - f.y) / unit;
+      dx = p.x - f.x,
+      dy = p.y - f.y;
     if (f.stick) {
       const d = Math.hypot(dx, dy),
         k = Math.min(1, 46 / (d || 1));
       touch.x = d > 9 ? dx / d : 0;
       touch.y = d > 9 ? dy / d : 0;
-      stick.firstChild.style.transform = `translate(${dx * k * unit}px,${dy * k * unit}px)`;
+      stick.firstChild.style.transform = `translate(${dx * k}px,${dy * k}px)`;
       if (o.run) run(d > (running ? 54 : 66));
       return;
     }
@@ -293,8 +294,11 @@ export function touchControls(o) {
     }
   }
   const resize = () => {
-    fit(o.height || 480, o.width || 600);
+    const was = touch.fit;
+    fit(o.height || 520, o.width || 600);
     check();
+    // the game may have measured the window with the old size
+    if (was !== touch.fit) dispatchEvent(new Event('resize'));
   };
   addEventListener('resize', resize);
   resize();

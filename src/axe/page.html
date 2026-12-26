@@ -169,7 +169,7 @@
         top: 92px;
         transform: translateX(-50%);
         width: max-content;
-        max-width: min(560px, 52vw);
+        max-width: min(560px, calc(52vw / var(--fit, 1)));
         text-align: center;
         font-size: 20px;
         font-weight: 700;
@@ -252,7 +252,7 @@
       }
       #market {
         padding: 12px 14px;
-        max-height: calc(100vh - 230px);
+        max-height: calc(calc(100vh / var(--fit, 1)) - 230px);
         overflow: auto;
         pointer-events: auto;
       }
@@ -602,7 +602,7 @@
         display: grid;
         grid-template-columns: repeat(3, 1fr);
         gap: 14px;
-        width: min(820px, 95vw);
+        width: min(820px, calc(95vw / var(--fit, 1)));
       }
       #cards button {
         background: var(--w);
@@ -759,15 +759,42 @@
         padding: 2px;
       }
       html.touch .it {
-        flex-shrink: 0;
+        flex: 0 0 auto;
+        min-width: 116px;
+        min-height: 0;
+        padding: 6px 10px 6px 42px;
         touch-action: pan-x;
       }
-      html.touch .place span {
-        font-size: 13px;
+      html.touch .it b {
+        white-space: nowrap;
+      }
+      html.touch .place span,
+      html.touch .it span,
+      html.touch .good b,
+      html.touch #mnote {
+        font-size: max(13px, calc(var(--u) * 10));
+      }
+      html.touch #builds .it {
+        flex-basis: auto;
+        max-width: calc(var(--u) * 158);
+        padding: 6px 10px 6px 42px;
+      }
+      html.touch #builds .it img {
+        position: absolute;
+        width: 28px;
+        height: 34px;
+        margin: 0;
+      }
+      html.touch .good button {
+        min-width: calc(var(--u) * 44);
+      }
+      html.touch #cash {
+        font-size: 25px;
+        white-space: nowrap;
       }
       @media (orientation: landscape) {
         html.touch #market {
-          max-height: calc(100vh - 200px);
+          max-height: calc(100vh / var(--fit, 1) - var(--low, 0px) - 100px);
         }
       }
       @media (orientation: portrait) {
@@ -787,7 +814,14 @@
         }
         html.touch #hint {
           top: 310px;
-          max-width: 90vw;
+          max-width: calc(90vw / var(--fit, 1));
+        }
+        html.touch #market {
+          max-height: calc(100vh / var(--fit, 1) - var(--low, 0px) - 320px);
+        }
+        html.touch [data-area='town'] #hint {
+          top: auto;
+          bottom: calc(var(--low, 0px) + 84px);
         }
       }
     </style>

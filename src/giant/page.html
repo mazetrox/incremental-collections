@@ -92,7 +92,7 @@
       }
       #stamp b {
         display: block;
-        font-size: clamp(64px, 13vw, 170px);
+        font-size: clamp(64px, calc(13vw / var(--fit, 1)), 170px);
         line-height: 0.95;
       }
       #stamp span {
@@ -205,7 +205,7 @@
         display: grid;
         grid-template-columns: repeat(3, 1fr);
         gap: 16px;
-        width: min(900px, 94vw);
+        width: min(900px, calc(94vw / var(--fit, 1)));
       }
       #cards button {
         margin: 0;
@@ -270,7 +270,7 @@
         background: #f3f1ea;
         color: #1c2226;
         padding: 24px 28px;
-        max-height: 96vh;
+        max-height: calc(96vh / var(--fit, 1));
         overflow: auto;
       }
       .sheet h1 {
@@ -281,7 +281,7 @@
         margin-bottom: 16px;
       }
       #tree .sheet {
-        width: min(1200px, 97vw);
+        width: min(1200px, calc(97vw / var(--fit, 1)));
       }
       #tg {
         display: grid;
@@ -348,7 +348,7 @@
         }
       }
       #set .sheet {
-        width: min(620px, 95vw);
+        width: min(620px, calc(95vw / var(--fit, 1)));
       }
       #set h2 {
         margin: 0 0 8px;
@@ -483,8 +483,8 @@
         background: #1a232b8c;
       }
       #gc {
-        width: min(760px, 94vw);
-        max-height: 94vh;
+        width: min(760px, calc(94vw / var(--fit, 1)));
+        max-height: calc(94vh / var(--fit, 1));
         overflow: auto;
         background: #f3f1ea;
         color: #1c2226;
@@ -549,8 +549,8 @@
       }
       #card {
         position: relative;
-        width: min(600px, 94vw);
-        max-height: 97vh;
+        width: min(600px, calc(94vw / var(--fit, 1)));
+        max-height: calc(97vh / var(--fit, 1));
         overflow: auto;
         background: #f3f1ea;
         color: #1c2226;
@@ -710,6 +710,9 @@
         margin: 0;
       }
 
+      html.touch #maps .lv {
+        grid-template-columns: calc(var(--u) * 34) 1fr calc(var(--u) * 34);
+      }
       html.touch #now {
         width: 215px;
         top: 42px;

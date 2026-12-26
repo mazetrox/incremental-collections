@@ -1134,7 +1134,7 @@ const prog = {
   best: { city: {}, desert: {} },
 }; // top = highest open level, sel = level picked in the menu
 const LV = GOALS.length,
-  VERSION = '0.12';
+  VERSION = '0.13';
 $('ver').textContent = 'Version ' + VERSION; // raise this with every update
 try {
   const d = JSON.parse(localStorage.getItem('giant-progress') || 'null');
@@ -1880,7 +1880,7 @@ function hud(dt) {
       w.hidden = seen;
       if (!seen) {
         const left = a > 0;
-        w.style.left = left ? '110px' : innerWidth - 110 + 'px';
+        w.style.left = left ? '110px' : 'calc(100% - 110px)';
         w.style.top = '58%';
         w.textContent = (left ? '\u25c0 ' : '') + core.T[goal.ti].name + ' ' + m + ' m' + (left ? '' : ' \u25b6');
       }

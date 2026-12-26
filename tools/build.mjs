@@ -77,16 +77,23 @@ function home() {
   );
 }
 
-// every page tells the visitor counter that somebody came, and the start page shows the number. See counter/README.md
+// every page tells the visitor counter that somebody came, and which game was opened. The start page shows the numbers. See counter/README.md
 function visitors() {
   const { url } = JSON.parse(fs.readFileSync('counter/address.json', 'utf8'));
   if (!url) return;
   // only on the live site, so that our own testing is not counted
-  const code = `<script>if(location.hostname==='mazetrox.github.io')fetch(${JSON.stringify(url)}).then((r)=>r.json()).then((d)=>{const e=document.getElementById('visitors');if(e&&d.visitors){e.textContent='Unique visitors: '+d.visitors.toLocaleString('en');e.hidden=false}}).catch(()=>{})</script>`;
+  const script = (address, then = '') =>
+    `<script>if(location.hostname==='mazetrox.github.io')fetch(${JSON.stringify(address)})${then}.catch(()=>{})</script>`;
   const pages = fs.readdirSync(OUT).filter((f) => f.endsWith('.html'));
   for (const file of [...pages, 'caves/index.html', 'virus/index.html']) {
     const page = fs.readFileSync(OUT + file, 'utf8'),
-      end = page.lastIndexOf('</body>');
+      end = page.lastIndexOf('</body>'),
+      name = file.replace(/(\/index)?\.html$/, ''),
+      // the start page and the tickets are not games
+      code =
+        name === 'index'
+          ? script(url, '.then((r)=>r.json()).then(showVisitors)')
+          : script(name === 'tickets' ? url : url + '?game=' + name);
     if (end < 0) throw new Error(file + ' has no </body>');
     fs.writeFileSync(OUT + file, page.slice(0, end) + code + page.slice(end));
   }
