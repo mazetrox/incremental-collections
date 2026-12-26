@@ -126,6 +126,71 @@
         gap: 12px;
         align-items: center;
       }
+      /* the special attack: the picture fills up while it gets ready */
+      #power {
+        left: 21px;
+        top: auto !important;
+        bottom: 19px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        font-size: 22px;
+        white-space: nowrap;
+      }
+      #power::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: var(--part, 0%);
+        background: rgba(58, 26, 36, 0.45);
+      }
+      #power img {
+        width: 51px;
+        height: 51px;
+      }
+      #power.wait img {
+        filter: grayscale(1);
+      }
+      @media (max-width: 860px) {
+        #power {
+          bottom: 78px;
+        }
+      }
+      #task {
+        left: 21px;
+        top: 92px !important;
+      }
+      #news {
+        right: 21px;
+        top: 92px !important;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        background: #fff3cf;
+      }
+      #news img {
+        height: 64px;
+      }
+      #news small,
+      #news b,
+      #news span {
+        display: block;
+      }
+      #news b {
+        font-size: 21px;
+      }
+      #news span {
+        color: #2c6a30;
+      }
+      /* the bar of the boss needs the middle */
+      @media (max-width: 1100px) {
+        #task,
+        #news {
+          top: 160px !important;
+        }
+      }
       #bar {
         height: 14px;
         background: var(--dark);
@@ -214,6 +279,7 @@
       #card {
         margin: auto;
         width: min(560px, 100%);
+        position: relative;
         padding: 28px 32px 26px;
       }
       h1 {
@@ -244,19 +310,111 @@
         background: #ffe9ba;
       }
       button:focus-visible,
-      input:focus-visible,
-      summary:focus-visible {
+      input:focus-visible {
         outline: 3px solid var(--dark);
         outline-offset: 4px;
       }
-      #go {
+      .green {
         background: #3d8a3c;
         color: #fff;
         box-shadow: 0 0 0 3px #1f5030;
-        font-size: 20px;
       }
-      #go:hover {
+      .green:hover {
         background: #347834;
+      }
+      .menu {
+        display: grid;
+        gap: 14px;
+        margin: 4px 3px 8px;
+      }
+      .menu button {
+        font-size: 21px;
+        padding: 11px 18px;
+      }
+      h2 {
+        margin: 18px 0 0;
+        font-size: 22px;
+      }
+      section > .row {
+        margin: 22px 3px 20px;
+      }
+      #binds {
+        display: grid;
+        gap: 12px;
+        margin: 0 3px;
+      }
+      #binds div {
+        display: grid;
+        grid-template-columns: 1fr 190px;
+        align-items: center;
+      }
+      #binds .on {
+        background: var(--dark);
+        color: #fff;
+      }
+      .tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin: 6px 3px 14px;
+      }
+      .tabs [aria-pressed='true'] {
+        background: var(--dark);
+        color: #fff;
+      }
+      #scores {
+        max-height: 50vh;
+        overflow: auto;
+      }
+      #scores td:nth-child(2) {
+        overflow-wrap: anywhere;
+      }
+      #send {
+        margin: 0 3px 18px;
+        padding: 12px 14px 14px;
+        background: #fff3cf;
+      }
+      #send label {
+        display: block;
+        margin: 0 0 8px;
+      }
+      #send div {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 14px;
+        margin: 0 3px 10px 0;
+      }
+      #send input {
+        font: inherit;
+        color: var(--dark);
+        background: #fff;
+        border: 0;
+        border-radius: 0;
+        padding: 9px 12px;
+        box-shadow: 0 0 0 3px var(--wood);
+      }
+      #send small {
+        font-weight: 400;
+        font-size: 14px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        text-align: right;
+        padding: 6px 8px;
+      }
+      th:nth-child(-n + 2),
+      td:nth-child(-n + 2) {
+        text-align: left;
+      }
+      td {
+        border-top: 2px solid var(--paper2);
+      }
+      tr.new td {
+        background: #fff3cf;
       }
       #heroes {
         display: grid;
@@ -293,6 +451,47 @@
           0 0 0 3px #fff3cf,
           0 0 0 7px #3d8a3c;
       }
+      #heroes :disabled {
+        background: var(--paper2);
+        opacity: 0.75;
+        cursor: default;
+      }
+      #heroes :disabled img,
+      #goals li:not(.have) img {
+        filter: brightness(0);
+        opacity: 0.6;
+      }
+      #goals {
+        display: grid;
+        gap: 14px;
+        margin: 0 3px 20px;
+        padding: 0;
+        list-style: none;
+      }
+      #goals li {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 2px 14px;
+        padding: 10px 14px;
+        box-shadow: 0 0 0 3px var(--wood);
+      }
+      #goals .have {
+        background: #fff3cf;
+      }
+      #goals img {
+        grid-row: 1 / 4;
+        height: 78px;
+        align-self: center;
+      }
+      #goals b {
+        font-size: 21px;
+      }
+      #goals span {
+        font-weight: 400;
+      }
+      #goals .have small {
+        color: #2c6a30;
+      }
       dl {
         display: grid;
         grid-template-columns: auto 1fr;
@@ -302,9 +501,6 @@
       dd {
         margin: 0;
         font-weight: 400;
-      }
-      summary {
-        cursor: pointer;
       }
       .mus {
         display: grid;
@@ -339,8 +535,26 @@
         width: 100%;
         accent-color: var(--red);
       }
+      .tick {
+        grid-template-columns: 20px 1fr;
+        margin: 10px 0 12px;
+        cursor: pointer;
+      }
+      .tick input {
+        height: 20px;
+        margin: 0;
+      }
+      .tick small {
+        display: block;
+        font-weight: 400;
+      }
+      .aim #view {
+        cursor: crosshair;
+      }
       .ver {
-        float: right;
+        position: absolute;
+        right: 20px;
+        top: 14px;
         font-size: 14px;
         font-weight: 400;
       }
@@ -400,6 +614,12 @@
         <div id="bar"><div id="fill"></div></div>
         <span id="xp"></span>
       </div>
+      <div id="power" class="sign"><img id="powerpic" alt="Special attack" /><b id="powerkey"></b></div>
+      <div id="task" class="sign" hidden></div>
+      <div id="news" class="sign" role="status" hidden>
+        <img id="newspic" alt="" />
+        <div><small>Achievement</small><b id="newsname"></b><span id="newstext"></span></div>
+      </div>
       <div role="status"><div id="say" hidden></div></div>
     </div>
     <div id="pick" hidden>
@@ -412,29 +632,124 @@
     <div id="cover">
       <div id="card" class="sign">
         <span class="ver"></span>
-        <h1 id="title"></h1>
-        <p id="text"></p>
-        <div id="heroes" role="group" aria-label="Choose your hero"></div>
-        <div class="row">
-          <button type="button" id="go"></button>
-          <button type="button" id="again">Start again</button>
-          <button type="button" id="home">All games</button>
-        </div>
-        <dl>
-          <dt>W A S D</dt>
-          <dd>Walk. The arrow keys work too.</dd>
-          <dt>Weapon</dt>
-          <dd>Attacks the closest goblin by itself.</dd>
-          <dt>Gems</dt>
-          <dd>Walk close to pick them up. Enough gems give you a level and an upgrade.</dd>
-          <dt>Esc</dt>
-          <dd>Pause</dd>
-        </dl>
-        <details>
-          <summary>Music and sound</summary>
+        <section data-page="main">
+          <h1>Jone's Survivors</h1>
+          <p>The goblins found your farm, and all they want is a hug.</p>
+          <div class="menu">
+            <button type="button" class="green" data-go="start">Start Game</button>
+            <button type="button" data-go="goals">Achievements</button>
+            <button type="button" data-go="scores">Leaderboards</button>
+            <button type="button" data-go="settings">Settings</button>
+            <button type="button" data-do="home">All games</button>
+          </div>
+        </section>
+        <section data-page="start" hidden>
+          <h1>Choose your hero</h1>
+          <div id="heroes" role="group" aria-label="Choose your hero"></div>
+          <div class="row">
+            <button type="button" class="green" data-do="play">Play</button>
+            <button type="button" data-do="back">Back</button>
+          </div>
+          <dl>
+            <dt data-keys="up left down right"></dt>
+            <dd>Walk. The arrow keys work too.</dd>
+            <dt data-keys="dodge"></dt>
+            <dd>
+              Dodge the way you walk. Nothing can hurt you while you dodge. The Farmer and the Rogue also hit everybody
+              on the way. Then wait 6 seconds.
+            </dd>
+            <dt data-keys="power"></dt>
+            <dd id="special"></dd>
+            <dt>Weapon</dt>
+            <dd>Attacks the closest goblin by itself. You can also aim and attack with the mouse, see Settings.</dd>
+            <dt>Mouse wheel</dt>
+            <dd>Takes the camera further away, and back again.</dd>
+            <dt>Gems</dt>
+            <dd>Walk close to pick them up. Enough gems give you a level and an upgrade.</dd>
+            <dt>Heroes</dt>
+            <dd>Achievements unlock new ones.</dd>
+            <dt>Hearts</dt>
+            <dd>A hug or a tomato costs you one, an axe two. Every minute more bosses come.</dd>
+          </dl>
+        </section>
+        <section data-page="goals" hidden>
+          <h1>Achievements</h1>
+          <p id="goalnote"></p>
+          <ul id="goals"></ul>
+          <div class="row"><button type="button" data-do="back">Back</button></div>
+        </section>
+        <section data-page="scores" hidden>
+          <h1>Leaderboards</h1>
+          <div class="tabs">
+            <button type="button" data-list="all">Everybody</button>
+            <button type="button" data-list="mine">My rounds</button>
+          </div>
+          <p id="scorenote" role="status"></p>
+          <div id="scores" tabindex="0" role="region" aria-label="Scores"></div>
+          <div class="row"><button type="button" data-do="back">Back</button></div>
+        </section>
+        <section data-page="settings" hidden>
+          <h1>Settings</h1>
+          <label class="tick"
+            ><input id="mouse" type="checkbox" /><span
+              >Aim and attack with the mouse<small
+                >Point with the mouse and hold the left button to attack.</small
+              ></span
+            ></label
+          >
+          <h2>Keys</h2>
+          <div class="row"><button type="button" data-go="keys">Keyboard Bindings</button></div>
+          <h2>Music</h2>
           <div id="music"></div>
+          <h2>Volume</h2>
           <div id="volume"></div>
-        </details>
+          <div class="row"><button type="button" data-do="back">Back</button></div>
+        </section>
+        <section data-page="keys" hidden>
+          <h1>Keyboard Bindings</h1>
+          <p id="keynote" role="status"></p>
+          <div id="binds"></div>
+          <div class="row">
+            <button type="button" data-do="back">Back</button>
+            <button type="button" id="firstkeys">Use the first keys</button>
+          </div>
+        </section>
+        <section data-page="paused" hidden>
+          <h1>Paused</h1>
+          <p id="lasted"></p>
+          <div class="menu">
+            <button type="button" class="green" data-do="resume">Continue</button>
+            <button type="button" data-do="play">Start again</button>
+            <button type="button" data-go="settings">Settings</button>
+            <button type="button" data-do="menu">Main menu</button>
+          </div>
+        </section>
+        <section data-page="over" hidden>
+          <h1 id="title"></h1>
+          <p id="text"></p>
+          <form id="send" hidden>
+            <label for="nick">Put this round on the leaderboard?</label>
+            <div>
+              <input
+                id="nick"
+                type="text"
+                maxlength="16"
+                placeholder="Nickname"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button type="submit" class="green">Send score</button>
+            </div>
+            <small>Everybody can see the name and the score, so do not use your real name.</small>
+          </form>
+          <p id="sent" role="status" hidden></p>
+          <div class="menu">
+            <button type="button" class="green" data-do="play">Try again</button>
+            <button type="button" data-go="start">Change hero</button>
+            <button type="button" data-go="scores">Leaderboards</button>
+            <button type="button" data-do="menu">Main menu</button>
+          </div>
+        </section>
       </div>
     </div>
     <script>
