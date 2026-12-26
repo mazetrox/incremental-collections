@@ -71,12 +71,13 @@ Try to work on different games at the same time.
 | The Caves             | `caves/`                                                                                  |
 | Virus Wars            | `virus/index.html`                                                                        |
 | Start page            | `src/home/`                                                                               |
+| Visitor counter       | `counter/`                                                                                |
 | Ticket list           | `tickets.html`                                                                            |
 | Starter for new games | `src/starter/`                                                                            |
 
 **Shared files.** Tell the other person before you change these, and test every game that uses them:
 
-- `src/binds.js`, `src/music.js`, `src/volume.js` and `src/graphics.js` are used by several games.
+- `src/binds.js`, `src/music.js`, `src/volume.js`, `src/graphics.js` and `src/touch.js` are used by several games.
 - `src/shared/` is used by every game made with `/new-game`.
 - `src/world.js` and `src/sim.js` belong to Lapio, but Nyrkki uses a few parts of them.
 

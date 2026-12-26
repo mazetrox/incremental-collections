@@ -39,7 +39,7 @@ If they choose part by part, ask about each part below, with General first and m
 
 For each part they want manual, ask how it should work. Their answer goes into `game.json`.
 
-These hold for manual parts too, so do not ask about them: skills are never reset, old saves keep working, and there is a way to turn the sound down.
+These hold for manual parts too, so do not ask about them: skills are never reset, old saves keep working, there is a way to turn the sound down, and the game works on a phone.
 
 ## 3. Show the plan
 
@@ -66,6 +66,7 @@ If a part is manual, leave its shared code out of the game. `menus()` hides the 
 
 1. `npm run format` and `npm test`. Fix what fails. Never change a check just to make it pass.
 2. `npm start`, and play it in the browser: start, pause, settings, pick a skill, reload the page and see that everything is still there.
-3. Save a picture of the game as `src/<folder>/picture.jpg`, about 1000 x 560 and under 200 KB, for the start page.
-4. Add the game to the "Who edits what" table in `CONTRIBUTING.md`.
-5. Tell the person it is ready to try, and what is not in it yet. Push only when they ask.
+3. Try it on a pretend phone: add the game to `TESTS` in `tools/phone.mjs`, run `node tools/phone.mjs <folder>` and then with `up` at the end, and look at the pictures. With `walks: true` the shared menus bring a stick and a button for each action. A game with its own menus uses `src/touch.js` itself.
+4. Save a picture of the game as `src/<folder>/picture.jpg`, about 1000 x 560 and under 200 KB, for the start page.
+5. Add the game to the "Who edits what" table in `CONTRIBUTING.md`.
+6. Tell the person it is ready to try, and what is not in it yet. Push only when they ask.

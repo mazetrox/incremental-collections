@@ -709,6 +709,51 @@
       dd {
         margin: 0;
       }
+
+      html.touch #now {
+        width: 215px;
+        top: 42px;
+        padding: 8px 11px;
+        font-size: 15px;
+      }
+      html.touch #now b {
+        font-size: 16px;
+        margin: 0 0 2px;
+      }
+      html.touch #now p {
+        font-size: 14px;
+        margin: 5px 0 0;
+      }
+      html.touch #hint {
+        left: 27%;
+        right: 29%;
+        font-size: 19px;
+        text-wrap: balance;
+      }
+      @media (orientation: portrait) {
+        html.touch #hint {
+          left: 8%;
+          right: 8%;
+          bottom: calc(var(--u) * 210);
+        }
+        html.touch #now {
+          top: calc(var(--u) * 112);
+        }
+        html.touch .t-menu {
+          top: calc(var(--u) * 62) !important;
+        }
+        html.touch #sta,
+        html.touch #chg {
+          left: 22%;
+          width: 30%;
+        }
+        html.touch #cards {
+          grid-template-columns: 1fr;
+        }
+        html.touch #cards button {
+          min-height: 0;
+        }
+      }
     </style>
   </head>
   <body>
@@ -732,7 +777,7 @@
     <div id="pick3" hidden>
       <h1>Pick a skill</h1>
       <div id="cards"></div>
-      <button id="pt" class="b" style="color: #fff">See the skill tree (K)</button>
+      <button id="pt" class="b" style="color: #fff">See the skill tree</button>
     </div>
     <div id="guide" hidden>
       <div id="gc">
@@ -742,7 +787,8 @@
         <p id="gp"></p>
         <p>
           <b>Growing</b> makes you hit harder, walk faster, jump further and smash bigger things. At every 10x you also
-          pick one of three skills. Pick the same one again to make it stronger. Press K for the whole skill tree.
+          pick one of three skills. Pick the same one again to make it stronger.
+          <span class="no-touch">Press K for the whole skill tree.</span>
         </p>
         <p>
           <b>To grow fast:</b> follow the orange arrow. Big things give far more weight than small ones. Hold
@@ -787,9 +833,13 @@
         </div>
         <div class="row">
           <button class="b" id="mtree">Skill tree</button><button class="b" id="mset">Settings</button
-          ><button class="b" id="mall">All games</button>
+          ><button class="b" id="mall">All games</button><button class="b" data-tickets>Tickets</button>
         </div>
-        <dl>
+        <p class="only-touch">
+          <b>Left thumb:</b> walk. Push far out to sprint. <b>Right thumb:</b> look around, punch and jump. Hold Jump
+          longer to jump further.
+        </p>
+        <dl class="no-touch">
           <dt data-walk></dt>
           <dd>Move</dd>
           <dt>Hold <span data-btn="2" data-num></span></dt>
@@ -820,14 +870,14 @@
         <h1>Settings</h1>
         <h2>Punch sound</h2>
         <div id="snds"></div>
-        <label>Mouse speed<input id="mou" type="range" min="25" max="250" step="5" /><output></output></label>
+        <label>Look speed<input id="mou" type="range" min="25" max="250" step="5" /><output></output></label>
         <h2>Graphics</h2>
         <div id="graphics"></div>
         <h2>Volume</h2>
         <div id="volume"></div>
         <h2>Music</h2>
         <div id="music"></div>
-        <h2>Buttons</h2>
+        <h2 class="no-touch">Buttons</h2>
         <p id="bnote"></p>
         <div id="binds"></div>
         <button id="sb">Back</button><button id="breset" class="b">Reset buttons</button>

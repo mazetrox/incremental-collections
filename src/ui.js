@@ -1,3 +1,4 @@
+import { touch } from './touch.js';
 import { MATS, UPS, SKILLS, FINDS } from './sim.js';
 import { sfx, start as startAudio } from './audio.js';
 const $ = (id) => document.getElementById(id),
@@ -140,7 +141,7 @@ export class UI {
         b.dataset.pick = id;
         b.append(el('b', '', q.name), el('i', '', n ? `Level ${n} to ${n + 1}` : 'New'), el('span', '', q.d(n + 1)));
         if (k.length) b.append(el('span', '', 'Opens ' + k.map((k) => k.name).join(' and ')));
-        b.append(el('small', '', 'Press ' + (i + 1)));
+        b.append(el('small', 'no-touch', 'Press ' + (i + 1)));
         b.onclick = () => this.pick(id);
         return b;
       }),
@@ -218,7 +219,11 @@ export class UI {
     set(D.children[0], '\u25cf'.repeat(s.sticks) + '\u25cb'.repeat(Math.max(0, m.maxSticks - s.sticks)));
     set(
       D.children[1],
-      s.sticks ? this.h.btn(1) + ': dynamite' : `Dynamite in ${Math.ceil((1 - s.charge) * m.stickTime)} s`,
+      s.sticks
+        ? touch.on
+          ? 'Dynamite'
+          : this.h.btn(1) + ': dynamite'
+        : `Dynamite in ${Math.ceil((1 - s.charge) * m.stickTime)} s`,
     );
     if (!this.panelOpen) return;
     set($('pmoney'), fmt(s.money));

@@ -4,8 +4,9 @@ import { bot } from './bot.js';
 import { sfx, start as soundOn, setVolume } from './sound.js';
 import { music } from '../music.js';
 import { volume, volumeState } from '../volume.js';
+import { touch, touchControls } from '../touch.js';
 const KEY = 'jones-survivors',
-  VERSION = '0.07',
+  VERSION = '0.08',
   $ = (id) => document.getElementById(id),
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
   set = (e, t) => {
@@ -207,7 +208,7 @@ function offer() {
   $('offer').innerHTML = g.offer
     .map((k, i) => {
       const s = skill(k, g.who);
-      return `<button type="button" data-skill="${k}"><img src="${ICON[g.who][k]}" alt=""><b>${s.name}</b><span>${s.about}</span><small>${i + 1} · Has ${g.skills[k]} of ${s.max}</small></button>`;
+      return `<button type="button" data-skill="${k}"><img src="${ICON[g.who][k]}" alt=""><b>${s.name}</b><span>${s.about}</span><small><span class="no-touch">${i + 1} · </span>Has ${g.skills[k]} of ${s.max}</small></button>`;
     })
     .join('');
   $('pick').hidden = false;
@@ -520,8 +521,8 @@ function blade() {
 // ---------- the loop ----------
 const on = (...c) => c.some((k) => keys.has(k)),
   walk = () => ({
-    mx: on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'),
-    my: on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp'),
+    mx: touch.x || on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'),
+    my: touch.y || on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp'),
   });
 let before = performance.now(),
   rest = 0;
@@ -569,6 +570,7 @@ function tick(dt) {
 $('go').onclick = () => (mode === 'pause' ? resume() : play());
 $('again').onclick = play;
 $('home').onclick = () => (location.href = 'index.html');
+$('tickets').onclick = () => (location.href = 'tickets.html');
 volume({
   game: 'survivors',
   old: save.vol === 70 ? undefined : save.vol, // from saves before 0.07. 70 was the old default
@@ -580,6 +582,12 @@ volume({
   },
 });
 music({ game: 'survivors', track: 'drums', el: $('music') });
+touchControls({
+  canvas,
+  playing: () => mode === 'play',
+  menu: [{ name: 'Menu', code: 'Escape' }],
+  menuAt: 'right:14px;bottom:14px',
+});
 addEventListener('keydown', (e) => {
   if (mode === 'pick') {
     const n = /^(?:Digit|Numpad)([1-3])$/.exec(e.code),

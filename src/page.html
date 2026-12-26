@@ -638,6 +638,38 @@
           animation-name: fade;
         }
       }
+
+      html.touch #dyn {
+        bottom: auto;
+        top: 18px;
+      }
+      @media (orientation: portrait) {
+        html.touch #cols > div {
+          flex: none;
+          overflow: visible;
+        }
+        html.touch #cols {
+          display: flex;
+          flex-direction: column-reverse;
+          justify-content: flex-end;
+          align-items: stretch;
+          overflow: auto;
+        }
+        html.touch #hint {
+          bottom: calc(var(--u) * 220);
+          max-width: 84vw;
+        }
+        html.touch #dyn {
+          top: 120px;
+        }
+        html.touch #load {
+          left: 22%;
+          width: 30%;
+        }
+        html.touch #cards {
+          grid-template-columns: 1fr;
+        }
+      }
     </style>
   </head>
   <body>
@@ -658,12 +690,13 @@
       </div>
       <div id="stamp"><b></b><span></span></div>
       <div id="dyn"></div>
-      <div id="keys">Tab: shop<br />Esc: pause</div>
+      <div id="keys" class="no-touch">Tab: shop<br />Esc: pause</div>
       <div id="toasts" role="status"></div>
     </div>
     <section id="panel" hidden aria-label="Shop">
       <header>
-        <b id="pmoney"></b><span id="pinc"></span><button class="btn" id="pclose">Back to work (Tab)</button>
+        <b id="pmoney"></b><span id="pinc"></span
+        ><button class="btn" id="pclose">Back to work<span class="no-touch"> (Tab)</span></button>
       </header>
       <div id="cols">
         <div id="market">
@@ -702,9 +735,13 @@
         </p>
         <div class="row">
           <button class="btn main" id="cont">Continue</button><button class="btn" id="fresh">New game</button
-          ><button class="btn" data-set>Settings</button><button class="btn" data-all>All games</button>
+          ><button class="btn" data-set>Settings</button><button class="btn" data-all>All games</button
+          ><button class="btn" data-tickets>Tickets</button>
         </div>
-        <dl class="keys">
+        <p class="only-touch">
+          <b>Left thumb:</b> walk. Push far out to run. <b>Right thumb:</b> look around, dig, jump and throw dynamite.
+        </p>
+        <dl class="keys no-touch">
           <dt data-walk></dt>
           <dd>Walk</dd>
           <dt data-btn="3" data-num></dt>
@@ -730,7 +767,7 @@
         <p>Your game saves by itself.</p>
         <div class="row">
           <button class="btn main" id="resume">Back to work</button><button class="btn" data-set>Settings</button
-          ><button class="btn" data-all>All games</button>
+          ><button class="btn" data-all>All games</button><button class="btn" data-tickets>Tickets</button>
         </div>
       </div>
     </div>
@@ -740,7 +777,8 @@
         <p id="cstats"></p>
         <p id="cnext"></p>
         <div class="row">
-          <button class="btn main" id="onward"></button><button class="btn" data-all>All games</button>
+          <button class="btn main" id="onward"></button><button class="btn" data-all>All games</button
+          ><button class="btn" data-tickets>Tickets</button>
         </div>
       </div>
     </div>
@@ -753,7 +791,7 @@
         <div id="volume"></div>
         <h2>Music</h2>
         <div id="music"></div>
-        <h2>Buttons</h2>
+        <h2 class="no-touch">Buttons</h2>
         <p id="bnote"></p>
         <div id="binds"></div>
         <div class="row">

@@ -317,6 +317,9 @@ export class Core {
     this.roads.add(k);
     return true;
   }
+  hasRoad(x, y) {
+    return this.roads.has(x + y * GW);
+  }
   unroad(x, y) {
     return this.roads.delete(x + y * GW);
   }

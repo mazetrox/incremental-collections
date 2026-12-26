@@ -1,4 +1,5 @@
 // Button settings shared by Nyrkki and Lapio. Numbers 1, 2, 3... always do action 1, 2, 3...; each action also has one button the player can choose.
+import { touch } from './touch.js';
 export const NAMES = {
   Mouse0: 'Left click',
   Mouse2: 'Right click',
@@ -76,6 +77,7 @@ export class Binds {
     return this.codes.includes('KeyW');
   }
   name(i) {
+    if (touch.on) return this.actions[i]; // the button on the screen has the same name
     return NAMES[this.codes[i]] || String(i + 1);
   }
   of(code) {

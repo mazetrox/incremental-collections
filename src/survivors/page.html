@@ -383,6 +383,12 @@
           margin-bottom: 4px;
         }
       }
+
+      @media (orientation: portrait) {
+        html.touch .t-menu {
+          bottom: 70px !important;
+        }
+      }
     </style>
   </head>
   <body>
@@ -405,7 +411,7 @@
     <div id="pick" hidden>
       <div id="choose" class="sign" role="dialog" aria-labelledby="up">
         <h2 id="up"></h2>
-        <p>Pick one upgrade for this round. Click it or press its number.</p>
+        <p>Pick one upgrade for this round. <span class="no-touch">Click it or press its number.</span></p>
         <div id="offer"></div>
       </div>
     </div>
@@ -418,9 +424,12 @@
         <div class="row">
           <button type="button" id="go"></button>
           <button type="button" id="again">Start again</button>
-          <button type="button" id="home">All games</button>
+          <button type="button" id="home">All games</button><button type="button" id="tickets">Tickets</button>
         </div>
-        <dl>
+        <p class="only-touch">
+          Put a finger anywhere and slide to walk. Your weapon attacks by itself. Walk close to gems to pick them up.
+        </p>
+        <dl class="no-touch">
           <dt>W A S D</dt>
           <dd>Walk. The arrow keys work too.</dd>
           <dt>Weapon</dt>

@@ -74,11 +74,27 @@ function home() {
   );
 }
 
+// every page tells the visitor counter that somebody came, and the start page shows the number. See counter/README.md
+function visitors() {
+  const { url } = JSON.parse(fs.readFileSync('counter/address.json', 'utf8'));
+  if (!url) return;
+  // only on the live site, so that our own testing is not counted
+  const code = `<script>if(location.hostname==='mazetrox.github.io')fetch(${JSON.stringify(url)}).then((r)=>r.json()).then((d)=>{const e=document.getElementById('visitors');if(e&&d.visitors){e.textContent='Unique visitors: '+d.visitors.toLocaleString('en');e.hidden=false}}).catch(()=>{})</script>`;
+  const pages = fs.readdirSync(OUT).filter((f) => f.endsWith('.html'));
+  for (const file of [...pages, 'caves/index.html', 'virus/index.html']) {
+    const page = fs.readFileSync(OUT + file, 'utf8'),
+      end = page.lastIndexOf('</body>');
+    if (end < 0) throw new Error(file + ' has no </body>');
+    fs.writeFileSync(OUT + file, page.slice(0, end) + code + page.slice(end));
+  }
+}
+
 await Promise.all([...Object.entries(GAMES).map(game), ...NEW.map(newGame)]);
 await build({ ...options, entryPoints: ['src/music-corner.js'], outfile: OUT + 'music.js' });
 home();
 fs.copyFileSync('tickets.html', OUT + 'tickets.html');
 for (const folder of ['caves', 'virus']) fs.cpSync(folder, OUT + folder, { recursive: true });
+visitors();
 for (const file of fs.readdirSync(OUT, { withFileTypes: true }).filter((f) => f.isFile())) {
   console.log(file.name, Math.ceil(fs.statSync(OUT + file.name).size / 1024) + ' KB');
 }
