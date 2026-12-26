@@ -688,7 +688,7 @@ function updateResources() {
   $('#rm-bonus').textContent = b > 0 ? '+'+b+'%' : '';
   $('#mine-workers').textContent = '\uD83D\uDC77 ' + getWorldWorkerCount(S.activeWorld);
   $('#mine-speed').textContent = '\u26A1 ' + fmt(getWorldOreRate(S.activeWorld)) + '/s';
-  $('#click-display').textContent = 'Click: +' + fmt(getTapDmg() * getMiningPower() * getPrestigeMult() *
+  $('#click-display').textContent = (matchMedia('(pointer: coarse)').matches ? 'Tap: +' : 'Click: +') + fmt(getTapDmg() * getMiningPower() * getPrestigeMult() *
     (WORLDS.find(w=>w.id===S.activeWorld)?.richness || 1)) + ' ore';
 }
 

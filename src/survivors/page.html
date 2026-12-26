@@ -99,7 +99,7 @@
         left: 50%;
         transform: translateX(-50%);
         top: 92px !important;
-        width: min(380px, calc(100vw - 40px));
+        width: min(380px, calc(calc(100vw / var(--fit, 1)) - 40px));
         display: grid;
         grid-template-columns: auto 1fr;
         gap: 12px;
@@ -120,7 +120,7 @@
         transform: translateX(-50%);
         top: auto !important;
         bottom: 19px;
-        width: min(460px, calc(100vw - 40px));
+        width: min(460px, calc(calc(100vw / var(--fit, 1)) - 40px));
         display: grid;
         grid-template-columns: auto 1fr auto;
         gap: 12px;

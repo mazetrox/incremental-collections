@@ -38,7 +38,7 @@
       }
       h1 {
         margin: 0 0 10px;
-        font-size: clamp(36px, 5vw, 60px);
+        font-size: clamp(36px, calc(5vw / var(--fit, 1)), 60px);
         line-height: 1;
       }
       h2 {
@@ -94,7 +94,7 @@
         top: 14px;
         left: 50%;
         transform: translateX(-50%);
-        width: min(440px, 40vw);
+        width: min(440px, calc(40vw / var(--fit, 1)));
         text-align: center;
         font-size: 20px;
         font-weight: 700;
@@ -129,7 +129,7 @@
         bottom: 18px;
         left: 50%;
         transform: translateX(-50%);
-        width: min(620px, 92vw);
+        width: min(620px, calc(92vw / var(--fit, 1)));
       }
       .v {
         display: grid;
@@ -246,7 +246,7 @@
         text-shadow: none;
         padding: 10px 18px;
         font-size: 21px;
-        max-width: 92vw;
+        max-width: calc(92vw / var(--fit, 1));
         text-align: center;
       }
       #cast {
@@ -312,12 +312,12 @@
         display: flex;
         flex-direction: column;
         align-items: center;
-        padding-top: 19vh;
+        padding-top: calc(19vh / var(--fit, 1));
         opacity: 0;
         text-align: center;
       }
       #stamp b {
-        font-size: clamp(50px, 9vw, 120px);
+        font-size: clamp(50px, calc(9vw / var(--fit, 1)), 120px);
         line-height: 1;
       }
       #stamp span {
@@ -397,7 +397,7 @@
         margin: auto;
         background: #121d2af2;
         padding: 30px 34px;
-        width: min(1040px, 96vw);
+        width: min(1040px, calc(96vw / var(--fit, 1)));
       }
       .ver {
         position: absolute;
@@ -407,7 +407,7 @@
         color: #a9b8c3;
       }
       #menu .pan {
-        width: min(500px, 100vw);
+        width: min(500px, calc(100vw / var(--fit, 1)));
         margin: 0;
         min-height: 100%;
         display: flex;
@@ -443,7 +443,7 @@
       }
       #pick > div {
         margin: auto;
-        width: min(960px, 95vw);
+        width: min(960px, calc(95vw / var(--fit, 1)));
         text-align: center;
       }
       #cards {
@@ -646,7 +646,7 @@
       }
       #set .pan,
       #pause .pan {
-        width: min(700px, 96vw);
+        width: min(700px, calc(96vw / var(--fit, 1)));
       }
       @media (max-width: 860px) {
         #ssk {
@@ -734,7 +734,7 @@
         position: absolute;
         left: 50%;
         transform: translateX(-50%);
-        width: 34vw;
+        width: calc(34vw / var(--fit, 1));
         bottom: 26px;
         margin: 0;
       }
@@ -745,16 +745,16 @@
         position: absolute;
         right: calc(var(--u) * 14);
         bottom: calc(var(--u) * 14);
-        width: calc(var(--u) * 224);
+        width: calc(var(--u) * 186);
         display: flex;
         flex-wrap: wrap-reverse;
         flex-direction: row-reverse;
-        gap: calc(var(--u) * 7);
+        gap: calc(var(--u) * 6);
       }
       html.touch .slot {
-        width: calc(var(--u) * 70);
-        height: calc(var(--u) * 66);
-        padding: calc(var(--u) * 7) 0 0;
+        width: calc(var(--u) * 57);
+        height: calc(var(--u) * 48);
+        padding: calc(var(--u) * 5) 0 0;
         pointer-events: auto;
         touch-action: none;
         border-radius: 8px;
@@ -767,31 +767,48 @@
       }
       html.touch #radar {
         right: 16px;
-        top: calc(var(--u) * 60);
+        top: calc(var(--u) * 54);
         bottom: auto;
         width: 120px;
         height: 120px;
       }
 
+      html.touch .slot b {
+        font-size: calc(var(--u) * 10);
+        letter-spacing: -0.2px;
+      }
+      html.touch .slot svg {
+        width: calc(var(--u) * 19);
+        height: calc(var(--u) * 19);
+      }
+      html.touch .slot em {
+        right: calc(var(--u) * 4);
+        top: calc(var(--u) * 3);
+        font-size: calc(var(--u) * 10);
+      }
       html.touch #tip {
         bottom: auto;
-        top: 92px;
-        max-width: 56vw;
-        font-size: 19px;
+        top: 84px;
+        width: max-content;
+        max-width: 300px;
+        padding: 5px 10px;
+        font-size: 14.5px;
+        line-height: 1.25;
+        text-wrap: balance;
       }
       @media (orientation: portrait) {
         html.touch .v,
         html.touch #sta {
           bottom: auto;
-          top: 112px;
-          width: 44vw;
+          top: 138px;
+          width: calc(44vw / var(--fit, 1));
         }
         html.touch #sta {
-          top: 150px;
+          top: 176px;
         }
         html.touch #tip {
           top: 240px;
-          max-width: 84vw;
+          max-width: calc(84vw / var(--fit, 1));
         }
       }
     </style>

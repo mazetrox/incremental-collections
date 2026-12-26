@@ -76,7 +76,7 @@ export function menus(o) {
     $('erase').textContent = 'Erase my save';
     $('savetext').value = '';
     $('savenote').textContent =
-      'Export gives you a text. Paste it here on another computer and press Import to continue there.';
+      'Export gives you a text. Paste it here on another device and press Import to continue there.';
     $('settings').hidden = !v;
     buttons?.close();
     if (v) $('back').focus({ preventScroll: true });

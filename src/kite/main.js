@@ -28,7 +28,7 @@ import {
 import { Fx, HUE } from './fx.js';
 import { sfx, start, setVolume } from './sound.js';
 import { Bot } from './bot.js';
-const VERSION = '0.08',
+const VERSION = '0.09',
   KEY = 'kite-the-swarm';
 const $ = (id) => document.getElementById(id),
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
@@ -1003,7 +1003,7 @@ function frame(real) {
     }
     const k = f.t / f.life,
       [x, y] = proj(f.x, 2 + k * 5, f.z);
-    f.e.style.transform = `translate(-50%,-50%) translate(${clamp(x, 150, innerWidth - 230)}px,${clamp(y, 90, innerHeight - 190)}px) scale(${f.t < 0.1 ? 1.5 - f.t * 5 : 1})`;
+    f.e.style.transform = `translate(-50%,-50%) translate(${clamp(x, 150, innerWidth - 230) / touch.fit}px,${clamp(y, 90, innerHeight - 190) / touch.fit}px) scale(${f.t < 0.1 ? 1.5 - f.t * 5 : 1})`;
     f.e.style.opacity = k > 0.7 ? (1 - k) / 0.3 : 1;
   }
   $('floats').hidden = mode === 'menu';

@@ -10,7 +10,7 @@ import { volume, volumeState } from './volume.js';
 import { touch, touchControls } from './touch.js';
 
 const KEY = 'move-the-mountain-2',
-  VERSION = '0.09',
+  VERSION = '0.10',
   START = { x: -4, z: 37 },
   $ = (id) => document.getElementById(id),
   canvas = $('view'),
@@ -351,7 +351,7 @@ touchControls({
     { name: 'Shop', code: 'Tab' },
     { name: 'Menu', code: 'Escape' },
   ],
-  menuAt: 'left:14px;top:92px',
+  menuAt: 'left:12px;top:58px',
   changed: () => B.draw(),
 });
 function press(c) {

@@ -553,6 +553,9 @@
             #turn, #score-area, .btns { width: 210px; }
             #turn { text-align: center; padding: 8px 10px; }
             .btns { justify-content: center; }
+            /* the board fills the left side */
+            #mcorner { left: auto !important; right: 14px !important; }
+            #mcorner:has(#mbox:not([hidden])) { text-align: right; }
         }
     </style>
 </head>

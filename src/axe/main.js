@@ -7,7 +7,7 @@ import { music, musicState } from '../music.js';
 import { volume, volumeState } from '../volume.js';
 import { touch, touchControls, touchAsMouse } from '../touch.js';
 const KEY = 'kirves-incremental',
-  VERSION = '0.03',
+  VERSION = '0.04',
   $ = (id) => document.getElementById(id),
   { TILE, TW, TH, GX, GY, TRAIL } = art,
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
@@ -73,15 +73,19 @@ const cam = { x: 0, y: 0 };
 let thin = false;
 function size() {
   // an upright phone is narrow: the whole town has to fit, as it does not scroll
-  thin = touch.on && playing && area === 'town' && innerWidth < 784;
+  const town = playing && area === 'town',
+    z = touch.fit;
+  thin = town && innerWidth < 784 * z;
   S = thin
-    ? Math.max(1, Math.floor((innerWidth / 392) * 4) / 4)
-    : Math.max(
-        2,
-        playing && area === 'town'
-          ? Math.floor(Math.min((innerWidth - 320) / 392, (innerHeight - 250) / 190))
-          : Math.round(Math.min(innerWidth / 430, innerHeight / 240)),
-      );
+    ? innerWidth / 392
+    : town && z < 1
+      ? Math.floor(Math.min((innerWidth - 320 * z) / 392, (innerHeight - 180 * z) / 190) * 4) / 4
+      : Math.max(
+          2,
+          town
+            ? Math.floor(Math.min((innerWidth - 320) / 392, (innerHeight - 250) / 190))
+            : Math.round(Math.min(innerWidth / 430, innerHeight / 240)),
+        );
   W = Math.ceil(innerWidth / S);
   H = Math.ceil(innerHeight / S);
   canvas.width = W * S;
@@ -398,8 +402,8 @@ const cell = (big, b = { x: view.x + mouse.x / S - GX, y: view.y + mouse.y / S -
   y: Math.floor(b.y / TILE - (big ? 0.5 : 0)),
 });
 function town(dt) {
-  const X = Math.round(GX + (GW * TILE) / 2 - (innerWidth - (thin ? 0 : 310)) / S / 2),
-    Y = Math.round(GY - 16 - (thin ? 370 : innerHeight > 800 ? 150 : 128) / S);
+  const X = Math.round(GX + (GW * TILE) / 2 - (innerWidth - (thin ? 0 : 310 * touch.fit)) / S / 2),
+    Y = Math.round(GY - 16 - ((thin ? 370 : innerHeight > 800 ? 150 : 128) * touch.fit) / S);
   view.x = X;
   view.y = Y;
   bx.fillStyle = '#40703e';
@@ -580,7 +584,7 @@ function labels(dt) {
         p.bag >= g.bagCap ? '#ff9a7a' : '#fff',
       );
     const [ax, ay] = at(DROP.x, DROP.y);
-    if (p.bag >= g.bagCap * 0.5 && (ay < 60 || ax < 20 || ax > innerWidth - 280)) {
+    if (p.bag >= g.bagCap * 0.5 && (ay < 60 || ax < 20 || ax > innerWidth - 280 * touch.fit)) {
       const [px, py] = at(p.x, p.y - 12),
         a = Math.atan2(ay - py, ax - px),
         d = (34 + Math.sin(clock * 6) * 3) * S;
@@ -920,11 +924,14 @@ function hud() {
     set($('cu'), `Double it for ${money(c)}`);
     $('cu').disabled = g.money < c;
     const e = $('card'),
-      x = (GX + b.x * TILE + 52 - view.x) * S,
-      y = (GY + b.y * TILE - 10 - view.y) * S,
+      z = touch.fit,
+      x = ((GX + b.x * TILE + 52 - view.x) * S) / z,
+      y = ((GY + b.y * TILE - 10 - view.y) * S) / z,
       w = e.offsetWidth;
-    e.style.left = (x + w > innerWidth - 320 ? Math.max(8, x - w - 56 * S) : x) + 'px';
-    e.style.top = clamp(y, 70, innerHeight - e.offsetHeight - 130) + 'px';
+    e.style.left = (x + w > innerWidth / z - 320 ? Math.max(8, x - w - (56 * S) / z) : x) + 'px';
+    e.style.top =
+      clamp(y, touch.on ? 12 : 70, innerHeight / z - e.offsetHeight - (touch.on ? $('low').offsetHeight + 24 : 130)) +
+      'px';
   }
 }
 let offer = [],
@@ -1156,13 +1163,15 @@ touchControls({
   stick: () => area === 'forest',
   buttons: [{ name: 'Chop', code: 'Digit1' }],
   run: 'Digit2',
-  height: 520,
-  lift: 70,
+  height: 600,
+  lift: 58,
   changed() {
     keyB.draw();
     size();
   },
 });
+// how high the strip at the bottom is, so that the rest can stay above it
+new ResizeObserver(() => $('hud').style.setProperty('--low', $('low').offsetHeight + 'px')).observe($('low'));
 touchAsMouse(canvas, () => playing && !open() && area === 'town');
 canvas.addEventListener('mousedown', (e) => {
   if (!playing || open()) return;

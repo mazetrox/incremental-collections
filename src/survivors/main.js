@@ -6,7 +6,7 @@ import { music } from '../music.js';
 import { volume, volumeState } from '../volume.js';
 import { touch, touchControls } from '../touch.js';
 const KEY = 'jones-survivors',
-  VERSION = '0.08',
+  VERSION = '0.09',
   $ = (id) => document.getElementById(id),
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
   set = (e, t) => {

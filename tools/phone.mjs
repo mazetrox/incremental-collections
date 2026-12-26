@@ -255,6 +255,10 @@ async function phone(name) {
       mobile: true,
       screenOrientation: upright ? { type: 'portraitPrimary', angle: 0 } : { type: 'landscapePrimary', angle: 90 },
     });
+    // phones do not have the narrow font of Windows, so texts are wider there
+    await cmd('Page.addScriptToEvaluateOnNewDocument', {
+      source: `addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', '<style>*{font-family:Arial,sans-serif!important}</style>'))`,
+    });
     await cmd('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     await cmd('Emulation.setEmitTouchEventsForMouse', { enabled: false });
     await cmd('Page.navigate', { url: `http://127.0.0.1:5178/${test.url ?? name + '.html'}` });
