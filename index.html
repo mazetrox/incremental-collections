@@ -679,7 +679,7 @@
       filter();
       // a game with a new version says so for five days. The times come from tools/updated.mjs
       const NEW_FOR = 5 * 24 * 60 * 60 * 1000;
-      const times = {"giant":1798640162000,"mountain":1798635931000,"kite":1798636472000,"axe":1798633865000,"survivors":1798303221000,"neste":1798388303000,"caves":1798634839000,"virus":1798585462000,"kiina":1798633090000,"lapland":1798635330000,"liuku":1798634335000,"marjanpoimijat":1798316696000,"poraajat":1798633377000,"starter":1798404476000};
+      const times = {"giant":1798640162000,"mountain":1798635931000,"kite":1798648135000,"axe":1798633865000,"survivors":1798303221000,"neste":1798388303000,"caves":1798634839000,"virus":1798585462000,"kiina":1798633090000,"lapland":1798635330000,"liuku":1798634335000,"marjanpoimijat":1798316696000,"poraajat":1798633377000,"starter":1798404476000};
       for (const a of cards) {
         const time = times[a.getAttribute('href').replace(/(\/index)?\.html$/, '')];
         if (!time || Date.now() - time > NEW_FOR) continue;
