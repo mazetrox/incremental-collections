@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<!-- © MaZe & Jone991, all rights reserved. https://mazetrox.github.io/incremental-collections/ -->
+<html lang="en">
+<head>
+<meta charset="utf-8"><script>if(location.protocol!=='file:'&&!["mazetrox.github.io","localhost","127.0.0.1"].includes(location.hostname)){document.documentElement.innerHTML='<body style="font:20px sans-serif;margin:15vh auto;max-width:30em;padding:0 20px;text-align:center"><p>This is a copy. Play the real games by MaZe &amp; Jone991 here:</p><p><a target="_top" href="https://mazetrox.github.io/incremental-collections/">https://mazetrox.github.io/incremental-collections/</a></p></body>';window.stop()}</script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neste Sota</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💧</text></svg>">
+<style>
+:root{--paper:#e4e9e4;--ink:#1f2b33;--soft:#5b6970;--line:#b9c3bf;--panel:#f4f6f2;--p0:#d6402b;--p1:#2456c4;--p2:#168a5b;--p3:#d99a0b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font:16px/1.45 "Segoe UI",system-ui,sans-serif}
+body{display:flex;flex-direction:column;overflow:hidden}
+#hud{display:flex;align-items:center;gap:16px;padding:10px 16px}
+#bar{flex:1;height:24px;display:flex;border-radius:12px;overflow:hidden;background:var(--line)}
+#bar div{color:#fff;font-size:13px;font-weight:600;line-height:24px;text-align:center;overflow:hidden;white-space:nowrap}
+#time{font-variant-numeric:tabular-nums;font-weight:600;min-width:3.2em;text-align:right}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--p1);outline-offset:2px}
+.small{background:none;border:1px solid var(--soft);border-radius:8px;padding:4px 12px}
+#stage{flex:1;min-height:0;position:relative;margin:0 16px 16px}
+#view{position:absolute;touch-action:none;border-radius:10px}
+body.playing #view{cursor:none}
+#overlay{position:absolute;inset:0;display:flex;padding:12px;overflow:auto}
+#overlay[hidden]{display:none}
+.card{margin:auto;background:var(--panel);border-radius:14px;padding:24px 28px;width:min(620px,100%);box-shadow:0 12px 40px #1f2b3340}
+h1{margin:0 0 4px;font-size:34px;line-height:1.1;letter-spacing:-.02em}
+p{margin:0 0 16px;color:var(--soft)}
+.row{display:flex;align-items:center;gap:12px;margin:10px 0}
+.row>span{width:92px;flex:none;font-weight:600;font-size:14px}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opts button{background:none;border:1px solid var(--line);border-radius:8px;padding:5px 12px;font-size:15px}
+.opts button:hover{border-color:var(--ink)}
+.opts button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+#maps button{padding:4px 4px 2px;font-size:13px}
+#maps canvas{display:block;width:84px;height:52px;border-radius:5px;margin-bottom:2px}
+.actions{display:flex;gap:10px;margin-top:20px}
+.go{background:var(--p0);color:#fff;border:0;border-radius:10px;padding:11px 26px;font-weight:600;font-size:17px}
+.go:hover{background:#b93320}
+.actions{flex-wrap:wrap}.ver{margin:14px 0 0;font-size:13px}
+.alt{color:inherit;text-decoration:none;background:none;border:1px solid var(--soft);border-radius:10px;padding:10px 20px}
+@media(max-width:560px){.row{flex-direction:column;align-items:flex-start;gap:4px}.card{padding:18px}}
+</style>
+</head>
+<body>
+<div id="hud"><div id="bar"></div><div id="time"></div><button class="small" id="pauseBtn">Pause</button></div>
+<div id="stage"><canvas id="view"></canvas><div id="overlay"></div></div>
+<script>
+'use strict';
+const VERSION='0.01';
+// ---------- Map ----------
+const W=400,H=250,N=W*H,INF=1e9;
+const DIRS=[-W,-W+1,1,W+1,W,W-1,-1,-W-1], COST=[5,7,5,7,5,7,5,7];
+const COLORS=[[214,64,43],[36,86,196],[22,138,91],[217,154,11]];
+const css=i=>`var(--p${i})`, rgb=i=>`rgb(${COLORS[i]})`;
+
+const MAPS=[
+ ['Open',()=>{}],
+ ['Pillars',w=>{for(let y=0;y<3;y++)for(let x=0;x<5;x++)disc(w,60+x*70,50+y*75,(x+y)%2?17:11)}],
+ ['Chambers',w=>{
+   for(const x of[133,267]){rect(w,x-5,0,x+5,35);rect(w,x-5,75,x+5,175);rect(w,x-5,215,x+5,H)}
+   rect(w,0,120,45,130);rect(w,90,120,175,130);rect(w,225,120,310,130);rect(w,355,120,W,130)}],
+ ['Ring',w=>{for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+   const dx=(x-200)/1.45,dy=y-125,r=Math.hypot(dx,dy);
+   if(r>62&&r<74&&Math.abs(dx)>16&&Math.abs(dy)>16)w[y*W+x]=1}
+   disc(w,200,125,16)}],
+ ['Switchbacks',w=>{rect(w,75,0,87,185);rect(w,155,65,167,H);rect(w,233,0,245,185);rect(w,313,65,325,H)}],
+ ['Cave',w=>{ // random, new every game
+   let a=new Uint8Array(N);const s=10;
+   for(let y=0;y<H;y+=s)for(let x=0;x<W;x+=s)if(Math.random()<.36)rect(a,x,y,x+s,y+s);
+   for(let k=0;k<3;k++){const b=new Uint8Array(N),S=new Int32Array((W+1)*(H+1)),r=8;
+     for(let y=0;y<H;y++)for(let x=0;x<W;x++)S[(y+1)*(W+1)+x+1]=a[y*W+x]+S[y*(W+1)+x+1]+S[(y+1)*(W+1)+x]-S[y*(W+1)+x];
+     for(let y=0;y<H;y++)for(let x=0;x<W;x++){const x0=Math.max(0,x-r),x1=Math.min(W,x+r+1),y0=Math.max(0,y-r),y1=Math.min(H,y+r+1);
+       const v=S[y1*(W+1)+x1]-S[y0*(W+1)+x1]-S[y1*(W+1)+x0]+S[y0*(W+1)+x0];b[y*W+x]=v>(x1-x0)*(y1-y0)*.46?1:0}
+     a=b}
+   w.set(a)}]
+];
+function rect(w,x0,y0,x1,y1){for(let y=Math.max(0,y0);y<Math.min(H,y1);y++)for(let x=Math.max(0,x0);x<Math.min(W,x1);x++)w[y*W+x]=1}
+function disc(w,cx,cy,r,v=1){for(let y=Math.max(0,cy-r);y<=Math.min(H-1,cy+r);y++)for(let x=Math.max(0,cx-r);x<=Math.min(W-1,cx+r);x++)if((x-cx)**2+(y-cy)**2<=r*r)w[y*W+x]=v}
+const STARTS=[[35,32],[365,218],[365,32],[35,218]];
+function makeMap(i){
+  for(let tries=0;;tries++){
+    const w=new Uint8Array(N);
+    MAPS[tries>30?0:i][1](w);
+    for(const[x,y]of STARTS)disc(w,x,y,18,0);
+    rect(w,0,0,W,3);rect(w,0,H-3,W,H);rect(w,0,0,3,H);rect(w,W-3,0,W,H);
+    // Keep only one connected area open so nobody gets cut off
+    const seen=new Uint8Array(N),q=[STARTS[0][1]*W+STARTS[0][0]];seen[q[0]]=1;
+    for(let k=0;k<q.length;k++)for(const d of[1,-1,W,-W]){const n=q[k]+d;if(!w[n]&&!seen[n]){seen[n]=1;q.push(n)}}
+    if(q.length>N*.4&&STARTS.every(([x,y])=>seen[y*W+x])){
+      for(let c=0;c<N;c++)w[c]=seen[c]?0:1;
+      return{w,free:q.length};
+    }
+  }
+}
+
+// ---------- Simulation ----------
+const HP=100,HIT=9,HEAL=2,REBORN=45;
+const buckets=Array.from({length:8},()=>new Int32Array(N)),bn=new Int32Array(8);
+let G=null;
+
+function newGame(o){
+  const m=makeMap(o.map),T=o.teams.length;
+  const per=Math.floor(m.free*o.amount/T),P=per*T;
+  const g={w:m.w,T,P,occ:new Int32Array(N),pos:new Int32Array(P),team:new Uint8Array(P),hp:new Int16Array(P),
+    count:new Int32Array(T),stain:new Uint8Array(N),stainTeam:new Uint8Array(N),tick:0,limit:o.limit*60,over:false,demo:o.demo,
+    level:o.level,teams:o.teams.map((kind,i)=>({kind,x:STARTS[i][0],y:STARTS[i][1],tx:200,ty:125,vx:0,vy:0,think:i*9,seed:-1,dist:new Int32Array(N)}))};
+  // Teams fill up in turn from their own corner
+  const qs=g.teams.map(t=>[t.y*W+t.x]),heads=new Array(T).fill(0),seen=g.teams.map((t,i)=>{const s=new Uint8Array(N);s[qs[i][0]]=1;return s});
+  let p=0;
+  for(let n=0;n<per;n++)for(let t=0;t<T;t++){
+    const q=qs[t];
+    while(heads[t]<q.length){
+      const c=q[heads[t]++];
+      for(let d=0;d<8;d++){const e=c+DIRS[d];if(!g.w[e]&&!seen[t][e]){seen[t][e]=1;q.push(e)}}
+      if(!g.occ[c]){g.pos[p]=c;g.team[p]=t;g.hp[p]=HP;g.occ[c]=++p;g.count[t]++;break}
+    }
+  }
+  g.P=p;
+  for(const t of g.teams)flood(g,t);
+  return g;
+}
+
+function nearestFree(g,x,y){
+  x=Math.max(3,Math.min(W-4,Math.round(x)));y=Math.max(3,Math.min(H-4,Math.round(y)));
+  if(!g.w[y*W+x])return y*W+x;
+  let best=-1,bd=INF;
+  for(let r=1;r<W&&r*r<=bd;r++)for(let i=-r;i<=r;i++)for(const[a,b]of[[i,-r],[i,r],[-r,i],[r,i]]){
+    const X=x+a,Y=y+b;if(X<0||Y<0||X>=W||Y>=H||g.w[Y*W+X])continue;
+    const d=a*a+b*b;if(d<bd){bd=d;best=Y*W+X}}
+  return best;
+}
+// Distance from the cursor to every cell (Dijkstra with bucket queues)
+function flood(g,t){
+  const s=nearestFree(g,t.x,t.y);if(s===t.seed)return;t.seed=s;
+  const D=t.dist,w=g.w;D.fill(INF);bn.fill(0);D[s]=0;buckets[0][0]=s;bn[0]=1;
+  for(let d=0,empty=0;empty<8;d++){
+    const b=d&7,Q=buckets[b],n=bn[b];
+    if(!n){empty++;continue}empty=0;bn[b]=0;
+    for(let i=0;i<n;i++){const c=Q[i];if(D[c]!==d)continue;
+      for(let k=0;k<8;k++){const e=c+DIRS[k];if(w[e])continue;const nd=d+COST[k];
+        if(nd<D[e]){D[e]=nd;const j=nd&7;buckets[j][bn[j]++]=e}}}
+  }
+}
+
+function step(g){
+  g.tick++;
+  for(let i=0;i<g.T;i++){
+    const t=g.teams[i];if(!g.count[i])continue;
+    if(t.kind==='mouse'){t.x=mouse.x;t.y=mouse.y}
+    else if(t.kind==='keys')keysMove(t);
+    else aiMove(g,t,i);
+    if((g.tick+i)%2===0)flood(g,t);
+  }
+  const{occ,pos,team,hp,count,P,teams}=g;
+  const start=Math.random()*P|0,dir=g.tick&1?1:P-1;
+  for(let n=0,p=start;n<P;n++,p=(p+dir)%P){
+    const c=pos[p],t=team[p],D=teams[t].dist,here=D[c],r=Math.random()*8|0;
+    let free=-1,fd=INF,foe=-1,ed=INF,pal=-1,pd=INF;
+    for(let i=0;i<8;i++){
+      const e=c+DIRS[(i+r)&7],d=D[e];if(d>=INF)continue;
+      const o=occ[e];
+      if(!o){if(d<fd){fd=d;free=e}}
+      else if(team[o-1]!==t){if(d<ed){ed=d;foe=o-1}}
+      else if(d<pd){pd=d;pal=o-1}
+    }
+    if(free>=0&&(fd<here||(foe<0||ed>=here)&&fd<=here+2&&r<4)){occ[c]=0;occ[free]=p+1;pos[p]=free}
+    else if(foe>=0&&ed<here){
+      if((hp[foe]-=HIT)<=0){count[team[foe]]--;count[t]++;team[foe]=t;hp[foe]=REBORN}
+    }else if(pal>=0&&pd<here&&hp[pal]<HP)hp[pal]=Math.min(HP,hp[pal]+HEAL);
+  }
+}
+
+// ---------- Controls ----------
+const mouse={x:STARTS[0][0],y:STARTS[0][1]},keys=new Set();
+function keysMove(t){
+  const on=(...k)=>k.some(x=>keys.has(x))?1:0;
+  const ax=on('ArrowRight','KeyD')-on('ArrowLeft','KeyA'),ay=on('ArrowDown','KeyS')-on('ArrowUp','KeyW');
+  t.vx=(t.vx+ax*.45)*.86;t.vy=(t.vy+ay*.45)*.86;
+  t.x=Math.max(3,Math.min(W-4,t.x+t.vx));t.y=Math.max(3,Math.min(H-4,t.y+t.vy));
+}
+// The order was measured in AI vs AI matches:
+// 0 goes for nearby enemies and dithers, 1 picks a random target and sticks to it,
+// 2 aims behind the enemy so that the fluid surrounds it
+const AI=[{wait:28,tries:18,speed:3.6},{wait:110,tries:1,speed:1.3},{wait:110,tries:12,speed:3}];
+function aiMove(g,t,me){
+  const a=AI[g.level];
+  if(--t.think<=0){
+    t.think=a.wait*(.6+Math.random()*.8);
+    let best=-INF,mx=0,my=0,mn=0;
+    if(g.level===2){
+      for(let k=0;k<600;k++){const p=Math.random()*g.P|0;if(g.team[p]===me){mx+=g.pos[p]%W;my+=g.pos[p]/W|0;mn++}}
+      mx/=mn||1;my/=mn||1;
+    }
+    for(let k=0,left=a.tries;k<400&&left>0;k++){
+      const p=Math.random()*g.P|0;if(g.team[p]===me)continue;left--;
+      const c=g.pos[p],x=c%W,y=c/W|0;
+      if(g.level===2){const s=Math.hypot(x-mx,y-my);if(s>best){best=s;t.tx=x;t.ty=y}continue}
+      let mine=0,foes=0,weak=0;
+      for(let j=-24;j<=24;j+=4)for(let i=-24;i<=24;i+=4){
+        const X=x+i,Y=y+j;if(X<0||Y<0||X>=W||Y>=H)continue;const o=g.occ[Y*W+X];if(!o)continue;
+        if(g.team[o-1]===me)mine++;else{foes++;weak+=1-g.hp[o-1]/HP}}
+      const s=mine*1.2+weak*1.5-foes*.35-t.dist[c]/5*.12+Math.random()*8;
+      if(s>best){best=s;t.tx=x;t.ty=y}
+    }
+  }
+  const dx=t.tx-t.x,dy=t.ty-t.y,d=Math.hypot(dx,dy);
+  if(d>.5){const s=Math.min(d,a.speed);t.x+=dx/d*s;t.y+=dy/d*s}
+}
+
+// ---------- Rendering ----------
+const view=document.getElementById('view'),ctx=view.getContext('2d'),stage=document.getElementById('stage');
+const buf=document.createElement('canvas');buf.width=W;buf.height=H;
+const bctx=buf.getContext('2d'),img=bctx.createImageData(W,H),px=img.data;
+const FLOOR=[246,247,241],WALL=[52,66,75];
+function draw(g){
+  const{w,occ,team,hp,stain,stainTeam}=g;
+  for(let c=0,j=0;c<N;c++,j+=4){
+    let R,Gc,B;const o=occ[c];
+    if(w[c]){
+      const l=c>W&&!w[c-W-1]?26:c<N-W-1&&!w[c+W+1]?-16:0;
+      R=WALL[0]+l;Gc=WALL[1]+l;B=WALL[2]+l;
+    }else if(o){
+      const t=team[o-1],C=COLORS[t],f=.32*(1-hp[o-1]/HP); // weak fluid is lighter
+      const l=!occ[c-W-1]?30:!occ[c+W+1]?-28:0;
+      R=C[0]+(255-C[0])*f+l;Gc=C[1]+(255-C[1])*f+l;B=C[2]+(255-C[2])*f+l;
+      stain[c]=90;stainTeam[c]=t;
+    }else{
+      const s=stain[c];
+      if(s){const C=COLORS[stainTeam[c]],f=s/255;R=FLOOR[0]+(C[0]-FLOOR[0])*f;Gc=FLOOR[1]+(C[1]-FLOOR[1])*f;B=FLOOR[2]+(C[2]-FLOOR[2])*f;if(running())stain[c]=s-1}
+      else{R=FLOOR[0];Gc=FLOOR[1];B=FLOOR[2]}
+    }
+    px[j]=R;px[j+1]=Gc;px[j+2]=B;px[j+3]=255;
+  }
+  bctx.putImageData(img,0,0);
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  ctx.drawImage(buf,0,0,view.width,view.height);
+  if(g.demo)return;
+  const s=view.width/W;
+  g.teams.forEach((t,i)=>{
+    if(!g.count[i])return;
+    const human=t.kind!=='ai',x=(t.x+.5)*s,y=(t.y+.5)*s,r=(human?6:3.5)*s;
+    ctx.beginPath();ctx.arc(x,y,r,0,7);
+    ctx.lineWidth=(human?2.6:1.8)*s;ctx.strokeStyle='#fff';ctx.stroke();
+    ctx.lineWidth=(human?1.3:.9)*s;ctx.strokeStyle=human?'#1f2b33':rgb(i);ctx.stroke();
+    if(human){ctx.beginPath();ctx.arc(x,y,1.8*s,0,7);ctx.fillStyle='#fff';ctx.fill();ctx.beginPath();ctx.arc(x,y,1.2*s,0,7);ctx.fillStyle=rgb(i);ctx.fill()}
+  });
+}
+function resize(){
+  const b=stage.getBoundingClientRect(),s=Math.max(.1,Math.min(b.width/W,b.height/H)),dpr=Math.min(2,devicePixelRatio||1);
+  view.style.width=W*s+'px';view.style.height=H*s+'px';view.style.left=(b.width-W*s)/2+'px';view.style.top=(b.height-H*s)/2+'px';
+  view.width=W*s*dpr;view.height=H*s*dpr;
+}
+addEventListener('resize',resize);
+
+const bar=document.getElementById('bar'),timeEl=document.getElementById('time');
+function hud(g){
+  while(bar.children.length<g.T)bar.append(document.createElement('div'));
+  while(bar.children.length>g.T)bar.lastChild.remove();
+  for(let i=0;i<g.T;i++){const s=g.count[i]/g.P*100,e=bar.children[i];e.style.width=s+'%';e.style.background=css(i);e.textContent=s>=6?Math.round(s)+'%':''}
+  const left=Math.max(0,Math.ceil((g.limit-g.tick)/60));
+  timeEl.textContent=g.demo?'':g.limit?`${left/60|0}:${String(left%60).padStart(2,'0')}`:'∞';
+}
+
+// ---------- Menus ----------
+const overlay=document.getElementById('overlay'),pauseBtn=document.getElementById('pauseBtn');
+let state='menu'; // menu | play | pause | end
+const running=()=>state!=='pause'&&state!=='end';
+const OPTS={
+  players:['Players',[['1','One'],['2','Two']]],
+  ai:['AI rivals',[['0','0'],['1','1'],['2','2'],['3','3']]],
+  level:['Difficulty',[['0','Easy'],['1','Normal'],['2','Hard']]],
+  amount:['Fluid',[['0.12','Low'],['0.24','Medium'],['0.4','High']]],
+  speed:['Speed',[['0.6','Slow'],['1','Normal'],['1.6','Fast']]],
+  limit:['Time limit',[['120','2 min'],['300','5 min'],['0','No limit']]]
+};
+let S={players:'1',ai:'1',level:'1',amount:'0.24',speed:'1',limit:'300',map:1};
+try{S={...S,...JSON.parse(localStorage.getItem('fluidwar')||'{}')}}catch(e){}
+function fixAi(){const lo=S.players==='1'?1:0,hi=S.players==='1'?3:2;S.ai=String(Math.max(lo,Math.min(hi,+S.ai)));return[lo,hi]}
+
+function el(html){const d=document.createElement('div');d.innerHTML=html;return d.firstElementChild}
+function setState(s){state=s;overlay.hidden=s==='play';document.body.classList.toggle('playing',s==='play');pauseBtn.style.visibility=s==='play'?'visible':'hidden'}
+function menu(){
+  setState('menu');
+  G=newGame({map:1,teams:['ai','ai','ai','ai'],amount:.3,limit:0,level:1,demo:true});
+  const card=el(`<div class="card"><h1>Neste Sota</h1><p>Your fluid follows the cursor. Surround enemies to turn them to your side.</p>
+    <div class="row"><span>Map</span><div class="opts" id="maps"></div></div></div>`);
+  const maps=card.querySelector('#maps');
+  MAPS.forEach(([name],i)=>{
+    const b=el(`<button><canvas width="100" height="62"></canvas>${name}</button>`),c=b.firstChild.getContext('2d'),{w}=makeMap(i);
+    c.fillStyle='#dfe5df';c.fillRect(0,0,100,62);c.fillStyle='#34424b';
+    for(let y=0;y<62;y++)for(let x=0;x<100;x++)if(w[y*4*W+x*4])c.fillRect(x,y,1,1);
+    b.onclick=()=>{S.map=i;sync()};maps.append(b)});
+  const btns=[];
+  for(const k in OPTS){
+    const r=el(`<div class="row"><span>${OPTS[k][0]}</span><div class="opts"></div></div>`);
+    for(const[v,l]of OPTS[k][1]){const b=el(`<button>${l}</button>`);b.onclick=()=>{S[k]=v;sync()};btns.push([k,v,b]);r.lastChild.append(b)}
+    card.append(r);
+  }
+  const help=el('<p style="margin:14px 0 0"></p>');card.append(help);
+  const a=el('<div class="actions"><button class="go">Start game</button><a class="alt" href="../index.html">All games</a><a class="alt" href="../tickets.html">Tickets</a></div>');a.firstChild.onclick=startGame;card.append(a,el(`<p class="ver">Version ${VERSION}</p>`));
+  function sync(){
+    const[lo,hi]=fixAi();
+    for(const[k,v,b]of btns){b.setAttribute('aria-pressed',S[k]===v);if(k==='ai')b.hidden=+v<lo||+v>hi}
+    [...maps.children].forEach((b,i)=>b.setAttribute('aria-pressed',S.map===i));
+    help.textContent=S.players==='2'?'Red plays with the mouse, blue with the arrow keys or WASD.':'You play red. Just move the mouse, no clicking needed.';
+    try{localStorage.setItem('fluidwar',JSON.stringify(S))}catch(e){}
+  }
+  sync();overlay.replaceChildren(card);
+}
+function startGame(){
+  fixAi();keys.clear();mouse.x=STARTS[0][0];mouse.y=STARTS[0][1];
+  G=newGame({map:S.map,teams:['mouse',...(S.players==='2'?['keys']:[]),...Array(+S.ai).fill('ai')],amount:+S.amount,limit:+S.limit,level:+S.level});
+  setState('play');
+}
+function dialog(title,text,btns){
+  const c=el('<div class="card" style="width:min(420px,100%)"><h1></h1><p></p><div class="actions"></div></div>');
+  c.children[0].textContent=title;c.children[1].textContent=text;
+  btns.forEach(([l,f],i)=>{const b=el(`<button class="${i?'alt':'go'}"></button>`);b.textContent=l;b.onclick=f;c.children[2].append(b)});
+  overlay.replaceChildren(c);c.querySelector('button').focus();
+}
+function pause(){if(state!=='play')return;setState('pause');dialog('Paused','The game is waiting.',[['Resume',()=>setState('play')],['Restart',startGame],['Menu',menu]])}
+pauseBtn.onclick=pause;
+function checkEnd(g){
+  const alive=[...g.count].filter(n=>n>0).length,humans=g.teams.some((t,i)=>t.kind!=='ai'&&g.count[i]>0);
+  const timeUp=g.limit&&g.tick>=g.limit;
+  if(alive>1&&!timeUp&&(humans||g.demo))return;
+  if(g.demo){G=newGame({map:Math.random()*MAPS.length|0,teams:['ai','ai','ai','ai'],amount:.3,limit:0,level:1,demo:true});return}
+  g.over=true;setState('end');
+  const top=Math.max(...g.count),win=[...g.count].map((n,i)=>n===top?i:-1).filter(i=>i>=0),names=['Red','Blue','Green','Yellow'];
+  const share=Math.round(top/g.P*100),secs=Math.round(g.tick/60),t=`${secs/60|0} min ${secs%60} s`;
+  let h=win.length>1?'Draw':names[win[0]]+' wins';
+  if(win.length===1&&S.players==='1')h=win[0]===0?'You win!':'You lost';
+  dialog(h,win.length>1?`The game lasted ${t}.`:`${names[win[0]]} held ${share}% of the fluid at the end. The game lasted ${t}.`,[['New game',startGame],['Menu',menu]]);
+}
+
+// ---------- Input and game loop ----------
+function point(e){const b=view.getBoundingClientRect();mouse.x=Math.max(3,Math.min(W-4,(e.clientX-b.left)/b.width*W));mouse.y=Math.max(3,Math.min(H-4,(e.clientY-b.top)/b.height*H))}
+addEventListener('pointermove',e=>{if(state==='play')point(e)});
+view.addEventListener('pointerdown',point);
+addEventListener('keydown',e=>{
+  if(e.code==='Escape'||e.code==='KeyP'){if(state==='play')pause();else if(state==='pause')setState('play');return}
+  if(state==='play'){keys.add(e.code);if(e.code.startsWith('Arrow'))e.preventDefault()}
+});
+addEventListener('keyup',e=>keys.delete(e.code));
+addEventListener('blur',()=>{keys.clear();pause()});
+let last=0,acc=0;
+function frame(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  if(running()){
+    acc+=dt*60*(state==='play'?+S.speed:.7);
+    let n=0;while(acc>=1){acc--;if(n++<5&&running()){step(G);checkEnd(G)}}
+  }
+  draw(G);hud(G);requestAnimationFrame(frame);
+}
+resize();menu();requestAnimationFrame(frame);
+</script>
+<script>if(location.hostname==='mazetrox.github.io')fetch("https://incremental-visitors.mazetheman.workers.dev?game=neste").catch(()=>{})</script><script data-game="neste" data-to="https://incremental-visitors.mazetheman.workers.dev">if(location.hostname==='mazetrox.github.io'){(()=>{function r({here:n,send:d,now:t=()=>Date.now()}){let o=-1/0,e=0;return{touched(){o=t()},look(){!n()||t()-o>120*1e3||(e+=5,!(e<60)&&(e=0,d()))}}}if(typeof document<"u"){let{game:n,to:d}=document.currentScript.dataset,{touched:t,look:o}=r({here:()=>!document.hidden,send:()=>fetch(d,{method:"POST",body:JSON.stringify({do:"played",game:n})}).catch(()=>{})});for(let e of["pointerdown","pointermove","touchmove","keydown","wheel"])addEventListener(e,t,{capture:!0,passive:!0});setInterval(o,5*1e3)}})();
+}</script></body>
+</html>

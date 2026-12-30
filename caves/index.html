@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<!-- © MaZe & Jone991, all rights reserved. https://mazetrox.github.io/incremental-collections/ -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><script>if(location.protocol!=='file:'&&!["mazetrox.github.io","localhost","127.0.0.1"].includes(location.hostname)){document.documentElement.innerHTML='<body style="font:20px sans-serif;margin:15vh auto;max-width:30em;padding:0 20px;text-align:center"><p>This is a copy. Play the real games by MaZe &amp; Jone991 here:</p><p><a target="_top" href="https://mazetrox.github.io/incremental-collections/">https://mazetrox.github.io/incremental-collections/</a></p></body>';window.stop()}</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0a0e17">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="Mine minerals, hire workers and dig a shaft that never ends. An idle mining adventure.">
+  <title>The Caves - Idle Mining Game</title>
+  <link rel="stylesheet" href="style.css?v=3.0">
+  <link rel="icon" href="pictures/00.png">
+  <link rel="apple-touch-icon" href="pictures/00.png">
+</head>
+<body>
+  <div id="game">
+    <header>
+      <div class="header-content">
+        <h1>The Caves</h1>
+        <img src="pictures/0.png" alt="The Caves" class="header-logo">
+        <a href="../index.html" class="all-games">All games</a>
+        <a href="../tickets.html" class="all-games">Tickets</a>
+        <button type="button" id="scores-btn" class="all-games">Leaderboard</button>
+        <div id="resources">
+          <div class="resource ore-res">
+            <span class="res-icon">&#x26CF;&#xFE0F;</span>
+            <div class="res-details">
+              <span id="ore-count" class="res-value">0</span>
+              <span id="ore-rate" class="res-rate">0/s</span>
+            </div>
+          </div>
+          <div class="resource rm-res">
+            <span class="res-icon">&#x1F48E;</span>
+            <div class="res-details">
+              <span id="rm-count" class="res-value">0</span>
+              <span id="rm-bonus" class="res-rate"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <aside id="mine-area">
+        <div id="world-label">The Caves</div>
+        <div id="mine-window">
+          <div id="depth-tint"></div>
+          <!-- Mineral nodes spawn here dynamically -->
+          <div id="combo-display"></div>
+          <div id="rush-banner">ORE RUSH!</div>
+          <div id="rush-timer"></div>
+          <div id="layer-sign" role="status">
+            <div id="sign-at"></div>
+            <div id="sign-name"></div>
+            <div id="sign-text"></div>
+            <div id="sign-gift"></div>
+          </div>
+        </div>
+        <button type="button" id="depth-strip" aria-label="Show the depth of the shaft">
+          <span class="ds-row"><b id="depth-now">0 m</b><span id="depth-layer"></span><span id="depth-next"></span></span>
+          <span class="ds-bar"><i id="depth-fill"></i></span>
+        </button>
+        <div id="mine-stats">
+          <span id="mine-workers">&#x1F477; 0</span>
+          <span id="mine-speed">&#x26A1; 0/s</span>
+        </div>
+        <div id="click-display">Click Power: 1</div>
+      </aside>
+
+      <section id="shop">
+        <nav class="tab-bar">
+          <button class="tab active" data-tab="stats">Stats</button>
+          <button class="tab" data-tab="workers">Workers</button>
+          <button class="tab" data-tab="minerals">Minerals</button>
+          <button class="tab" data-tab="worlds">Worlds</button>
+          <button class="tab" data-tab="depth">Depth</button>
+          <button class="tab" data-tab="prestige">Prestige</button>
+          <button class="tab" data-tab="settings">Settings</button>
+        </nav>
+        <div id="tab-panels">
+          <div id="panel-stats" class="panel active"></div>
+          <div id="panel-workers" class="panel"></div>
+          <div id="panel-minerals" class="panel"></div>
+          <div id="panel-worlds" class="panel"></div>
+          <div id="panel-depth" class="panel"></div>
+          <div id="panel-prestige" class="panel">
+            <div id="prestige-info"></div>
+            <div id="prestige-upgrades-list"></div>
+          </div>
+          <div id="panel-settings" class="panel"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="milestone-container"></div>
+  <div id="notification-overlay" class="hidden">
+    <div id="notification-box">
+      <h2 id="notif-title"></h2>
+      <p id="notif-message"></p>
+      <button id="notif-close">OK</button>
+    </div>
+  </div>
+
+  <script src="ores.js"></script>
+  <script src="../scores.js"></script>
+  <script src="rules.js?v=3.0"></script>
+  <script src="game.js?v=3.0"></script>
+  <script>
+    // saves where the cheat codes were used stay off the leaderboard
+    leaderboard({
+      game: 'caves',
+      title: 'The Caves',
+      buttons: [document.getElementById('scores-btn')],
+      calm: () => true,
+      best: () => (S.cheated ? null : { main: scoreOf(S.allTimeOre) }),
+    });
+  </script>
+  <script src="../music.js" data-game="caves" data-track="lofi"></script>
+<script>if(location.hostname==='mazetrox.github.io')fetch("https://incremental-visitors.mazetheman.workers.dev?game=caves").catch(()=>{})</script><script data-game="caves" data-to="https://incremental-visitors.mazetheman.workers.dev">if(location.hostname==='mazetrox.github.io'){(()=>{function r({here:n,send:d,now:t=()=>Date.now()}){let o=-1/0,e=0;return{touched(){o=t()},look(){!n()||t()-o>120*1e3||(e+=5,!(e<60)&&(e=0,d()))}}}if(typeof document<"u"){let{game:n,to:d}=document.currentScript.dataset,{touched:t,look:o}=r({here:()=>!document.hidden,send:()=>fetch(d,{method:"POST",body:JSON.stringify({do:"played",game:n})}).catch(()=>{})});for(let e of["pointerdown","pointermove","touchmove","keydown","wheel"])addEventListener(e,t,{capture:!0,passive:!0});setInterval(o,5*1e3)}})();
+}</script></body>
+</html>
