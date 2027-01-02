@@ -24,6 +24,7 @@ body:
         - PIELINEN (Demo)
         - Neste Sota
         - Häyhän syväporaus seikkailut
+        - Rally Spectator
         - Start page or all games
     validations:
       required: true
